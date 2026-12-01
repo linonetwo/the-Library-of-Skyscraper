@@ -6,5 +6,5 @@
 /* Map reading owns the area below status; scene commands resume on close. */
 body:has(.map-overview) .game-hud > :not(.game-top){display:none}
 .map-overview{bottom:12px;padding-bottom:18px}.replay-panel .map-overview{bottom:0}
-.map-shell:has(.camera-toolbar)>.room-popup{top:150px}@media(max-width:700px){.map-shell:has(.camera-toolbar)>.room-popup{top:190px}}
-.map-shell:has(.camera-toolbar)>.room-popup{z-index:32}
+.map-shell:has(.camera-toolbar)>.room-popup{top:150px}.map-shell:has(.camera-toolbar)>.room-popup{z-index:32}
+@media(max-width:700px){.map-shell:has(.camera-toolbar)>.room-popup{top:360px}}
