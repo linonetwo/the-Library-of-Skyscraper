@@ -24,6 +24,7 @@ mod script_toolchain;
 mod script_version_routes;
 mod script_worker;
 mod store;
+mod tower_study;
 use store::{Error, Store, error};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -215,7 +216,8 @@ async fn main() {
             "/api/sessions/{id}/scripts/rollback",
             post(script_version_routes::rollback),
         )
-        .route("/ws/{id}", get(ws))
+        .route("/ws/{id}", get(ws));
+    let app = tower_study::routes(app, std::env::var("ARENA_TOWER_STUDY").as_deref() == Ok("1"))
         .layer(
             CorsLayer::new()
                 .allow_origin(Any)
