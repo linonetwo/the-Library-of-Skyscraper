@@ -25,6 +25,7 @@ mod script_version_routes;
 mod script_worker;
 mod store;
 mod tower_study;
+mod tower_trial;
 use store::{Error, Store, error};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -155,6 +156,14 @@ async fn main() {
     let directory = std::env::var_os("ARENA_DATA_DIR")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| "data".into());
+    let trial = if std::env::var("ARENA_TOWER_TRIAL").as_deref() == Ok("1") {
+        Some(
+            tower_trial::TrialStore::open(directory.join("tower-trials"))
+                .expect("restore private tower trials"),
+        )
+    } else {
+        None
+    };
     let store = Store::open(directory).expect("restore arena sessions");
     let port: u16 = std::env::var("ARENA_PORT")
         .unwrap_or_else(|_| "8787".into())
@@ -167,7 +176,7 @@ async fn main() {
     .await
     .expect("bind arena port");
     let address = listener.local_addr().unwrap();
-    let clock = lifecycle::start_clock(store.clone());
+    let clock = lifecycle::start_clock(store.clone(), trial.clone());
     let app = Router::new()
         .route(
             "/health",
@@ -217,14 +226,18 @@ async fn main() {
             post(script_version_routes::rollback),
         )
         .route("/ws/{id}", get(ws));
-    let app = tower_study::routes(app, std::env::var("ARENA_TOWER_STUDY").as_deref() == Ok("1"))
-        .layer(
-            CorsLayer::new()
-                .allow_origin(Any)
-                .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE])
-                .allow_methods([Method::GET, Method::POST, Method::OPTIONS]),
-        )
-        .with_state(store.clone());
+    let app = tower_trial::routes(app, trial);
+    let app = tower_study::routes(
+        app,
+        std::env::var("ARENA_TOWER_STUDY").as_deref() == Ok("1"),
+    )
+    .layer(
+        CorsLayer::new()
+            .allow_origin(Any)
+            .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE])
+            .allow_methods([Method::GET, Method::POST, Method::OPTIONS]),
+    )
+    .with_state(store.clone());
     println!("Arena authority listening on http://{address}");
     axum::serve(listener, app)
         .with_graceful_shutdown(lifecycle::shutdown(store.clone(), clock))

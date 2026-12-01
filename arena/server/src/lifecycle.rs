@@ -1,14 +1,19 @@
-use crate::store::Store;
+use crate::{store::Store, tower_trial::TrialStore};
 use std::time::Duration;
 use tokio::task::JoinHandle;
 
-pub fn start_clock(store: Store) -> JoinHandle<()> {
+pub fn start_clock(store: Store, trial: Option<TrialStore>) -> JoinHandle<()> {
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_millis(500));
         let mut ticks = 0;
         loop {
             interval.tick().await;
             store.advance().await;
+            if let Some(trial) = &trial
+                && let Err(error) = trial.advance().await
+            {
+                eprintln!("Private tower clock checkpoint failed: {error}");
+            }
             ticks += 1;
             if ticks % 4 == 0
                 && let Err(error) = store.checkpoint().await
