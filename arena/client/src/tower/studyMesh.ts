@@ -1,7 +1,9 @@
 import type {TowerStudyDTO} from './studyTypes';
+import type {Point3Milli} from './mapTypes';
+type Connector = {id:string;path:{id:string;from:Point3Milli;to:Point3Milli;supportId:string;widthMm?:number;thicknessMm?:number}[]};
 export type Batch={id:string;vertices:Float32Array;subject:boolean};
 /** Actual slab/box faces, in metres. Vertex: XYZ, UV, linear RGB. */
-export function studyMesh(dto:TowerStudyDTO,cut:ReadonlySet<string>,visibleSubjects?:ReadonlySet<string>):Batch[]{
+export function studyMesh(dto:TowerStudyDTO,cut:ReadonlySet<string>,visibleSubjects?:ReadonlySet<string>,connectors:Connector[]=[]):Batch[]{
  const batches:Batch[]=[];
  function box(id:string,x0:number,y0:number,z0:number,x1:number,y1:number,z1:number,color:number[]){
   const data:number[]=[];
@@ -22,6 +24,12 @@ export function studyMesh(dto:TowerStudyDTO,cut:ReadonlySet<string>,visibleSubje
   }
  }
  for(const s of dto.map.solids){if(cut.has(s.id))continue;box(s.id,s.shape.xMin/1000,s.shape.yMin/1000,s.zRange.min/1000,s.shape.xMax/1000,s.shape.yMax/1000,s.zRange.max/1000,[.23,.29,.3]);}
+ for(const connector of connectors) for(const segment of connector.path){
+  const a=segment.from,b=segment.to,steps=Math.max(1,Math.ceil(Math.abs(b.z-a.z)/250));
+  for(let i=0;i<steps;i++){const t=i/steps,u=(i+1)/steps,x0=(a.x+(b.x-a.x)*t)/1000,x1=(a.x+(b.x-a.x)*u)/1000,y0=(a.y+(b.y-a.y)*t)/1000,y1=(a.y+(b.y-a.y)*u)/1000,z=(a.z+(b.z-a.z)*u)/1000,w=(segment.widthMm??2000)/2000;
+   box(`${connector.id}/${segment.id}`,Math.min(x0,x1)-w,Math.min(y0,y1)-w,z-(segment.thicknessMm??150)/1000,Math.max(x0,x1)+w,Math.max(y0,y1)+w,z,[.61,.47,.31]);
+  }
+ }
  for(const p of dto.subjectPoses){
   if(visibleSubjects&&!visibleSubjects.has(p.id))continue;
   const x=p.point.x/1000,y=p.point.y/1000,z=p.point.z/1000;
