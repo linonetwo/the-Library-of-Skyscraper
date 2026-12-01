@@ -1,7 +1,7 @@
 import type {TowerStudyDTO} from './studyTypes';
 export type Batch={id:string;vertices:Float32Array;subject:boolean};
 /** Actual slab/box faces, in metres. Vertex: XYZ, UV, linear RGB. */
-export function studyMesh(dto:TowerStudyDTO,cut:ReadonlySet<string>):Batch[]{
+export function studyMesh(dto:TowerStudyDTO,cut:ReadonlySet<string>,visibleSubjects?:ReadonlySet<string>):Batch[]{
  const batches:Batch[]=[];
  function box(id:string,x0:number,y0:number,z0:number,x1:number,y1:number,z1:number,color:number[]){
   const data:number[]=[];
@@ -23,6 +23,7 @@ export function studyMesh(dto:TowerStudyDTO,cut:ReadonlySet<string>):Batch[]{
  }
  for(const s of dto.map.solids){if(cut.has(s.id))continue;box(s.id,s.shape.xMin/1000,s.shape.yMin/1000,s.zRange.min/1000,s.shape.xMax/1000,s.shape.yMax/1000,s.zRange.max/1000,[.23,.29,.3]);}
  for(const p of dto.subjectPoses){
+  if(visibleSubjects&&!visibleSubjects.has(p.id))continue;
   const x=p.point.x/1000,y=p.point.y/1000,z=p.point.z/1000;
   // Same 192px reference portrait and foot pivot for every subject. No camera-dependent scale.
   const corners=[[-.75,.75,-19.2/78.384,0,1],[.75,-.75,-19.2/78.384,1,1],[.75,-.75,172.8/78.384,1,0],[-.75,.75,172.8/78.384,0,0]];

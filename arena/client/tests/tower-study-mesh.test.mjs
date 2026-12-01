@@ -16,3 +16,9 @@ test('F2 physical aperture has no slab triangles at the central hole',()=>{
   assert.ok(x<7.5||x>=25.5||y<7.5||y>=25.5,'a top triangle filled the actual well aperture');
  }
 });
+test('A/B presentation filters supplemental billboards without changing DTO geometry or poses',()=>{
+ const all=studyMesh(dto,new Set()),ab=studyMesh(dto,new Set(),new Set(['A','B']));
+ assert.deepEqual(ab.filter(b=>b.subject).map(b=>b.id),['A','B']);
+ assert.equal(dto.subjectPoses.length,4);
+ for(const b of ab.filter(b=>!b.subject))assert.deepEqual(b.vertices,all.find(a=>a.id===b.id).vertices);
+});
