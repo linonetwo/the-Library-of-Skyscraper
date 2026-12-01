@@ -6,7 +6,7 @@ import {inkRelease} from './tacticalAnimation';
 import {project} from './isoGeometry';
 import type {Snapshot} from './types';
 type InkDescriptor=Pick<AtlasDescriptor,'groundPivot'|'renderScale'|'layers'>&{clip:ClipTiming};
-type ReleasePose={id:string;y?:number;staffTip?:{x:number;y:number};castReleaseTip?:{x:number;y:number}};
+type ReleasePose={id:string;y?:number;worldPosition?:{x:number;y:number};staffTip?:{x:number;y:number};castReleaseTip?:{x:number;y:number}};
 /** A separate ground atlas: its source already has the correct 2:1 ellipse. */
 export async function loadGroundInk(){
  const root='/assets/iso-v070-combat-study/ink-fx';
@@ -64,7 +64,7 @@ export class GroundInkEffects{
     const pose=snapshot.tick===event.tick?poses.find(p=>p.id===tactical?.actorId):undefined,tip=pose?.castReleaseTip;
     if(tip&&elapsed<125){const dx=target.x-tip.x,dy=target.y-tip.y;draw('ray:'+event.id,(tip.x+target.x)/2,(tip.y+target.y)/2,elapsed/125,event.id%997/997,3,Math.hypot(dx,dy),12,pose?.y??tip.y);this.shaderNodes.get('ray:'+event.id)!.mesh.rotation=Math.atan2(dy,dx);}
    }
-   if(tactical?.action==='cast'&&tactical.phase==='interrupted'&&snapshot.tick===event.tick&&elapsed>=0&&elapsed<250){const pose=poses.find(p=>p.id===tactical.actorId),tip=pose?.staffTip;if(tip)draw('interrupt:'+event.id,tip.x,tip.y,elapsed/250,event.id%997/997,2,80,80,pose?.y??tip.y);}
+   if(tactical?.action==='cast'&&tactical.phase==='interrupted'&&snapshot.tick===event.tick&&elapsed>=0&&elapsed<250){const pose=poses.find(p=>p.id===tactical.actorId),tip=pose?.staffTip??(pose?.worldPosition?project(pose.worldPosition.x,pose.worldPosition.y):undefined);if(tip)draw('interrupt:'+event.id,tip.x,tip.y,elapsed/250,event.id%997/997,2,80,80,pose?.y??tip.y);}
   }
   for(const [key,view] of this.shaderNodes)if(!visible.has(key)){view.destroy();this.shaderNodes.delete(key);}
   return report;
