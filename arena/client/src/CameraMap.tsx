@@ -11,7 +11,13 @@ export default function CameraMap(props: MapProps) {
   const [zoomAnchor, setZoomAnchor] = useState<MapProps["zoomAnchor"]>();
   const [zoom, setZoom] = useState(112 / 128);
   const [focus, setFocus] = useState<MapProps["focusIntent"]>();
-  useEffect(() => setFocus(undefined), [props.focusIntent]);
+  useEffect(() => {
+    const intent = props.focusIntent;
+    if (!intent) return;
+    if (intent.kind === "overview") {setView("tactical"); return;}
+    setFocus(intent);
+    setView("scene");
+  }, [props.focusIntent]);
   const [room, setRoom] = useState<string | null>(null);
   useEffect(() => {
     if (!props.focusIntent && props.snapshot?.actors[0]) setFocus({kind:"actor",id:props.snapshot.actors[0].id,revision:Date.now()});
@@ -36,7 +42,7 @@ export default function CameraMap(props: MapProps) {
   }, [view, zoom]);
   return <div ref={host} className="camera-map" tabIndex={0} aria-label="战场镜头，按加减号缩放" onKeyDown={event => {if(event.key === "+" || event.key === "=" || event.key === "-"){event.preventDefault();wheel(event.key === "-" ? 120 : -120);}}}>
     <div className="camera-scene" style={{ visibility: view === "scene" ? "visible" : "hidden" }}>
-      <MapCanvas {...props} zoom={zoom} zoomAnchor={zoomAnchor} focusIntent={focus ?? props.focusIntent} suspended={props.suspended || view !== "scene"} />
+      <MapCanvas {...props} hideOverviewControl zoom={zoom} zoomAnchor={zoomAnchor} focusIntent={focus ?? (props.focusIntent?.kind === "overview" ? undefined : props.focusIntent)} suspended={props.suspended || view !== "scene"} />
     </div>
     {view !== "scene" && <MapOverview snapshot={props.snapshot} mode={view} selectedRoom={room ?? props.selectedRoom} onSelect={id => {setRoom(id); if(view === "atlas") setView("tactical");}} onEnter={enter} />}
     <nav className="camera-toolbar" aria-label="镜头与地图">

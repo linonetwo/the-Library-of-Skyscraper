@@ -403,7 +403,7 @@ export default function MapCanvas(props: MapProps) {
           controller.overview();
           applyCamera();
         };
-        if (!latest.current.fixedCamera) host.appendChild(overviewButton);
+        if (!latest.current.fixedCamera && !latest.current.hideOverviewControl) host.appendChild(overviewButton);
         app.stage.addChild(world);
         resize = new ResizeObserver(() => {
           app.renderer.resize(host.clientWidth, host.clientHeight);
