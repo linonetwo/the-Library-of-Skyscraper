@@ -28,6 +28,9 @@ test('eight-direction standing silhouettes share a foot-to-crown ruler', async (
     const guardHeight = (guard.descriptor.groundPivot[1] - guard.result.get(key).top) * actorFamilyScale.libraryGuard;
     assert.ok(guardHeight / playerHeight >= .95 && guardHeight / playerHeight <= 1.05,
       `${key}: player ${playerHeight}, guard ${guardHeight}`);
+    assert.ok(guardPresentation.healthY + 5 <= -guardHeight - 3, `${key}: health bar clears crown`);
+    // 13px type with 4px outline: reserve a conservative 20px label box.
+    assert.ok(guardPresentation.titleY + 10 <= guardPresentation.healthY - 2);
   }
 });
 test('fixed family calibration preserves authored pose variation and exact foot origin', async () => {

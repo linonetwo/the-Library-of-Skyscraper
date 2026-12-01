@@ -7,8 +7,8 @@ export const actorFamilyScale = { player: 1, libraryGuard: 1.25 } as const;
 /** Enemy overlays use the same foot origin and family ruler as the body. */
 export const guardPresentation = {
   scale: actorFamilyScale.libraryGuard,
-  titleY: -113 * actorFamilyScale.libraryGuard,
-  healthY: -101 * actorFamilyScale.libraryGuard,
+  titleY: -158,
+  healthY: -143,
   hitBounds: { x: -24 * actorFamilyScale.libraryGuard,
     y: -109 * actorFamilyScale.libraryGuard,
     width: 48 * actorFamilyScale.libraryGuard,
