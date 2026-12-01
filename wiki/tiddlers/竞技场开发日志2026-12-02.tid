@@ -1,6 +1,6 @@
 created: 20261201201723000
 creator: Codex
-modified: 20261201205105000
+modified: 20261201211455000
 modifier: Codex
 tags: 竞技场开发日志 竞技场目录：日报
 title: 竞技场开发日志2026-12-02
@@ -12,7 +12,7 @@ type: text/vnd.tiddlywiki
 
 * v0.7／PR199：精确830c267对本地5202／8803运行真实stdio，ARENA_WORKSHOP_STUDY=1检查2／2通过、0跳过，覆盖cast／recover选择、暂停逐帧与回普通工坊；这是动作工坊，不是实际施法验收。经Astra精确头批准及CI通过，PR199已合为00684f004b8729a9d709c73420eddef7a6e258da。
 * v0.7／作者MCP：首次原测试在编译仍进行时触发3秒等待上限，保留首错；仅临时测试延长等待后的真实编译／保存／实例／命名出口连线通过，随后未改的精确830c267原测试暖态复测1／1通过、0跳过，report.completed=true。服务端源码与临时driver分别记录，不冒称冷编译门已通过。
-* v0.7：冻结候选源00684f004b8729a9d709c73420eddef7a6e258da；容器重启后固定包正在处理；本地门、六门及整包审查仍待root确认，当前不写成通过。
+* v0.7：[[5203固定包预览|http://localhost:5203]]已运行；source=recipe为00684f004b8729a9d709c73420eddef7a6e258da，归档SHA-256为59f00646d44b6ebc115fbaa43cd445744e33cdbb64f5b46e456440f325dba812。干净解包manifest文件校验通过、前端106测试通过。实际包模块本体创作通过；作者施法正文粘贴与归档逐字一致，T26能量3→2、T28权威目标B生命80→64。联机首轮已确认争夺，离场／重夺复跑正在进行；六门整版与独立视觉签审尚未完成，不宣布发布。
 * v0.8：[[5207研究预览|http://localhost:5207/tower-study]]承载公共三层fixture；[[PR222|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/222]]权威地图身份／研究服与[[PR223|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/223]]GPU深度／剖切仍Draft，不合并。M0 fixture与六层可玩短赛分开，不能将研究图当作正式新局通行、隐蔽或经济已贯通。
 
 本轮日志与首错／复测在 `/home/user/arena-dec01-design/dec02-pr199-evidence/`，未复制大型资产，复用既有依赖。
