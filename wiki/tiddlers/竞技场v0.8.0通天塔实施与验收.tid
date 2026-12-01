@@ -1,0 +1,46 @@
+created: 20261201114939000
+creator: Codex
+modified: 20261201114939000
+modifier: Codex
+tags: 竞技场开发计划
+title: 竞技场v0.8.0通天塔实施与验收
+type: text/vnd.tiddlywiki
+
+2026-12-01，北京时间。与 [[竞技场v0.8.0通天塔空间与生成设计合同]] 配套；下列是待实施工作及验收，不代表本次已改项目、跑游戏、发布或完成过门。路径以项目的 `arena/` 为根，标「新」为建议文件，其他均为现有接入点。
+
+!! 先做哪个：先走过桥，再铺整座塔
+
+''关键路径：'' M0 合同/测试图 → M1 权威通行与 M2 真几何渲染 → S1 小图联调 → M3 配置/TS 规则/大图 → M4 联机/短赛与 M5 长档 → S2 固定包。M2 先用 M0 只读图，不等生成器；M3 的编译端和 M5 的分段容器可在 M0 冻结后开做，但不能以孤立工具交功能。尺寸预算、坐标、渲染模式和版本归属以主合同为准；预计切片是汇合点，不设额外公开版本。
+
+|!工单/独占负责人建议|!文件与改动范围|!交付到哪里；如何判断完成|
+|M0 空间合同／地图权威 Sol；Astra 审|新 `shared/tower-map/{schema-v1.json,fixture-well.json,prng-v1-vectors.json}`；新 `server/src/tower/{mod.rs,asset.rs,identity.rs,queries.rs}`、`client/src/tower/mapTypes.ts`；更新 `protocol.md` 的新赛制分支。|用''一份'' 3 层 fixture 生成客户端/服务端测试输入，不各造一张。含 F0 井底、F1 实桥、F2 书架、两座楼梯、门、升降机、2 家出生、1 个目标、一对桥上下重叠的人物标记；固化 ID、毫米值、楼板孔、承重/视线掩码、A/B 射线。Rust 载入→导出→再次读入，geometryHash 不变。|
+|M1 实际新局、站位、通行／服务器 Sol|新 `server/src/tower/{nav.rs,portals.rs,sight.rs,pose.rs,scenario.rs}`；改 `session.rs`、`types.rs`、`main.rs::create`、`mobility{,_types}.rs`、`travel_segments.rs`、`tactics/{cast,cast_tick,point_presence,view}.rs` 等调用处；保持 `travel_map.rs` 原路径专供历史局。|新增短赛/演练场景分支；`Session` 持只读图及动态状态；从 `spawnSeat` 安置双方与仓库。派遣一个人上楼站稳、下令工作，再从桥下派另一个人走过。锁井前/后给不同合法路线/耗时；在上层可驻点/维修，实体板隔开上下同 XY，旧演练墨印不获得跨层能力。保留原命令入口与规范的 owner 权限。|
+|M2 新图绘制、跟随与拾取／呈现 Sol；环境美术 Sol 拥有 atlas|新 `client/src/tower/{TowerScene.ts,depthPass.ts,chunkMesh.ts,worldPick.ts,cutaway.ts,layerControls.tsx}`、新 `client/public/assets/tower-environment-v1/`（板顶/桥底/栏杆/梁柱/阶梯分件及 anchor）；接入 `MapCanvas.tsx`、`mapScene.ts`、`ActorScene.ts`、`ActorView.ts`、`WorldEntities.ts`、`GroundInkEffects.ts`、`cameraController.ts` 和 `styles/map-controls.css`。旧图沿原 paintMap 分支。|可从真实全屏地图切“实景/随队/剖至楼层”、拖镜头、选桥面或穿井口选下层。新图集中深度绘制，不将墨印、纸娃娃或楼板放到永远在顶的旧容器。按 `contentHash+chunkId+viewerRevision` 管缓存；区别相机/材质变和地图变。桌面、390px 键盘路径都能回到角色。|
+|S1 汇合门／集成 Sol，Astra 独立审画面和语义|新增 `e2e/specs/tower-well.spec.ts`、`server/tests/tower_well.rs` 和渲染身份/遮挡测试；更新 `tools/browser-map.mjs`。|小图从新局 UI 启动、移动／乘井、执行一项权威任务、遮挡、选层、暂停并复现同一路径；见下表 A/B/C。图只通过测试赛制绑定给此门。''M2 的固定相机截图、M1 的 JSON、替身人物各自都不算 S1。''|
+|M3 每局生成、作者入口／规则 Sol 拥有编译/runner；地图 Sol 拥有 Rust 生成器|新 `shared/tower-map/packs/tower-short-v1/{recipe.json,prefabs.json,rules/}`、`server/src/tower/{generate.rs,bake.rs,balance.rs}`；新增 `script-sdk/src/mapgen.ts` 名义入口／单独项目解析、`script-runner/src/mapgen.rs`；改 `script-toolchain/src/{project,compile}.mjs`、`script-runner/src/{protocol,runtime,main}.rs`、`server/src/script_worker.rs`、`server/src/main.rs`；新 `client/src/tower-author/{MapPackEditor.tsx,MapPreview.tsx}` 从私人创作/大厅接入。|地图作者改一段真正的 TS（例如选桥跨度、再加中庭）→编译→固定种子试跑→看改变的图/诊断→显式发布→以新包开局→原局继续原图。每个版本保留源码、权威实例和包摘要；普通参赛规则项目仍只能 `decide`。默认短赛不传 seed 也会出不同局；锁种旧包可复现。100 个顺序公开的测试 seed 查公平和性能；至少三种 >1 层的区域确实可走、可看。|
+|M4 观察者与短赛目标／服务器 Sol；HUD Sol|新 `server/src/tower/{view.rs,interest.rs,objectives.rs}`、`client/src/tower/{chunkStore.ts,viewStream.ts}`；改 `main.rs` HTTP/WS 与 `script_routes.rs` 的上下文路径、`arenaApi.ts`、`useArenaSession.ts`、`RoomPopup.tsx`、`LobbyDialog.tsx`、`Battlefield.tsx`；改 `tools/{browser-map,browser-mobility,browser-tactical}.mjs` 各状态读取。|大厅选择包/赛制→两 owner 出生分离→建材运输、控制编目、上层研读、核心争夺、井封锁改变收益→可从结算定位一条实际采运与一次实际技能决策。目标必须绑定动态 slot，不把五资源/科技、bot 与排名奖励降成标牌；更全经济与技能实现由同版各组负责。每条数据出口同一可见性，不让 DOM、辅助 API 或 MCP 暴露隐藏房/敌人。|
+|M5 恢复和长回放／存档 Sol|新 `server/src/tower/archive.rs`、`server/src/replay_segments/{mod.rs,index.rs,keyframe.rs}`，改 `checkpoint.rs`、`persistence.rs`、`replay.rs`、`replay_routes.rs`、`script_routes/compare.rs`；改 `client/src/{useReplay,ReplayPanel,eventReplay}.ts*` 并加 `client/src/tower/replayMapSource.ts`。|新格式存一次地图事实，每 120 拍一段、每 600 拍一关键帧；滚动写盘/发布索引，验证后才把完整段加入清单；进行中至少可从上次完整 checkpoint 恢复。进入再离开回放不动直播，旧 v1/v2 replay、旧存档和旧 TS 工程可打开。停服/重启用原图包和 transit，不只验证导出/导入同进程。|
+|S2 整版／集成 Sol、独立 Astra 视觉/技术、root 发版|专属 `e2e/specs/tower-{multiplayer,replay,author,short-season}.spec.ts`、`tools/run-tower-story.mjs`、测试证据清单；发布 recipe 加入 schema、规则 SDK、两种作业、几何/外观包、版本化迁移/fixtures。|先通过下列各门，再与同版完整短赛/技能组在同一 commit、同一 recipe 解包跑完整正常入口。地图组给地图通过/失败和已知限制，不能代签长赛、经济或美术。|
+
+!! 验收不是数房间：每个场景都要区分两种结果
+
+|!门|!从游戏中做什么|!应看到的区别与证据|
+|A 实板 / 空洞|固定井口演练先选“实景”，将己方 A 走到 (11,12,0)、B 走到 (12,10,0)，另一个人走上 F1 桥；相机不动拍同一帧。点 A 足点射线，再点 B 足点射线；剖至 F0 重复。|实板挡 A 足点，A 露出的上身按实际深度；B 可由洞看见。点击分别命中桥/下层；剖开板才可直接选 A。桥面人不落井、下层阴影不贴桥、贴地墨印只在目标面。存''同镜头未剖/已剖''截图、点击的房/面标签及权威角色/面/tick。补斜向移动掠过前栏杆和高书架，不只看正中心像素。|
+|B 通行 / 可视 / 可施法|从井底看上层开放阳台、闭井、穿过的实桥；沿普通楼梯和可控井各走一次；按同版技能合同在射程内由井口释放一次、建筑实板挡住一次。对旧技能同样选不同层。|同一条井轴可以看不能走（无桥）、乘坐可以走却不能看（闭井）、能看并不一定能施法（旧墨印同房）。有效新版技能实际产生权威效果，失败须有正确阶段、理由、效果为零；战术预览不能先扣能量/造成伤害。对 v0.7 旧局矩阵另跑，不据新图重设其时序/射程。|
+|C 换层途中 / 已到站|派人登楼，跟随到梯中；暂停、换装、恢复；试站稳任务；入井后另一玩家封锁。|途中没有第二个在目标房的同名角色，层签标变动、足点跟世界 z 连续，槽端才刷新所属房/面。出发前锁井改走梯；载客后锁井先到合法站点。四头身与上下层比例不变，持杖/空手及各朝向不在栏杆之后整人闪灭；保存截帧、状态、事件。|
+|D 配置 / TS 改规则 / 不同种子|私人创作选固定 seed、改 `span` 规则选另一处合法桥，查看图、发布新包；用旧包和新包重新各开一局，随机正常开再两局。再写一个要求不存在部件的规则。|旧/新包同 seed 给''明确一项可见布局差异''和对应 source/hash，旧包再跑与原图相同；普通开局种子不同，不要求每个 seed 的每一处都不同。报错应定位脚本行、阶段和操作，没有偷偷开成默认图。原会话与原档继续使用原图。|
+|E 两 owner 与真实隐蔽|两独立浏览器从大厅实际加入同一局。其一先上楼侦察对方，后退至遮挡；两者依次切层、缩放到未知区、查看目标列表、脚本沙盒与回放，第三次重连。|相同地标得到同一局内 ID，双方未知不必相同；侦察只更新观察到的一方，撤离后目标为带 lastSeen 的过期信息，不能看隐藏 HP/对象/设施状态，切剖视不刷新。用 HTTP/WS/脚本上下文和可访问性树的读取断言验证，不仅做黑雾截图。非授权完整地图/种子不在 payload、source map 调试属性或 MCP 输出；历史与全知回放标识不同。|
+|F 旧档 / 新档 / 跨天录制|在桥上、梯中、载客井中和技能中段各保存一次；在批准的隔离测试实例上重启，再从大厅续玩。让另一版本规则包成为当前默认，重播旧局。在回放前后跳相同 operationIndex，随后退回直播。|恢复点 `map hash/portalId/segment/cursor/room/pose/已知面/技能阶段` 与原权威一致。缺图包时报缺 hash 而不换地图；缺段显示范围。可用另一 seed 的直播与旧录制并开，确认跳转没挪动直播角色。另装 v0.7 录制、旧 mobile 边档、旧训练房 UI/MCP 测兼容；保留重启前后正常截图与已有录制 fixture 校验。|
+|G 大图 / 长赛 / 性能|固定包运行默认规模，4 owner（含 bot）从开局到核心争夺和正式结算。真实 2h/4h 钟各留长跑记录；CI 可另做快进录制测试，标明快进。真实集显、真机上在跨层区平移/过桥/剖切、总览最远区；断网络后恢复，随机 seek 20 处。|报告主合同全部 p95、硬件、DPR、地图生成/视野/移动与 GPU 的独立耗时；操作数应超过旧 10,000 门槛，关键段对比原权威状态和正确视角；只传一次静态块，不全图订阅。登录两客户端不生成两份地图。赛季报告含经济、bot、得分/奖励起因并可回到房间。未实测的手机/GPU 或完整长钟必须如实挂待验，不用无头 Chromium/截图代签。|
+
+!! 自动化与真实 MCP 分界
+
+* ''Rust/TS 定向测试''：样例黄金 `geometryHash`、子流 PRNG 定值、候选顺序打乱后不改结果、增加纯装饰规则不移动出生/核心、出生间距/两条路线、桥下头顶距离、孔洞角碰撞、坡面站稳、关闭一条门后的可达性。种子清单先公布 `0…99` 的 hex 形式，不事后丢弃失败样本；另用最大/非 JS 安全整数种子跑跨端向量、不同线程/干净进程重放。至少 10 个不同 seed 的拓扑/竖向结构有变化证据，不能只看纹理/资源量变化。
+* ''渲染自动化''：fixture 可生成“可见面 ID”缓冲的测试结果，用于检测桥面/角色相交、洞未透见、层切后点击未更新。它是几何回归的 oracle，不是玩家交互接口；独立实机签仍以实际颜色帧、肉眼看得懂的楼层/人物及正常选中反馈为准。选择可见设施时，在正常 Canvas 点击后对照 UI，不从后台发 `move` 冒充点击。
+* ''实际 MCP''：接现有 `Page.open → Page.getState → Input.action → Page.captureScreenshot → Page.close`。给旧 `selectRoom` 解绑七房枚举，参数改为经可见清单返回的动态 ID；扩 `chooseFloor`、`cutawayMode`、`followSelected`、`pickVisibleSurface`、`openMapPack`、`previewMapPack` 等 typed action，通过带标签的真实控件/Canvas 命中。用户可见入口和按钮实现完才接 MCP；不能给它调 `Session`、注入坐标瞬移或注入比赛种子的特权。将 `Page.open` 的固定 viewport 扩成允许 390px，或明确用真实浏览器键盘另外取证；两 owner 用两独立连接上下文。
+* ''一段必须能复走的证据链''：正常首页→创建塔中短赛/私人固定演练→选斥候→在房间/路径列表选上层阅览席并确认→跟随过楼梯→读“F1/阅览席/桥面”→打开剖视并回到下层采集员→查看被封井的路线与日志→回放 seek 到锁门前一拍/后一拍。同一窗口另选“实景”拍 A/B；存 action 输入、可见反馈、前后截图、operationIndex 与双方合法视角。环境失败、首错和修订后复验各自列，不能把返回 `{performed:true}` 当作玩法生效。
+* ''两类机器证据''：功能回归在 CI 固定种子运行；正常随机新局也走一轮，不硬编码 room ID。桌面和手机各报实际设备、浏览器、窗口、帧间隔、内存和压缩字节。`Page.captureScreenshot` 仅记录画面，不证明网包权限；从服务端保存受限 QA 对账记录''另列''，不把完整 trace 发给玩家。
+
+!! 发版签字范围
+
+地图与新版技能接口应在 M0 共签 `surfaceId+anchorXYZ`、权威 tick、合法视野/遮挡策略、失败原因；技能组不能以固定七房或总是同面假设交付。经济组共同签 `slot/control/portalEpoch` 与行军时间，回放组共同签 `mapInstanceId/geometryHash/operationIndex`。S1 失败先修同一个可见场景，不用加大地图掩盖。S2 不满足时保留为候选；不把旧 v0.7 归属或后继教程/桌面/Steam 日期改写为“已发布”。
