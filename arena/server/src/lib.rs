@@ -81,3 +81,5 @@ mod tactical_tests;
 
 #[cfg(test)]
 mod tactical_skill_tests;
+
+pub mod tower;
