@@ -1,0 +1,17 @@
+{
+  "schema": "archive-relay-fixture/1",
+  "challengeId": "archive-relay/1",
+  "fixtureId": "public-preview-101",
+  "seed": 101,
+  "tickLimit": 180,
+  "quota": 6,
+  "courierActorId": "p1-gatherer",
+  "baseRoomId": "room-0",
+  "evidenceClass": "authority",
+  "scenarioId": "first-expedition",
+  "simulationVersion": 8,
+  "mapVersion": "library-v5.0",
+  "initialWorldHash": "eda26918acb2f366d12b30120f937920c1040df9fd6b3c13a763d9ea3cc0d315",
+  "allowedActions": ["move", "gather", "deliver"],
+  "sourceRoomIds": ["room-1", "room-4"]
+}
