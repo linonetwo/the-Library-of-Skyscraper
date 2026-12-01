@@ -3,3 +3,6 @@
 .camera-toolbar{top:82px}.map-overview{padding-top:136px}.replay-panel .camera-toolbar{top:12px}.replay-panel .map-overview{padding-top:70px}@media(max-width:480px){.camera-toolbar{top:82px}.map-overview{padding-top:165px}.replay-panel .camera-toolbar{top:8px}.replay-panel .map-overview{padding-top:100px}}
 .camera-toolbar{z-index:30}.map-shell:has(.map-overview)>.room-popup{display:none}
 .map-overview{z-index:24;top:76px;bottom:110px;padding-top:58px}.replay-panel .map-overview{top:0;bottom:0;padding-top:70px}@media(max-width:480px){.map-overview{padding-top:90px}.replay-panel .map-overview{padding-top:100px}}
+/* Map reading owns the area below status; scene commands resume on close. */
+body:has(.map-overview) .game-hud > :not(.game-top){display:none}
+.map-overview{bottom:12px;padding-bottom:18px}.replay-panel .map-overview{bottom:0}
