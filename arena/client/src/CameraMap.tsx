@@ -6,19 +6,39 @@ import RoomPopup from "./RoomPopup";
 import type { Room } from "./types";
 import "./cameraMap.css";
 
+const mobileTacticalDetails = ".game-hud > .tactical-bar details";
+const compactHUD = () => window.matchMedia("(max-width:700px)").matches;
+
 type View = "scene" | "tactical" | "atlas";
 export default function CameraMap(props: MapProps & { dossierRoom?: Room | null }) {
   const host = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>("scene");
   const [zoomAnchor, setZoomAnchor] = useState<MapProps["zoomAnchor"]>();
   const [zoom, setZoom] = useState(112 / 128);
-  const near = view === "scene" && zoom === 160 / 128;
+  const near = view === "scene" && zoom >= 160 / 128;
   const dossier = view === "scene" && !props.suspended ? props.dossierRoom : null;
   const [expanded, setExpanded] = useState(false);
   const roomLabel = useRef<HTMLButtonElement>(null);
   const dossierId = useId();
   useEffect(() => setExpanded(false), [near, dossier?.id]);
   const collapse = () => { setExpanded(false); roomLabel.current?.focus(); };
+  const expand = () => {
+    if (compactHUD()) {
+      const details = document.querySelector<HTMLDetailsElement>(mobileTacticalDetails);
+      if (details) details.open = false;
+    }
+    setExpanded(true);
+  };
+  useEffect(() => {
+    if (!expanded) return;
+    const onToggle = (event: Event) => {
+      const target = event.target;
+      if (compactHUD() && target instanceof HTMLDetailsElement &&
+          target.open && target.matches(mobileTacticalDetails)) setExpanded(false);
+    };
+    document.addEventListener("toggle", onToggle, true);
+    return () => document.removeEventListener("toggle", onToggle, true);
+  }, [expanded]);
   const [focus, setFocus] = useState<MapProps["focusIntent"]>();
   useEffect(() => {
     const intent = props.focusIntent;
@@ -63,7 +83,7 @@ export default function CameraMap(props: MapProps & { dossierRoom?: Room | null 
         ref={roomLabel}
         aria-expanded={expanded}
         aria-controls={expanded ? dossierId : undefined}
-        onClick={() => expanded ? collapse() : setExpanded(true)}
+        onClick={() => expanded ? collapse() : expand()}
       >房间档案 · {dossier.name}</button>}
     </nav>
     {dossier && (!near || expanded) && <RoomPopup
