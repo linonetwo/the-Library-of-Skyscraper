@@ -243,7 +243,7 @@ export function registerBrowserTools(server) {
         await active.getByRole('button', { name: /确认并发布规则/ }).click();
         break;
       }
-      case 'zoom': await click(action.direction === 'in' ? '放大地图' : '缩小地图'); break;
+      case 'zoom': await active.locator('.camera-map').first().press(action.direction === 'in' ? '+' : '-'); break;
       
       case 'gather': await active.getByRole('region', { name: '选中角色操作', exact: true }).getByRole('button', { name: '采集', exact: true }).click(); break;
       case 'deliver': await active.getByRole('region', { name: '选中角色操作', exact: true }).getByRole('button', { name: '卸货入库', exact: true }).click(); break;
