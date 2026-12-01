@@ -1,0 +1,41 @@
+created: 20261201114939000
+creator: Codex
+modified: 20261201115718000
+modifier: Codex
+tags: 竞技场开发计划
+title: 竞技场v0.8.0法术实施与实测矩阵
+type: text/vnd.tiddlywiki
+
+2026-12-01。配套 [[竞技场v0.8.0托管咏唱与法术Shader设计合同]] / [[竞技场v0.8.0通天塔空间与生成设计合同]]。卡片是待实现范围，除「基线复测」及已明确标为历史证据者，不打勾。统一要求：每个对玩家开放的法术必须具备受托管技能入口、Rust 实际世界效果、可归因的回执、经 GPU 实绘的对应 shader 与可见验收；只改 HUD、加彩色圆、通过 TypeScript 或拿到一张美术概念图都不能完成其中一项。
+
+!! 先交付可见的墨印，再扩出一套能打短赛的书
+
+|!卡 / 依赖|!可以直接发给实现者的边界和文件（`arena/` 下）|!退出条件|
+|SH0 · v0.8 开发 profile 首个可见片，可独立实施|前端拥有 `client/src/spell-fx/{inkStrikeMesh,inkStrikePrograms}.ts` 与薄 `GroundInkEffects.ts/MapCanvas.tsx` 适配；复用 `tacticalAnimation.ts`、`SimulationClock`、`registeredAnchors.ts`、cast 图集和注册姿势；DPR/缩放沿原地图。把真实 windup/confirmed hit/interruption 交给 WebGL `GlProgram`。通过显式内容/呈现 profile 启用 v0.8 验证片，v0.7 原 atlas 路径不改；不改规则/命令/存档/SDK，不以 sim8 版本号等同 shader 开关。|同次演练与录像：选敌 B，权威 N+2 实扣与方篆一致；空手拒绝无蓄咏；真实重击中断源处折笔、目标无印；NE/SW 搭配审核、暂停/seek 像素固定。提交源码+产物哈希、每种实际 draw 对应可见像素；如只完成 hit 则只签 hit，列余项。|
+|S1a · 接口冻结，依赖地图查询 ABI|内容/权威共同定义 `shared/spells/{catalog,recipes,effects,fx-profiles}*.json`、`server/src/spells/{content,target,frame,event,compat_v8}.rs`，地图主责 `MapQueries/Point3Milli/geometryHash/Portal`；生成 `shared/spell-wire.ts`/schema 校验/golden fixtures。旧 sim8 的 DTO、合成试炼和纸娃娃不迁移，新短赛 opt-in。|旧录像逐状态对比不变；注册表强制 `proof/effect/fx/pose/assetHashes` 全齐；每个 operation 产生一次费用/伤害，错层、错权限、重複 branch 不能生效。新 session/cast ID、事件、私有 sourceRef 与授权 `Stage` 跨 Rust/TS 双向样本冻结。|
+|S1b · 首个纵切，依赖 S1a + 可落脚/两层 clip|`server/src/spells/{authority,receipts,energy,recipe,history}.rs`；`script-runner/src/chant/{host,ledger,ops}.rs` 避免继续膨胀现 `chant.rs`；`script-toolchain/src/{source-manifest,spell-entrypoints}.mjs` 和 `script-sdk/src/{spell-commands,spell-chant,spell-events}.ts` 根导出。保留既有 `chantInkStrike` 路径/旧 hash。官方墨印在新协议得到历史 origin/impact，有限三族 API 配套 `blink`。|实战墨印命中与跃迁位置改变；错误/错窗/中断/阻挡无假成功；同一 cast 中发布新版无影响。作者身份从行号→私有链→同一公开结果闭环，手动官方、AI 作者、回放三者可区分。|
+|S1c · 编辑可用，依赖 S1a/b|`client/src/rule-graph/` 只负责调用，`client/src/spell-workbench/{SpellBook,SourceEditor,ProofTrace,ReceiptInspector}.tsx` 独立做书架、作者 TS、沙盒与回执；原 `monacoSetup.ts` 与编译器用同源 SDK 声明包。`behavior-modules/graph` 生成按 skillId/目标类型校验的调用，`tools/browser-tactical.mjs` 扩展可见控件。|从发现/装配 → 改调用 → 在固定世界 A/B → 显式发布 → 回地图生效 → 查归档原行。一位作者只改自己那版。390px 不需依靠 hover/源码控制台；编译红/配方错/阻挡/实际成功四种状态可读。|
+|S2a · 深度与书箭，依赖地图三层中庭、支持面/遮挡体/真 depth attachment|`server/src/spells/{projectile,line_of_effect,impact}.rs` 只消耗地图查询，不自己定义楼板；`client/src/spell-fx/{registry,worldPass,pool,clock,bindings}.ts` + `programs/{quillFlight,foldPages,tensionNet}.ts`；地图实现者拥有世界 pass、相机/深度；法术提交 world mesh/透明材质而非另开 canvas。`server/src/spells/interest.rs` 脱敏每个弧段。|同一个井口上下两层，书箭从 F0 射至 F1 洞口，真实扣减指定 PVE；换到相邻实桥/封门或中途关门，拒绝/撞停且无下游伤害。镜头有遮挡时只露合法段。不会泄露未知实体/楼层。|
+|S2b · 第一套完整可游玩法术，依赖 S2a|加 `server/src/spells/{status,fields,landing}.rs`、`shared/spells/books-short-match.json`、可发现槽/奖励桥接；短赛给墨印/步法/慢网/书箭清楚不同的书、shader、成本、阶段/失败语言。现有 v0.7 免费墨印不依赖获得书。|从正常短赛得到可用书，替换步骤影响实际跃迁/控制；同 XY 上下层的网只作用声明面；交战时从黑白截图能分辨方篆、折页、网、箭翎。长回放与旧快照不串版本。|
+|S3 · 可扩、不占 v0.7|先实现 `barrier`/`antiBlink` 的世界算子及 portal 条件，再开放 `ward-leaf`/`anti-blink`、可选配方、可持久 `waitToken` 和更多水印；批次权益与新书放入对应地图/经济版本。|每本书在同一清单交 shader+权威算子+编辑例+拒绝理由+双端实测；若地图没有允许的敌对移动者/法术门则 anti-blink 保持禁用，不渲染假演示。|
+|S4 · 整包|release 独占停止线：v0.7 按既定 T0–T4 六门及一次 source=recipe、旧档、动作源/独立视觉签核，''SH0 不并入 v0.7''。v0.8 短赛承载四本新体系，与多层大塔、2–4 小时、经济/科技、bot/排行一同验收发布，不抢 v0.9 教学/v0.10 桌面/v1.0；新增内容须获版本负责人批准。|对固定解包的同一 URL/同一二进制运行功能、画面、联机与兼容矩阵；provenance 写清基线/候选/正式。单法术通过不能宣布整版每法术多层着色完成。|
+
+!!! SH0 的首个安全合并单元
+
+* 从现有 `GroundInkEffects.update(snapshot,simTimeMs,poses)` 引出可测试纯函数 `selectInkCues`。启动来自 actor 的真 `state.cast`，key 为 session/actor/startedTick；命中来自 `action==='cast' && phase==='released' && targetPosition` 的历史事件 ID；中断必须用 `interrupted`。释放姿势可以存在但错链绝不画 hit。会话 reset 清池；paused/replayed/seek 的 key 不依赖本地时间。
+* 分离 source 附着、target 地面、瞬时飞笔三种几何：现 sim8 的 `ActorView` 公开的 `castReleaseTip` 是释放期的点；要画蓄笔应从同方向蓄咏帧读取 `staffTip`，不能用当前 release tip 伪造。历史 origin 不可得就只画确认的历史落印。中断的旧事件无 origin，实时能关联当拍演员地面/最近受信姿态时才画源碎笔，重放无可恢复位置仅显示既有文字，不贴到后来位置。新 DTO 才要求所有历史分段都重建。
+* 首个真 shader 用深浅边毛的负空间包围一个开缝方篆；phase=0 收三条不等宽弧，phase=1 书锋方向里短促留白，phase=2 干湿边扩、中心不过曝，phase=3 断笔偏折。`glProgram` 与 geometry 可跨实例缓存；每个实例有独立 uniforms（seed、phase、age、大小），销毁按引用，Spritesheet 可留作已有视觉纹理/降级。每个分支至少一组实际编译/绘制、像素 ROI、相关世界事件。CI 无 GPU 认证可用软件 WebGL 做正确性，但完整技术美术验收需标注设备。
+
+!! 实际检测：四种证据不能互相替代
+
+|!场次 / 证据来源|!操作与对照|!观测记录 / 不接受什么|
+|B0 · 本轮现测，stage+原生 worker|见 [[竞技场v0.8.0托管咏唱与法术Shader设计合同]] 的命令：7/7 通过，0 skip。作者技能编译输出换 hash、真实 V8 错链、自动图/老工程回归。|只计 TS graph → V8，不计 real-server/双人/GPU。历史 `/home/user/arena-v070-evidence/skill-authority/SUMMARY.json` 有 122 库测和 manual restart/replay 单项，`tactical-play/manual-ink-report.json` / `ai-cast-play/published-ai-ink-hit.png` 属旧候选历史，不复用作今日 shader 签核。|
+|F1 · 脱机可玩、本地训练实际服|可见入口「争夺书印」→选持杖→有两敌时显式选 B，正常时钟启动；记录 accepted N、真实 N+2 `released`/target XY、B HP before/after、A 不变、N+4 动作、N+8 再可开咏。再造真实 PVE 重击同拍中断，检查不退款、无命中、存活起身再命令。|证据须同一个 actor/target/operation；HUD 和日志都说“命中”但 HP 未变不通过。先记同拍其他来源伤害，以事件 delta 而非绝对 HP 盲断。 |
+|F2 · 编辑、真 worker、隔离|MCP 用原来可见「AI 模块编辑/技能正文/试算/发布」控件：有效三步 vs 去 seal 的两步，''编译均成功''但 A/B 匹配不同，显式发布后从同一归档文件/行还原。测超时/错窗/超额/未装配/材料不足/目标失效、同拍双 cast 最后一击顺序；底层固定夹具与菜单实操分栏。|真实 runner 的受限 context、私有记录+Rust 实际拒绝原因/差值；测试不能以浏览器 eval 修改服务器、直接写 world 或把自报的 TS 日志当回执。 |
+|F3 · 联机两 owner|两个隔离浏览器/认证，各自正常登录创建/加入同一局，P1 选 PVE B，P2 看同一命中时刻和 target；反向亦可。关门/夺点影响视线时重放原操作。P2 不可控制 P1、不见 P1 源/签名/未知敌坐标；P2 的画面只见获准的路径片段。在线不停全局钟，用 actor/tick 对齐截图，之后各自暂停查看原录像。|分别保留公共事件、各自 token 脱敏响应、两个页面截图。既有 `e2e/specs/tactical-online.spec.ts` 主要测夺点，''不能''代替这次双人施法。可见 `tools/browser-tactical.mjs` 已有 `chooseTacticalAction/selectTacticalTarget/confirmTacticalAction`，追加选择 spell/楼层/跳到回执动作但不得走后门。|
+|G1 · GPU 实绘与阶段|在固定同包战斗帧，采集 `windup / release / hit / interrupt / recover`，A 同帧 shader on，B 用 renderer-only 调试开关 off（世界事件与相机不变）；保留截图与 effect-only alpha mask、shader program/mesh draw 计数，失败首帧。NE/SW、白/深衣、双发、持杖；空手不出现墨。|`program link OK AND actual draw AND cue-specific ROI pixel difference` 三者同时。差值要落正确锚点而非 HUD，笔尖≤2原画素、地印中心≤2屏幕px@1×；截断画面缩放/DPR另报。avatar/地图同样抖动的双图不作差。灰度/色觉模式盲判要求按轮廓识别；不能只比较文字、spritesheet hash、CSS 或 `dataset`。|
+|G2 · 时钟/恢复|同一 release tick 重复暂停 1s、定位另一拍再 seek 回来、2×播放、断线重进；同一环境/禁用动态 HUD 后比地图 ROI/阶段/实值。在同一 tick 多操作用 operationIndex 区分。中段重启恢复活动法术/慢网，不二次扣费。|同一后端/同 viewport 同帧完全一致或经预先声明像素容差；跨设备比轮廓/定位，不要求驱动逐字节一致。旧 sim≤7 不出现施法，旧 sim8 不伪添体积信息。|
+|G3 · 三层几何/授权|用 [[竞技场v0.8.0通天塔空间与生成设计合同]] 的 F0 A=(11,12,0)、B=(12,10,0) 和 F1 桥/洞，实景 A 足点/地印被桥遮、B 在洞中可见；两层投在相同屏幕附近，点击实际顶面 vs 洞内下层。加入有实门/墙/无实体视觉开口、坡/梯中、手杖探出桥边、移动目标出范围测试。|同一像素画对与权威击中分开：合法跨井书箭可穿洞，实桥不穿；上层慢网不减速下层；局部剖面揭露 A 不改变命中/未知情报，退回实景遮挡一致。禁止仅换“楼层”字样、整体上移贴图或只用理论投影断言。|
+|G4 · 性能、可达性、降级|桌面与390px各做≥60s 预热压力回合，记录 backend/renderer/GPU/DPR/视口、可见实例/池/逐帧时耗/overdraw、干预前后配对；软硬件分记。模拟 WebGL 上下文丢失恢复、shader 编译失败明确 fallback、reduced motion 仍有不同轮廓与状态提示。|按 [[竞技场v0.8.0托管咏唱与法术Shader设计合同]] 预算报 p50/p95/max 及测试设备；至少10次重载/seek 无增长或重复绑定。fallback 是可玩性门，不算真 shader 通过。|
+
+每次留下 `{sourceSha,recipeSha,packageHash,rendererVersion,shaderHash,assetHash,mapInstance/mapHash,buildUrl,mode,observerRole,castId或sim8事件ID,operationIndex,tick,seed,expected,actual,firstFailure,retest,artReviewer}`。令牌、私有源码正文不进入公开凭据。对外报四栏：本次实际通过/历史参考/待实现/已实现但未证实；优先给一段由原操作可复现的对照，而不堆截图数量。

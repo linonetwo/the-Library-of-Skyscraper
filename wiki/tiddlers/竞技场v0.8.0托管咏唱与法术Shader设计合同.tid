@@ -1,0 +1,154 @@
+created: 20261201114939000
+creator: Codex
+modified: 20261201115718000
+modifier: Codex
+tags: 竞技场开发计划
+title: 竞技场v0.8.0托管咏唱与法术Shader设计合同
+type: text/vnd.tiddlywiki
+
+2026-12-01，北京时间。设计评审稿；不表示下列新增能力已经进入产品、合并或发布。实施与证据清单见同目录 [[竞技场v0.8.0法术实施与实测矩阵]]。
+
+!! 先让玩家完成什么
+
+玩家在书苑演练拿起法杖，选择具体敌人并释放定向墨印。杖端蓄笔，两拍后笔锋落成方印，目标实际少 16 HP；如果先挨重击，笔势从杖边折散，没有落印、没有这笔伤害。点回执可回到当时发布的技能文件。第二步，作者从书中读到短距跃迁配方，把同一观测接入管线再装饰，实际改变角色站位；学会减速网后，在跨层中庭选择一个落点，看到哪一层真的被网住、哪些敌人仍能在楼上走动。视觉是权威效果的可检查表达，不是成功的判据。
+
+!!! 代码与需求对照
+
+|!事项|!核对结果及设计决定|
+|版本基线|可运行稀疏工作树 `/home/user/arena-v070-stage` HEAD `1bd7372`，远端 `master` 于本次核对为 `40463f56ff64a25c5a656355344a956661115c37`。二者不是同一个候选包；两处 `GroundInkEffects.ts` Git blob 均为 `f5d86056a1ec5828f5972919dc814a62a6f8edb5`。v0.7 合同只含一个 `ink-strike`，不加 shader 或扩大六门。SH0 用原 sim8 墨印事件在 ''v0.8 开发 profile'' 先验证；v0.7 / 旧兼容 profile 明确保留 atlas。v0.8 短赛保留 2–4 小时、经济、bot 等本来目标，一次集齐集中发布；v0.9 教学、v0.10 桌面、v1.0 Steam。|
+|从 TS 到世界|`arena/behavior-modules/graph/tactical-project.ts` 将作者 `skills/ink-strike.ts` 显式交给工程；`arena/script-sdk/src/chant.ts` 只有 `observe()/channel(obs)/seal(channel)`。`arena/script-runner/src/chant.rs` 在实际 V8 invocation 本地检查对象 identity、原 intent 序号、最多 8 步，未导出作者入口才用官方 JS，错误或 Promise 不算有效链。`arena/server/src/manual_cast.rs` 对手动命令也调用官方实际 worker；`arena/server/src/tactics/{chant,cast,cast_tick}.rs` 按绑定、顺序和引用复核，在 Rust 中改 HP。当前没有通用水印库、可等待数秒的脚本栈、或多技能布局。|
+|现有时序|`arena/shared/seal-contest-v1.json` 的 sim8：N 扣 1 能（3 上限、8 拍回 1），同房 3m，N+2 释放（扣目标至多 16 HP），N+3 收势、N+4 可行动，下次开咏 ≥N+8。到期重击/死亡先于释放；目标消失/越距、重击、错链均不退已花能。HP0 不起身。`cast.endsTick` 是开区间右端；攻防状态恢复和施法收势不能混同。|
+|事实与隐私|现有公开 `TacticalEvent` 只有 actorId/targetId/阶段/实值等；成功释放附当拍''二维'' `targetPosition`，`skillSourceHash` 和调用顺序只在私有链。`RecordedChant::Verdict` 允许脱敏重演。当前没有通用 castId、层/来源座标、弹道、技能级 shader key、逐调用点 source manifest；不可从今天的演员位置补造昨天的弹道。|
+|现有效果|`arena/client/src/GroundInkEffects.ts` 载入 `iso-v070-combat-study/ink-fx` 图集，`Sprite` 播纹理帧，`Graphics` 绘短 ray；`MapCanvas.tsx` 将 inkLayer 放于 renderLayer 与 entities 之间，`tacticalAnimation.ts` 由 scene clock 取样。''这不是墨印专有 GLSL 程序，更不是跨楼板着色。'' `dataset.inkEffects` 是诊断，不是画面证据。|
+|工具契约|`arena/client/package.json` 声明 `pixi.js ^8.6.6`，工作树 lockfile 实际为 ''8.22.0''，`MapCanvas` 用 `preference:"webgl"`。`isoGeometry.project(x,y,z)` 的标定为 128×64 的 2:1 镜头、当前 `z` 乘 78.384；`ActorView` 的基础 ySort 不能表达跨层穿插。实际依赖与部署包分别核，避免以 `package.json` 范围作版本号。|
+|Wiki 范围|`竞技场咏唱运行时API`、`咏唱核心`、`咏唱平台工程`要求可归因、有依赖、有窗口、可验证；`技能触发`、`魔法书与技能触发`指定连续片段、可选分支；`技能源码与咏唱编辑`要求从结果返回作者代码；`脚本运行时API与沙盒上下文`与`脚本运行时与 TypeScript 策略`限制输入/能力；`能量池与限流`及`跃迁与PVP控制`定义后续玩法；`PixiJS战斗技能与特效表现/性能预算LOD与对象池`重视遮挡、失败原因与实战可读性。6 月 Wiki 的接口是长期目标，不能冒充现有 v0.7 承诺。|
+
+''本轮现测边界。'' 在上述 stage 运行 `ARENA_SCRIPT_RUNNER=/home/user/arena-v070-evidence/bin/skyscraper-arena-script-runner-t2 node --test arena/behavior-modules/graph/tactical.test.mjs`：7 通过、0 跳过、0 失败；包括有效作者链、实际删掉 `seal` 后原生 V8 的 `chant-mismatch`、进入施法/恢复时不重复出手及旧工程兼容。此为明确标识的本地源码＋现有 T2 runner 功能回归，不是远端 HEAD 固定包、GPU 像素或双人实时验收。后两项必须随实现附证。
+
+!! 谁拥有一次施法
+
+# 魔法书是发现配方的游戏物品；角色另有技能装配/装备、供能和开咏资格。发现知识不自动授予道具或直接产生效果。服务端版本化 `Spellbook{id,skillId,recipeVersions,discoveryRule}`，发现回执写 owner 进度；演练墨印公开，不能给旧场景加拾取门槛。赛周替换内容包，不改已有录像或所有常用技能接口。
+# 手动战术条、行动规则 `ctx.skills.call`、AI 图和外部受权普通命令都只提意图。按''玩家可见''快照给预估、可达性和拒绝提示；Rust 在实际 operation 上验证 owner、行动权、目标类型、装备、费用、冷却、位置/视线。技能源码不是行动策略：只有''平台托管技能入口''能向证明收集器提供材料。手动使用托管官方稿，手动点击/HTTP 本身不产 Seal。
+# 开咏后锁 `castId,actorId,skillId,normalizedTarget,paramsHash,sourceHash,recipeHash,contentHash,mapRevision,startedTick`。创建 `CastFrame`：状态、能量预留/已扣、按阶段截止 tick、等待条件和 cursor、已提交分支/效果序号。决策可变更下一次技能，不能改掉进行中的源码、配方或对手。同一演员每拍仍最多一项意图。拒绝启动未扣费、无风起；已启动的非命中有独立结果、已扣费按配方退还策略执行。
+# 托管执行返回私有账本，不更新世界。Rust 以 `castId + branchId + ordinal` 幂等，按权威 tick→原操作/演员稳定顺序验证依赖，匹配版本固定的配方，当拍世界二次验证射程、视线、合法落脚面、目标存活。先收集受影响对象排序再原子结算。`Damage/Move/Status/Barrier/Field` 运行官方算子；命中点、移动后位置、持续区面、阻断点皆来自世界。拒绝/被打断不得伪造命中。
+# 单一世界事务同时写世界差值、既有 operation 的事件、检查点；服/客均不另起计时日志。服务器对 owner 追加私有诊断/源码引用，给他人只投递授权视觉与公开实值。实况/训练/回放同一客户端投影；回放消费既有记录（旧 sim 按旧规则），不重跑最新作者 JS、不靠视觉反推伤害。
+
+!!! 版本化数据：平台定义与作者代码分开
+
+下面是''新增合同（工作名），不是现有 wire''。内容构建从平台 JSON 统一生成 SDK 字面量、Rust 校验与客户端只读目录；版本号的发布由主版本计划批准。sim8 旧 command 仍是 `{type:'cast',actorId,skillId:'ink-strike',targetId}`；新版本使用新增判别/适配器，旧重演不得重解释。
+
+```ts
+type SpellTarget = {kind:'self'} | {kind:'entity';entityId:string}
+  | {kind:'surface';surfaceId:string;xMm:number;yMm:number}
+  | {kind:'portal';portalId:string;exitSurfaceId:string};
+interface SpellDefinition {
+  id: string; revision: number; bookId: string; paramsSchemaId:string;
+  target: {kinds: readonly SpellTarget['kind'][]; team:'self'|'ally'|'pve'|'surface';
+    mode:'lockedEntity'|'lockedPoint'|'self'; rangeMm:number;
+    visibility:'visible'; path:'sameRoom'|'sameSurface'|'throughAperture'|'portalRoute'};
+  equipment: readonly ('staff'|'unarmed')[]; costPolicyId:string;
+  timeline:{windupTicks:number; releaseTicks:number; recoveryTicks:number; cooldownTicks:number};
+  recipeId:string; effectGraphId:string; fxProfileId:string; dollPoseId:string;
+}
+type EffectOp =
+  | {op:'damage'; rule:string} | {op:'moveToLanding'; rule:string}
+  | {op:'spawnProjectile'; motionRule:string; collisionRule:string; onContact:string}
+  | {op:'applyStatus'; status:'slow'|'antiBlink'; durationTicks:number}
+  | {op:'grantBarrier'; rule:string} | {op:'createField'; geometryRule:string; onEnter:string};
+```
+
+领域内容表用 ID/哈希指定''审核过''的数值和算子。效果图是有类型的''有界 DAG''（第一版≤8 节点、≤2 分支、每场域每拍最多 8 个稳定排序的目标）；边明确 `onMatch/onHit/onEnter/onExpire`，不支持递归、任意脚本伤害或无限溅射。状态刷新、叠加与目标上限需逐配方明写；共享资源竞用由同一命令序处理。`HitReceipt` 只记真实 delta（如敌方仅 4 HP，则显示 −4 非 −16）；拒绝给稳定原因码（示例 `surface-blocked`、`window-expired`，而非文案作为协议）。同一 cast 可先完成释放，弹道之后才命中/撞墙；即时墨印的 release + hit 可在同拍共享同一个结算标识，不能双扣。
+
+''能量。'' 首片旧政策原样。后续 `CostPolicy(poolId,amount,chargePhase,refundPolicy,cooldownGroup)` 可用自身储能、区域供能、凭证/队池；起手/分支二次用能用预留/扣除/释放三态，失败退不退写入费用回执。插件读取的是可用额度和到期拍，不是队友私有存量。首批新法术共用内力池但有明确技能冷却，并可加公共开咏互锁防换法刷冷却；五分钟滑窗、区域/遗物池仅在相应经济版本实装，界面不显示空开关。
+
+!!! 作者 API：第一天能写什么，下一步怎么长
+
+''今天可执行''的训练稿就是 `export function chantInkStrike(input: ChantInput, api: ChantApi): void { api.seal(api.channel(api.observe())); }`；改为 `api.channel(api.observe())` 会让编译仍通过、配方验证失败。这是有教学价值的反例，不应让编辑器仅凭编译绿色就显示命中。
+
+''下一代 API（拟议，由同一 `@skyscraper/arena-script-sdk` 导出）''：行动模块只见 `SkillCommands`；托管技能模块只见按 manifest 注入的 `SpellCtx<K>`。只读 `WorldView` 已脱敏并附 `tick,mapRevision`。以下 TS 为合同节选；`BookParams/SpellTargets` 来自内容生成，不接受任意索引/任意 JS 对象。
+
+```ts
+interface SkillCommands {
+  canCall<K extends SkillId>(id:K,target:SpellTargets[K],p:BookParams[K]): Eligibility;
+  call<K extends SkillId>(id:K,target:SpellTargets[K],p:BookParams[K]): CastIntent<K>;
+}
+interface SpellCtx<K extends SkillId> {
+  readonly params:Readonly<BookParams[K]>; readonly target:Readonly<SpellTargets[K]>;
+  readonly frame:Readonly<FrameView>; readonly world:AuthorizedCastView;
+  readonly chant: {
+    observer:{ current(topic:Topic): EventKey|undefined; seal(key:EventKey):Seal };
+    pipeline:{ run(inputs:readonly Seal[],step:StepId):Seal };
+    decorator:{ apply(input:Seal,slot:SlotId):Seal };
+  };
+  readonly finish:{ submit(input:{branchId:BranchId;signatures:readonly Seal[]}):SubmissionRef };
+  waitFor(topic:Topic, options:{untilTick:number;resumeAt:ResumeLabel}):WaitToken;
+}
+// 第一批同步事件入口：同一开咏窗口可以验证的短距跃迁。
+export function onMobilityWindow(c:SpellCtx<'blink'>) {
+  const k=c.chant.observer.current('landing-observed');
+  if (!k) return;
+  const seen=c.chant.observer.seal(k);
+  const route=c.chant.pipeline.run([seen],'check-route');
+  const coated=c.chant.decorator.apply(route,'landing');
+  return c.finish.submit({branchId:'base',signatures:[seen,route,coated]});
+}
+```
+
+`SubmissionRef` 只表示递交，Rust 之后生成 owner 可查询的 `GameEffectReceipt`，不能提前同步读到成功，更不能靠它递归结算。`Seal/EventKey/WaitToken` 以 native identity 绑定 invocation/cast/window；作者不能创建/反序列化。跨拍保存的是''宿主''帧中上次合法提交的有界 handle 索引；恢复时从宿主重绑定，永不接收玩家传来的“有效”标志。`waitFor` 以 `return ctx.waitFor(...resumeAt...)` 显式挂起；下拍回到静态 manifest 登记的 resume handler，不保存 JS 堆、不在 V8 内 sleep，不复算已扣费副作用。要提供 Wiki 理想 API `await observer.waitFor` 须后续专门的编译期状态机、map 与等价性测试；不能今天给返回 Promise 的 sim8 `chantInkStrike` 加声明后就声称支持。长期补 `strategy, stateMachine, archive, hexstone, prayer, index, lattice, artifact, seal.branch/merge` 等族，随实际可验证世界事件逐族开放。
+
+归因：TS AST 在作者''调用处''和受支持的包装器生成 callsite 表（相对路径/导出/行列/内容哈希/文件统计）；受信宿主绑定 bundle/version/hash 和证据，玩家提供的 `SourceRef` 字段无效。校验参数哈希、环境快照哈希、事件窗口、依赖身份、顺序与消费。每个签名分类 `effective/supporting/noise/invalid`；可选段匹配只增已登记修饰；重复无输出、错窗、越权得原因。品质/文件长度仅在明确赛周的有界可选奖励中启用，初版不让文件排版改变基础伤害。客户端/HTTP 只读最终回执，不暴露 submit op。脚本不能更改相机/着色器、玩家 HP、物理轨迹、网格包围盒或生成任何 GLSL。
+
+工具链：`script-sdk` 根导出 + 编译器虚拟文件系统 + 构建 hash + Monaco 指向同一生成 `.d.ts`。现有 `monacoSetup.ts` 逐文件拼接，`script-toolchain/src/project.mjs` 只枚举 `src/` 顶层；若增加子目录须一起替换，发布编译/编辑器补全/诊断用同一 golden corpus 校验。封装官方纯函数只允许确定性的 `distanceMm/sortedTargets/withinBudget` 等，值导入须编译器白名单真实解析；别只写类型。编辑面板显示可发现配方、装备/花费、手稿/官方归属、编译 vs 试算 vs 发布 vs 实际结算四个状态；从「发布版本/调用处/技能正文」定位不可变源码。沙盒固定正/反用例、私有隐藏条件和实际 runner；受限执行失败不阻塞区域 tick。现执行器默认 100ms active 上限、32 MiB heap，真实调度按 profiling 校准，新增每窗口调用/分支/输出限额而非放宽旧上限。
+
+!! 每个技能一套可辨认的 shader
+
+每个可用 `SpellDefinition` 必须引用版本化 `FxProfile`：`{id,rev,programsByPhase,geometryByPhase,anchorPolicy,materials,lod,assetDigest}`。构建做内容→配方→效果→shader→pose 闭包校验：缺 shader/阶段/资产/锚点阻止''新增技能''进入可玩目录。可共享程序工具（抗锯齿、噪声、遮挡），不能只换颜色假充新法术。头像、图标、Sprite、Graphics 或 CPU 透明度变化不能充当专有 shader。以下数值除墨印外均为调试起始值，待短赛平衡，不是现行规则。
+
+|!批次 / 法术|!目标、费用及实际结算|!形状、动势及专有 fragment/geometry|
+|SH0 墨印 `ink-strike`|沿 sim8 原规则，单锁 PVE；不得改16伤/现有录像|`inkStamp`：三段不等宽飞白收拢于杖尖 → 指向瞬时笔锋 → 地面毛边''方篆''盖下向纤维渗透；打断碎为三截笔，不留方印。黑白轮廓也能识别。|
+|S2 步法 `blink`|自身→登记地面；能1、蓄2/收1/冷8拍，最大3m；凭 `observer→pipeline→decorator`。只移到经 Rust 复核可站的位置，无伤，阻挡后原地|`foldPages`：原点/落点成对的''对折书页''，狭缝翻转、两处剪影收拢；不画可伤人的贯穿光束。无合法落点只折回原地。|
+|S2 控制 `slow-net`|可见地面4m内，能2、蓄2/收1/冷12拍；半径1.5m、6拍；只影响同一可连通表面上的 PVE，速度系数示例0.65，重复取最强不乘算。进入/离开/到期都有状态差值|`tensionNet`：地表''菱形编织经纬线''从四个系点拉紧，触发点收束，结束依次断线。沿多边形边界裁切，不能投到下层的单位。|
+|S2 纵向试金石 `folio-bolt` 穿井书箭|锁可见 PVE，含高差射程8m，`throughAperture`；能2、蓄2/收1/冷12拍，示例12伤。开咏观察目标→路由管线→附羽，出手锁已知方向；Rust 每拍扫过完整线段，首次挡板或可命中生物即止，只有真实 hit 才减血，不能穿墙追踪|`quillFlight`：短杖旁''折出一支镂空书羽'' → 带离散羽栅的小三角箭身掠过井口 → 命中从轴心逆向翻羽；撞楼板只在接触处折断，原目标绝不留印。每个箭段用世界顶点投影并深测，不在屏幕上画固定起终线。|
+|S3 防护 `ward-leaf`|自己或可见友军，能1、蓄1/收1/冷10拍；示例8护盾、6拍，到期/打碎/吸收实值和余量写回执；不当作 HP 治疗|`leafBarrier`：角色胸口前后两组''层叠纸叶''，来击一侧刻痕与叶缘开裂；后叶位于人体后、前叶避开头与血条。|
+|S3 干扰 `anti-blink`|授权敌方生物/赛制允许时的敌队传送门，能2、蓄2/收1/冷14拍；短时封锁登记 portal 面的跃迁，普通行走不受影响；未开放 PvP 不准伤害陌生玩家|`indexLatch`：贴门框的''两枚索引书签与交叉锁销''，边缘依序闭合，真实阻断时锁舌回弹；没有活动门/合法敌方跃迁设施就不开放本书。|
+
+首个短赛组合为墨印+步法+网+穿井书箭，覆盖锁实体、落脚、持续区、可飞越楼层的真正弹道；书箭是刻意提供给玩家的跨层正例，不通过偷偷加长旧墨印的射程来展示。后两本仅在护盾/门户权威算子准备后进目录；碰撞后爆炸、延迟/分裂弹等为长线书目，必须各自登记可辨 shader，不能借用墨印改色。
+
+!!! 统一事件、姿势、时钟
+
+现有 sim8 adapter 保留；下版在原事件上增 `castFx`（不另起独立网络流）：
+
+```ts
+type Stage='windup'|'release'|'hit'|'miss'|'interrupt'|'recover'|'fieldStart'|'fieldEnd';
+interface CastFxEvent {
+  castId:string; sequence:number; tick:number; stage:Stage; durationTicks:number;
+  spellId:string; fxRevision:string; mapRevision:string; actorId:string;
+  origin:WorldAnchor; target?:WorldAnchor; impact?:WorldAnchor; facing8:Facing;
+  segmentRefs?:readonly SegmentRef[]; fieldRef?:string; publicSeed:number; resultRef?:string;
+}
+// WorldAnchor 是地图规范化的历史落点：表面/楼层引用 + 定点世界 XY/高度 + 锚点语义；
+// sourceHash、未授权目标、不可见轨迹和地图私有体积不放公共广播。
+```
+
+`windup` 只由接受的 cast interval 启动；`release` 是出手、''不等于命中''；`hit` 来源是实际结算，`miss` 写原因/阻断点、不画明显击中；`interrupt` 停止蓄咏，打断点散开；非致死倒地→主动起身由独立现有 `recovery` 状态控制，权重大于普通施法收势；`recover` 解除动作锁不重复发伤害。`fieldStart/End` 控制持续效果(检查点必须含 active fields)。已知即时墨印用同一 released 实事归并 release+hit；旧事件没有可靠 origin 时优先只画目标落印。新版本 actor 释放位置与面向应送历史权威足点/方向；`staffTip` 用''同拍''资产修订的逐帧局部像素锚点与足点组合，仅用于美术，不作为物理发射高度反推。
+
+纸娃娃保留衣/发、身体、持杖手、前后杖的逐向层序；`registeredAnchorPoint` 在未裁原图 `texture.orig` 上用 `groundPivot + renderScale`（实际为足点加 `(tip−pivot)×scale`），不能再次投影已在画布中的像素差。`cast` 帧0–2蓄、3–4出手、5–7收；中断以事件当时姿态切到 down/hit，受者 hit 或 HP0 down，实际起身用注册 `recover`。新法术可先共用''已审核''的 cast 动作但 silhouette 和 shader 不可混；瞬移先消原足点后显新足点，不允许用网络拖尾欺骗撞墙结果。
+
+唯一时钟为 `ActorScene.simulationTime()` / `SimulationClock`；每个事件采样 `uAge = clamp((simTimeMs - startTick*tickMs)/lifetimeMs,0,1)`，`uPhase` 从阶段起止导出，`publicSeed=hash(castId,sequence,fxRev)` 只供表现。interval 用 `[start,end)`。实况、暂停、重连、切换会话、回放倍速和反向 seek 一律按快照重建；禁止 ticker 自积时间、全局 `Math.random` 或每帧新生成噪声。缺历史事件时用检查点 + 有界事件窗口恢复；记录不可得就隐藏过期瞬态，而不是回到“现在”演一遍。
+
+!!! 多层通天塔：权威视线与画面遮挡是两种不同问题
+
+# 地图域负责固定点坐标、表面归属、层高/洞口/墙/楼板、坡/楼梯/升降台的版本化拓扑；法术域不再造一份高度表。以地图权威坐标+表面引用表达起终点；可站层必须由 footprint/portal 和高度命中决定，不能由画面 Y、房间名或最近的敌人推导。旧二维地图只适配为明确的 legacy surface，不能断言已支持多层。
+# Rust `validateTarget/traceCast/resolveLanding` 取历史 mapRevision + 权威 origin/target，按法术 policy、3D 射程、授权情报和实体/楼板碰撞返回带 surfaceId 的有序可见弧段、首阻点/正常终点。楼板分隔的同 XY 落点不等价；`sameSurface` 不能跨层。`throughAperture` 必须实际穿连通洞口且未撞实体，不能“只要不同 floor 就拒绝”。范围场按受影响的具体面 ID + 多边形裁，缺面默认 fail closed；`portalRoute` 单独验证入口、出口、占位和干扰状态。同层有墙也可能拒绝。地图编辑器隐藏屋顶只是相机切面，绝不改变命中。
+# 客户取''同一''地图投影/镜头/单位换算。用 map renderer 给的表面世界三角形投地印，非把圆在屏幕压扁两次；坡道顶点分别投，场域跨边界按表面拆片。接入地图已定的 Pixi WebGL ''同一世界颜色+深度通道''，复用已写入的楼板、桥、角色 alpha-cut 深度及剖面组；局部贴花有确定性的共面偏移；透明笔锋/粒子/网丝读深度不写，授权世界片段按深度稳定绘制，不清空深度、不切到第二张 canvas。半透明交叠按地图层次及片段稳定顺序；alpha 实体深度不能以片组排序替代。前景梁柱可以遮掉中段，洞口露出远段；可合法命中而相机看不见时仍须遮挡。反过来，剖面能看见人也不代表能击穿楼板。不能用全局 `fx zIndex=999`、全局 inkLayer 或一块全屏 bloom。
+# Pick 由 map volume 在当前切层/可见面上反投影，若多层重叠先提示「中庭 · 二层/底层」及目标轮廓，可键盘循环楼层/候选；UI 预览用授权 surface/LoS 的只读估计，Rust 复核才是裁决。对观战/其他队伍按可见轨迹分片，隐蔽 caster 不透过 FX 光标、声音/受击标记或 DOM 诊断泄漏。与 [[竞技场v0.8.0通天塔空间与生成设计合同]] 对齐：`WorldAnchor={point:Point3Milli{x,y,z},surfaceId?,roomId?,anchorKind}`，世界点用''毫米''、显示前除1000；空中箭/梯途中不造 surface。`mapRevision` 引用归档 `mapInstanceId + geometryHash`，另记当拍 `portalEpoch`；`knownTargets(viewer,tick)` 授权，`supportAt(point,priorSurface?)`/`locate(anchor)` 定支撑，`traceSight(eye,target,mask)` 和同一 Solid/Aperture 索引的 swept projectile trace 验证视线与实际碰撞（门可透明但挡实体，mask 不可混）。`route(...,portalEpoch)` 仅用于需通行的 portal 法术；不使客户端重复运行战斗判定。
+
+!!! Pixi 8.22 的实际着色合同与性能门
+
+`buildMesh(profile,phase)` 建 `MeshGeometry({positions,uvs,indices})`，据 geometry 顶点及真正 shader 构造 `new Mesh({geometry,shader})`；`GlProgram.from({vertex,fragment,name})`、`new UniformGroup({uAge:{value:0,type:'f32'}, ...})`、`new Shader({glProgram,resources:{fxUniforms}})`。使用 8.22 `GlMeshAdaptor` 的全局/局部矩阵，vertex 输入 `aPosition,aUV`，模型链 `uProjectionMatrix*uWorldTransformMatrix*uTransformMatrix`；验证缩放/平移不会使图样与脚底分家。宣告适配 WebGL 的 GLSL 版本并实际 compile/link；分 mesh 的 alpha/blend 与 Pixi 目标预乘约定对齐。`uAge,uSeed,uBand,uPhase,uStrength` 是归一化纯视觉输入，不接受脚本内任意 uniforms。WebGPU 必须另配 WGSL/GpuProgram 和实测，在当前 WebGL 合同不声称支持；失去 context 时保留世界状态、恢复后按当前 tick 重建。
+
+一个受管 registry 缓存每种程序/几何，有界对象池，退场复用 mesh/UniformGroup；同程序并存实例不得共享可写 age，分实例更新，或对实例缓冲批量上传。场景销毁注销 ticker、释放本场池/遮罩，不能单个 mesh 误释放仍在共享的 program/texture。默认仅局部 quad/ribbon/三角片，不在每个演员加全屏 Filter；适配 reduced-motion 降动态保留方篆/折页/经纬线的轮廓，低配可退静态标识 + 文本，显式记 `shaderFallback`，不算 shader 验收通过。
+
+建议验收起点（预算非测量结果）：桌面 1280×720、DPR=1，两层场景，32 个并发施法/8 持续区，预热后 60s，主帧 p95≤16.7ms（低配390px 30fps 下≤33.3ms）；FX CPU p95≤2ms，额外 draw-call 目标≤64/帧；缓存 GPU 纹理/几何目标≤16MiB，硬上限64个瞬态片组，保留选中/当前命中、合并/裁剪远层次要片。测 GPU 用支持的 timer query 分开报，软件 GL 标明 renderer，只设回归门、不当真机性能。掉帧优先减少采样/次要纹，不中断世界结算；池大小 10 次进退/seek 后回平台，UI/Monaco 无逐帧全树更新。每款法术在低动效模式仍有不同轮廓。
+
+公开原始接口核对：[[PixiJS v8 官方 Mesh 指南|https://pixijs.com/8.x/guides/components/scene-objects/mesh]]、[[8.22.0 GlProgram API|https://pixijs.download/v8.22.0/docs/rendering.GlProgram.html]]；具体组绑定和模型矩阵以 lockfile 对应 `pixi.js/lib/scene/mesh/gl/GlMeshAdaptor.mjs` 与 `lib/rendering/high-shader/defaultProgramTemplate.mjs` 为准。
