@@ -1,6 +1,6 @@
 created: 20261201114939000
 creator: Codex
-modified: 20261201114939000
+modified: 20261201115718000
 modifier: Codex
 tags: 竞技场开发计划
 title: 竞技场v0.8.0托管咏唱与法术Shader设计合同
@@ -37,7 +37,7 @@ type: text/vnd.tiddlywiki
 
 下面是''新增合同（工作名），不是现有 wire''。内容构建从平台 JSON 统一生成 SDK 字面量、Rust 校验与客户端只读目录；版本号的发布由主版本计划批准。sim8 旧 command 仍是 `{type:'cast',actorId,skillId:'ink-strike',targetId}`；新版本使用新增判别/适配器，旧重演不得重解释。
 
-{{{ts
+```ts
 type SpellTarget = {kind:'self'} | {kind:'entity';entityId:string}
   | {kind:'surface';surfaceId:string;xMm:number;yMm:number}
   | {kind:'portal';portalId:string;exitSurfaceId:string};
@@ -55,7 +55,7 @@ type EffectOp =
   | {op:'spawnProjectile'; motionRule:string; collisionRule:string; onContact:string}
   | {op:'applyStatus'; status:'slow'|'antiBlink'; durationTicks:number}
   | {op:'grantBarrier'; rule:string} | {op:'createField'; geometryRule:string; onEnter:string};
-}}}
+```
 
 领域内容表用 ID/哈希指定''审核过''的数值和算子。效果图是有类型的''有界 DAG''（第一版≤8 节点、≤2 分支、每场域每拍最多 8 个稳定排序的目标）；边明确 `onMatch/onHit/onEnter/onExpire`，不支持递归、任意脚本伤害或无限溅射。状态刷新、叠加与目标上限需逐配方明写；共享资源竞用由同一命令序处理。`HitReceipt` 只记真实 delta（如敌方仅 4 HP，则显示 −4 非 −16）；拒绝给稳定原因码（示例 `surface-blocked`、`window-expired`，而非文案作为协议）。同一 cast 可先完成释放，弹道之后才命中/撞墙；即时墨印的 release + hit 可在同拍共享同一个结算标识，不能双扣。
 
@@ -67,7 +67,7 @@ type EffectOp =
 
 ''下一代 API（拟议，由同一 `@skyscraper/arena-script-sdk` 导出）''：行动模块只见 `SkillCommands`；托管技能模块只见按 manifest 注入的 `SpellCtx<K>`。只读 `WorldView` 已脱敏并附 `tick,mapRevision`。以下 TS 为合同节选；`BookParams/SpellTargets` 来自内容生成，不接受任意索引/任意 JS 对象。
 
-{{{ts
+```ts
 interface SkillCommands {
   canCall<K extends SkillId>(id:K,target:SpellTargets[K],p:BookParams[K]): Eligibility;
   call<K extends SkillId>(id:K,target:SpellTargets[K],p:BookParams[K]): CastIntent<K>;
@@ -92,7 +92,7 @@ export function onMobilityWindow(c:SpellCtx<'blink'>) {
   const coated=c.chant.decorator.apply(route,'landing');
   return c.finish.submit({branchId:'base',signatures:[seen,route,coated]});
 }
-}}}
+```
 
 `SubmissionRef` 只表示递交，Rust 之后生成 owner 可查询的 `GameEffectReceipt`，不能提前同步读到成功，更不能靠它递归结算。`Seal/EventKey/WaitToken` 以 native identity 绑定 invocation/cast/window；作者不能创建/反序列化。跨拍保存的是''宿主''帧中上次合法提交的有界 handle 索引；恢复时从宿主重绑定，永不接收玩家传来的“有效”标志。`waitFor` 以 `return ctx.waitFor(...resumeAt...)` 显式挂起；下拍回到静态 manifest 登记的 resume handler，不保存 JS 堆、不在 V8 内 sleep，不复算已扣费副作用。要提供 Wiki 理想 API `await observer.waitFor` 须后续专门的编译期状态机、map 与等价性测试；不能今天给返回 Promise 的 sim8 `chantInkStrike` 加声明后就声称支持。长期补 `strategy, stateMachine, archive, hexstone, prayer, index, lattice, artifact, seal.branch/merge` 等族，随实际可验证世界事件逐族开放。
 
@@ -118,7 +118,7 @@ export function onMobilityWindow(c:SpellCtx<'blink'>) {
 
 现有 sim8 adapter 保留；下版在原事件上增 `castFx`（不另起独立网络流）：
 
-{{{ts
+```ts
 type Stage='windup'|'release'|'hit'|'miss'|'interrupt'|'recover'|'fieldStart'|'fieldEnd';
 interface CastFxEvent {
   castId:string; sequence:number; tick:number; stage:Stage; durationTicks:number;
@@ -128,7 +128,7 @@ interface CastFxEvent {
 }
 // WorldAnchor 是地图规范化的历史落点：表面/楼层引用 + 定点世界 XY/高度 + 锚点语义；
 // sourceHash、未授权目标、不可见轨迹和地图私有体积不放公共广播。
-}}}
+```
 
 `windup` 只由接受的 cast interval 启动；`release` 是出手、''不等于命中''；`hit` 来源是实际结算，`miss` 写原因/阻断点、不画明显击中；`interrupt` 停止蓄咏，打断点散开；非致死倒地→主动起身由独立现有 `recovery` 状态控制，权重大于普通施法收势；`recover` 解除动作锁不重复发伤害。`fieldStart/End` 控制持续效果(检查点必须含 active fields)。已知即时墨印用同一 released 实事归并 release+hit；旧事件没有可靠 origin 时优先只画目标落印。新版本 actor 释放位置与面向应送历史权威足点/方向；`staffTip` 用''同拍''资产修订的逐帧局部像素锚点与足点组合，仅用于美术，不作为物理发射高度反推。
 

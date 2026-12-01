@@ -1,6 +1,6 @@
 created: 20261201114939000
 creator: Codex
-modified: 20261201114939000
+modified: 20261201115718000
 modifier: Codex
 tags: 竞技场开发计划
 title: 竞技场v0.8.0通天塔空间与生成设计合同
@@ -65,7 +65,7 @@ type: text/vnd.tiddlywiki
 
 ''脚本接口（拟新增，不占用角色 tick）：'' `MapRuleModule.generate(ctx): MapOp[]`。用 `projectKind:"map-rule"` 单独编译，TS 约束入口改为 `MapRuleModule`，单独模块名 `@skyscraper/arena-map-sdk`。runner 保留旧包 `decide` 默认值；新请求 `kind:"generateMap",stage,ruleId,bundle,context` 调相应函数，返回规范化的操作数组，无 Command、玩家状态、咏唱、任意写世界接口。每个规则只读该阶段允许的已排序候选、配置、类型化确定性随机对象。阶段/操作示例：
 
-{{{ts
+```ts
 // stage = "span"；propose 桥的位置和宽度，真正的支撑/边/碰撞由 Rust 烘焙。
 export function generate(ctx: SpanContext): MapOp[] {
   const well = ctx.volumes.byTag("archive-well")[0];
@@ -75,7 +75,7 @@ export function generate(ctx: SpanContext): MapOp[] {
   return [{ op: "placeSpan", key: "balcony-link", candidateId: choice.id,
             prefabId: "brass-bridge-2" }];
 }
-}}}
+```
 
 `macro` 可 `reserveVolume/placeStartSector`，`layout` 可 `stampRoom/connectSockets/cutSlab`，`span` 可 `placeSpan/placeLift`，`stock` 可 `placeSlot/spawnGroup`。可写新 TS 算法筛选/组合/布局，并增加有端口的部件、新权重或主题；无需改 renderer 分支。增加全新几何原语或改变命中规则需升 schema/能力版本。每个阶段先取快照，按 `(phaseOrder,ruleOrder,ruleId,opIndex)` 依次应用；操作引用不可跨 attempt，冲突须返回可定位诊断。每规则≤256 个批量操作、≤64 KiB 返回，首版每次布局≤12 个规则调用，烘焙和格遍历交 Rust。规则 worker 独立于对战 tick 队列（同一 runner 可执行文件，单独槽、开局预编译）。保留现有内存/时限作为作业失败；不可把超时当“换种再试”。确定性由整数/授权操作、固定依赖、固定子流和结果哈希双跑验收，不由时限实现。
 
