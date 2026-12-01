@@ -1,3 +1,4 @@
+import TowerStudyLink from "./tower/TowerStudyLink";
 import ExpeditionResult from "./ExpeditionResult";
 import {
   Compass,
@@ -132,6 +133,7 @@ export default function Battlefield() {
               让规则引领行动，让知识成为力量。
             </p>
             <div className="entry-actions">
+              <TowerStudyLink />
               <button disabled={busy} onClick={() => void start("training", false, "map", "seal-contest")}>开启战术演练</button>
               <button
                 className="primary"
