@@ -4,7 +4,7 @@ import type {FloorTile} from './mapLayout';
 
 // Development fixtures use the same replaceable atlas registration.
 export const roomLamps=[
- {id:'fixture-lantern-3',asset:'library-lantern',surfaceId:'room-3',x:-6,y:7,z:0,emitterHeight:.676},
+ {id:'fixture-lantern-3',asset:'library-lantern',surfaceId:'room-3',x:-5,y:7,z:0,emitterHeight:.676},
 ] as const;
 export type RoomLamp=(typeof roomLamps)[number];
 export function activeRoomLamps(tiles:FloorTile[]){return lightingEnabled()&&lampEnabled()?roomLamps.filter(l=>tiles.some(t=>t.roomId===l.surfaceId&&t.x===l.x&&t.y===l.y)):[];}
