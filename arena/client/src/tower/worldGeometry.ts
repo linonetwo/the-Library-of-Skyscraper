@@ -3,6 +3,8 @@ import type { Point3Milli, Run, Surface, TowerMap } from './mapTypes.ts';
 export type Ray = { origin: Point3Milli; direction: Point3Milli };
 export type Hit = { kind: 'surface' | 'solid'; id: string; point: Point3Milli; t: number };
 type Box = { min: Point3Milli; max: Point3Milli };
+// Contract IDs are ASCII semantic keys; compare code units, never locale collation.
+const compareId = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
 const at = (ray: Ray, t: number): Point3Milli => ({
   x: ray.origin.x + t * ray.direction.x,
   y: ray.origin.y + t * ray.direction.y,
@@ -45,7 +47,7 @@ export function traceGeometry(map: TowerMap, ray: Ray, mask = 1,
       max: { x: s.shape.xMax, y: s.shape.yMax, z: s.zRange.max } });
     if (t !== undefined) hits.push({ kind: 'solid', id: s.id, point: at(ray, t), t });
   }
-  return hits.sort((a, b) => a.t - b.t || a.id.localeCompare(b.id));
+  return hits.sort((a, b) => a.t - b.t || compareId(a.id, b.id));
 }
 export function traceSight(map: TowerMap, eye: Point3Milli, target: Point3Milli): boolean {
   const direction = { x: target.x - eye.x, y: target.y - eye.y, z: target.z - eye.z };
@@ -56,10 +58,10 @@ export function supportAt(map: TowerMap, point: Point3Milli, previousSurface?: s
   return map.surfaces.filter(s => s.walkMask && s.plane.z === point.z &&
     s.cellsOrStrip.some(r => point.x >= r.uMin * 1000 - 500 && point.x < r.uMax * 1000 - 500 &&
       point.y >= r.v * 1000 - 500 && point.y < r.v * 1000 + 500))
-    .sort((a, b) => Number(b.id === previousSurface) - Number(a.id === previousSurface) || a.id.localeCompare(b.id))[0];
+    .sort((a, b) => Number(b.id === previousSurface) - Number(a.id === previousSurface) || compareId(a.id, b.id))[0];
 }
 /** Contract orthographic ray: screen coordinates in px, world coordinates in mm. */
-export function screenRay(sx: number, sy: number, startZ = 12000): Ray {
+export function screenRay(sx: number, sy: number, startZ: number): Ray {
   return { origin: { x: (sy + 78.384 * startZ / 1000) / 64 * 1000 + sx / 128 * 1000,
     y: (sy + 78.384 * startZ / 1000) / 64 * 1000 - sx / 128 * 1000, z: startZ },
   direction: { x: -78.384 / 64, y: -78.384 / 64, z: -1 } };

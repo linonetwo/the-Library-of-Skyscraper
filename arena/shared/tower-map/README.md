@@ -17,8 +17,7 @@ Room footprints denote ownership envelopes, not filled slabs. The F1 well is
 absent slab, with a separate two-cell-wide bridge. The geometry queries accept
 only this explicitly labelled M0 subset; ramp primitives require a schema update.
 
-F2 intentionally covers the well in this fixture: the A/B test filters F2 geometry
-before inspecting the F1 bridge. A=(11000,12000,0), B=(12000,10000,0); uncut F1
+F2 preserves the real well hole, so an uncut exterior ray reaches F1/F0. A=(11000,12000,0), B=(12000,10000,0); uncut F1
 blocks A and exposes B. Shared XY marker anchors have distinct surface IDs.
 `supportAt` requires the exact standing Z; it does not drop a point to any floor.
 Ray intersections return floating query coordinates while source geometry remains
@@ -40,5 +39,8 @@ map generator is connected in this unit. Stair/lift/door portals describe endpoi
 only; they are not proof of travel. The shaft wall demonstrates solid blocking,
 not a complete lift enclosure. Geometry filtering is not visibility permission.
 The full M0 gate still requires Rust integration and geometry-hash parity.
+
+ID ties use stable ASCII order. `screenRay` requires an explicit origin height above
+the authorized geometry bounds, including all solids; no fixed tower height is assumed.
 
 Run from `arena/client`: `node --test tests/tower-geometry.test.mjs`.

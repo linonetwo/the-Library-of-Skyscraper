@@ -6,9 +6,9 @@ import { wellFixture } from '../src/tower/mapTypes.ts';
 import { screenRay, supportAt, traceGeometry, traceSight } from '../src/tower/worldGeometry.ts';
 const map = wellFixture;
 test('shared well: real bridge blocks A ray; hole exposes B, cutaway exposes A', () => {
-  const a = screenRay(-64, 736), b = screenRay(128, 704);
-  // F2 removed to inspect the F1 well. Filtering changes the same geometry query.
-  const cut = new Set(['F2/slab']);
+  const a = screenRay(-64, 736, 12000), b = screenRay(128, 704, 12000);
+  // Real holes in both upper slabs; no filtering for the exterior view.
+  const cut = new Set();
   assert.equal(traceGeometry(map, a, 1, cut)[0].id, 'F1/bridge');
   assert.equal(traceGeometry(map, b, 1, cut)[0].id, 'F0/slab');
   cut.add('F1/bridge');
@@ -63,4 +63,14 @@ test('published PRNG vectors recompute words, rejection consumption and successi
     }
   }
   assert.ok(rejected > 0, 'golden vectors exercise rejection, not just modulo');
+});
+
+test('ASCII ID ties and six-floor ray origin are independent of locale and map height', () => {
+  const local = structuredClone(map);
+  local.surfaces = ['a', 'Z', '-'].map(id => ({ ...map.surfaces[0], id }));
+  local.solids = [];
+  assert.deepEqual(traceGeometry(local, screenRay(-64, 736, 24000)).map(h => h.id), ['-', 'Z', 'a']);
+  assert.equal(supportAt(local, { x: 11000, y: 12000, z: 0 })?.id, '-');
+  assert.equal(supportAt(local, { x: 11000, y: 12000, z: 0 }, 'a')?.id, 'a');
+  assert.equal(traceGeometry(map, screenRay(-64, 736, 24000))[0].id, 'F1/bridge');
 });
