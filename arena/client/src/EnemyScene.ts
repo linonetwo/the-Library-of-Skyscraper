@@ -1,6 +1,7 @@
 import type {MapTacticalPick} from "./tacticalTargets";
+import { guardPresentation } from "./actorScale";
 import scenario from "../../shared/first-expedition.json";
-import { Container, Graphics, Text } from "pixi.js";
+import { Container, Graphics, Rectangle, Text } from "pixi.js";
 import { ActorMotion } from "./actorMotion";
 import { DollRenderer } from "./DollRenderer";
 import { loadAssetSet, loadClipLayers, type AssetSetIndex, type LoadedAssetSet } from "./assetSetLoader";
@@ -42,14 +43,17 @@ export class EnemyScene {
       const position = project(enemy.worldPosition.x, enemy.worldPosition.y);
       let view = this.views.get(enemy.id);
       if (!view) {
-        const node = new Container(), doll = new DollRenderer({});
+        const node = new Container(), doll = new DollRenderer({}, undefined, guardPresentation.scale);
         node.label = "enemy:" + enemy.id;
+        const bounds = guardPresentation.hitBounds;
+        node.hitArea = new Rectangle(bounds.x, bounds.y, bounds.width, bounds.height);
+        node.interactiveChildren = false;
         node.on('pointertap',event=>{
           if(this.picker?.ids.includes(enemy.id)&&(this.views.get(enemy.id)?.enemy.hp??0)>0){event.stopPropagation();this.picker.onPick(enemy.id);}
         });
         const title = new Text({text: "", style: {fontSize: 13, fill: 0xf4ad98, stroke: {color:0x132c30,width:4}}});
         title.anchor.set(.5);
-        title.y = -107;
+        title.y = guardPresentation.titleY;
         const bar = new Graphics();
         const shadow = new Graphics().ellipse(0,1,19,9.5).fill({color:0x081b22,alpha:.3});
         node.addChild(shadow,doll.node,title,bar);
@@ -63,7 +67,7 @@ export class EnemyScene {
       view.node.cursor="pointer";
       view.motion.move(position,now,snap,[],enemy.motionDistanceMilli ?? 0,scenario.speedMilliPerTick / this.tickMs,this.tickMs);
       view.title.text = enemy.hp <= 0 ? "守卫已倒地" : "敌方 · 书库守卫";
-      view.bar.clear().rect(-26,-94,52,5).fill(0x173438).rect(-26,-94,52*Math.max(0,enemy.hp/enemy.maxHp),5).fill(0xe8907d);
+      view.bar.clear().rect(-26,guardPresentation.healthY,52,5).fill(0x173438).rect(-26,guardPresentation.healthY,52*Math.max(0,enemy.hp/enemy.maxHp),5).fill(0xe8907d);
     }
   }
   render(simulationTime: number, now: number) {
