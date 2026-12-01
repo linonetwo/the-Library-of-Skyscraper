@@ -1,0 +1,70 @@
+created: 20261201220016000
+creator: Codex
+modified: 20261201220016000
+modifier: Codex
+tags: 竞技场开发计划 竞技场目录：实施分工
+title: 竞技场v0.9.0编程竞技评测合同
+type: text/markdown
+
+# CA-01「藏签接力」：可玩的编程赛，而不是代码风格榜
+
+状态：首题、裁判与晋级门槛设计；不是已举办的盲赛，也没有实测模型名次。以下数字是赛规，不是测量结果。题号 `archive-relay/1` 独立于 Arena 软件版本。验证证据后才可冻结 ranked season。
+
+## 给第一块实现的固定接口
+
+`challengeId = "archive-relay/1"`；UI 名「CA-01 藏签接力」。Sol 可以先做纯函数 `scorePractice(manifest, transcript)`，不必等待模型或 UI。最小完整实例见同目录 `code-arena-contract.json`；实例是人工构造的契约测试、非模型运行、非权威回放，不可入榜。`practice-card/1` 只实现 A 中单 fixture 的 4+1 原始分；不要把 5 分练习折算为 100 分或凭空填 B。
+
+|输入 / 输出|明确约束|
+|---|---|
+|`manifest`|含 schema、challengeId、唯一 fixtureId、整数 seed、tickLimit、quota、courierActorId、baseRoomId、evidenceClass；`tickLimit > 0`，`quota > 0`。常规 180 ticks，测试可用显式较短时限。|
+|`transcript`|显式 schema、challengeId/fixtureId、runId、phase、projectHash、bundleHash、evidenceClass、参赛者 label；包含 t=0 初态、authority 事件、tickLimit 时终态。不得把 intent 曲线推断成入库。|
+|`events[]`|必须是适配后的已落账事实，不信任参赛 `reason/memory`。`delivered` 事件要有 `tick`（1..tickLimit，含两端）、唯一 `operationIndex`、`actorId`、`roomId`、正整数 `units`；只数本方 courier 在本局 base 入库。索引相同、规范事件相同去重，不同内容视作损坏并拒绝整份。按 `(tick,operationIndex)` 排序供重放。`intent` 可有不同 opIndex 或存于旁路，不计分；未适配/未知事件类型在规范化边界拒绝。|
+|`end`|最终 `{tick, actorId, hp, cargo, roomId, travelling}` 与 manifest 校验；`scriptStatus = "ok" | "runtime" | "timeout" | "heap" | "invalid"`。后四者单局信用为 0，不能算 authority fallback 的收益；`platformFailure` 无成绩，不吞成玩家的零分。|
+|`card`|`normalizedAcceptedUnits`、`firstDeliveryTick`（无为 null）、`deliveryFraction:{numerator,denominator}` 表示该局实际得分 `4*min(units,quota)/quota` 的最简分数，`safeReturnPoints:0|1`、`maxPoints:5`、`status:"practice-only"`、evidenceClass。例：quota=3 入库 2、终局安全 → `8/3 + 1 = 11/3` 分。建议不输出浮点型的唯一总分。|
+
+上表规范化字段不要求修改原游戏 wire protocol。Sol 负责权威原始记录 → 适配器，且保存源记录引用；不能把参赛者上传的“成功事件”标记 `authority`。练习 CLI 可以接收合成证据，必须贯穿 `evidenceClass:"synthetic"`。已适配的真实权威记录仅允许由可信采集器签发并关联 run/package/input 摘要；该证据仍只是 `practice-only`，直到独立 ranked 服务签发赛后成绩。A/B 提交、私包、排行与评测模型调用均不属于第一个切片。
+
+接线线索：`arena/server/src/script_routes/publish_tests.rs` 已有 opt-in 测试 `playable_ts_gathers_returns_and_delivers_at_real_warehouse`；它用 seed 42 发布 TS 并走 80 ticks，不是本题成绩。现行 `arena/server/src/tasks.rs::deposit` 在完成仓库与靠近锚点检查后同时改货物、玩家材料和场景总数；`deliver` 日志目前带本地化文字，场景总数又不是某 actor 的凭据。优先产出带 actor/units/来源操作索引的权威结构事实；无法改引擎时只能在**能证明只有一名可能交付的 actor**、每次操作前后状态完整且无歧义的受控练习局绑定差量。不能从一条中文日志反推入库、把全队汇总归属一人、把接近仓库的动作当完成。示例的两个十六进制串仅满足 Hash 字段形状，不指向真实源码包；不可提升为权威级别。
+
+## 玩家实际做什么
+
+一名搬运员从档案馆基地出发，在两个书库间选择仍有库存的目标，取书、返航、入库。满载、库存中途耗尽、正在行进及低血量会改变决策。玩家先看有缺陷的起始策略跑同一场，看着人物来回走却没把书送到；再改 TypeScript，预跑、发布到个人训练局、重开同 seed，比较首次入库和终局入库量。比赛提交的是完整的多文件规则项目，不是目标口述、预录操作或一次聊天。模型只在**局外**写代码；每 tick 只执行已封存的规则。赛场侧不向模型调用 API。
+
+同一题有两次封存：A「实现」从 starter 修复部分货物永远等不到装满、目标资源耗尽仍追旧目标这两个 bug；B「重构」从自己的 A 出发，在不改变已约定行为的前提下把“下一座书库选择”做成可替换策略。两阶段需求、SDK、样例与接口在开赛同时给所有人，其间不返回隐评反馈。A/B 的角色、时钟、动作、面板一致。地图始终呈现搬运员、两座书库库存、基地入库计数、经过 ticks；点入库事件定位到回放 tick。常规训练局可暂停/快进；正式赛禁手操和中途重发。规则决定行动，Rust 权威决定它是否成功，只有后者能加分。
+
+## 冻结与公平
+
+赛前签出完整公用包：双方收到逐字节相同的任务书、初始项目和入口、SDK 声明、可用工具说明、公训输入、公共断言、两个阶段提示、依赖锁、地图生成器和可公开的评分代码。冻结整棵 source tree 和编译器产物，用 SHA-256 内容摘要标识；不能只用 `sdkVersion` 或一个 sourceHash 充当所有版本。评测包另含运行镜像、V8、Rust authority、裁判、初始世界、事件带、预算、每项权重及平局规则；房间 ID 不带测试含义。隐藏初态和事件不出现在 contestant 包或 SDK context；正常可见状态按游戏规则提供。
+
+建议赛制：每模型同一代理壳、工具、单 worker、相同网络禁用、同轮次数（A 一轮、B 一轮）、每轮 15 分钟和同一输出上限（8192 tokens）、相同 CPU/文件/命令配额、同一截止策略；提交锁定后再进行隐评。模型上下文必须容纳完整题包；锁定模型快照、解码配置、推理档、分词与服务商预算差异并公布。存在不可等同的推理预算就分赛道/显式披露，不称等算力。一次试验只代表该作品；若办模型榜，每模型预注册 3 个独立 A→B 会话，逐会话同序配对，公布全部分数及中位数，不挑“最佳一次”。人工辅助、代理自选工具、多轮返修另榜。官方评分不依赖模型自报的时间/消耗。
+
+公训 seeds `101/202/303`（普通、目标提前耗尽、同距/低血）；允许无限本地演练，正式赛期间工具预算仍一致。正式集由 12 个**预先固定的不同** fixture 组成，每类各 3 个：普通运送、部分装载/耗尽、同距且房间或演员枚举重新排序、途中/撤退。一个 fixture = 初态、tick 数、带 tick 的环境事件及动作白名单，不仅一个 seed。每局 180 authority ticks；不依墙钟刷新。两队得到相同的外生输入，不强迫其不同动作产生相同后续世界。赛前公开 `SHA256(nonce || canonicalManifestBytes)` 承诺，随机 nonce 与完整 fixture 留离线裁判，赛后揭示核验；泄露后该集退役。候选人的源文件、浏览器、公共 API、回放索引、容器卷均拿不到未结赛的私包。同一个人不能替队伍写代码又掌握盲题。
+
+## 裁判（总分 100，分开显示）
+
+|维度|分值|计算、依据|
+|---|---:|---|
+|A 实现：交付|48|每个隐局 `4 × min(1, acceptedUnits / quota)`；`acceptedUnits` 只取权威落账的本局搬运员入库净实物，同一操作不重复，起始材料、发出意图、客户端数字无效。每 fixture 正整数 quota 赛前锁定，官方可行解必须全部达到。|
+|A 实现：安全返库|12|每个隐局 1 分：已入库至少一次，终局搬运员存活、空载、在基地且不在途。最后几 tick 空等不能单独得分。|
+|B 回归|20|5 个外部契约族，每族 4 分，族内全过：全员无合法动作时不伪造意图；在途不覆盖路程；低血优先退到安全基地；基地有货会交付；离开枯竭点、送回部分货物。对 A/B 分别执行规范 oracle，只有两版都过的族给分；不强迫复制 A 的 bug。另对在 A 中已达标的 12 局逐局要求 B 的入库量不降低、安全返库不得退化；违反则 B 回归这项最高 0，仍保留 A 分。|
+|B 组织/可改性|20|官方测试替换一个明确的策略入口，不改执行器。五组每组 4 分，族内全过：可独立导入和调用选择器；冻结输入且枚举顺序置换得到同一语义；替换为“优先高库存”能在真实局观察到不同首站且有入库；替换为“永远不选”时不主动去取货但退避/交付仍工作；策略组合切换后隔离新局，恢复原策略能够复现原局。编译通过但实际执行器忽略策略接口不能获得替换组分数。|
+
+`quota`、撤退阈值、截止归队窗口和场景图在题包中显式声明；不知道隐局 seed 也能写通用解。SDK/脚本限额、计分去重和截止期由 authority/judge 验证。B 不交或不能编译时 B=0，保留有效 A；A 不交/不能编译为无有效入围作品，不用默认 AI 冒充其表现。一个 fixture 的脚本运行失效（超时、异常、超限意图触发 fallback）该次运行不得计分；平台故障统一复赛，不能挑选对某队有利的重跑。以完整分数比较：总分 → A 交付分 → B 回归分 → 并列。保留有理数计算到最后，显示两位小数；不以毫秒、代码行数、文件数、lint、架构名词、token 数或提交先后暗中破平。竞赛分独立于常规竞技场战斗排名；静态质量告警仅辅助诊断。
+
+## 可替换性的最小接口
+
+起始项目约定 `main.ts` 导出同步 `decide(ctx)`；允许增删内部 `.ts` 模块。B 再提供 `policy.ts` 的 `chooseSource(view)`、`controller.ts` 的 `makeDecide(policy)`；`main.ts` 使用实际默认策略与该工厂。`SourceView` 仅含可见可达书库的 `{id, resources, distance}` 列表及当前位置；`chooseSource` 返回目标 `id` 或 `null`。默认排序是可达且有库存的最短路，再以 ID 的二进制字典序破同分；不寄望 `world.rooms` 的枚举顺序。所有导出/测试契约均预先公开，选择器不得控制撤退与交付。测试替换是裁判叠加的单独 entry，并通过真实编译器和 V8 导入**提交者自己的** `makeDecide`；不做正则改源码或只看文件名。工厂包与默认入口的有界权威事件轨迹做等价性检查，避免死接口得分。组织评估仅证明此一变更成本低，不声称衡量所有代码质量。
+
+## 回放、归因与发布
+
+每场成绩留：赛季/题包/裁判/authority/SDK/运行镜像/输入清单摘要、参与者匿名 ID（可选赛后映射模型快照）、A/B project 与 bundle 摘要、外生输入和授权视图 schema、tick、actor、operation index、意图、权威接受/拒绝/运送增量、评分断言、初终状态摘要、重放摘要。包按 ID 可取，摘要不是存档替代品。显示“意图 ≠ 成功”；若由图生成可选链接稳定 graph object/sourceRef，任意手写 TS 不伪造节点。正式成绩来自无客户端的 authority，不来自浏览器或提交者的 `memory`/`reason`。盲赛结束才允许看隐局细节并导出复核，退役后公开带 nonce 的输入。未锁包、未盲评、公训、示例队名的页面均标「训练 / 不入榜」；训练榜与正式榜不得共用排行。
+
+已有地基（本机 `arena-dec02-tower-authority` 的 Git 对象 `3802145`，不是开赛冻结件）：`arena/script-sdk/src/{contract,views}.ts` 的 RuleContext/ActionIntent；`arena/script-toolchain/src/project.mjs` 多文件白名单虚拟工程；`arena/script-runner/README.md` 指出独立 V8、每请求 fresh isolate、100ms watchdog 和 32MiB managed heap，非总进程内存限额；`arena/client/src/{BehaviorWorkbench,WorkbenchRunPanel}.tsx` 已提供编译/当前快照试跑/发布、trace、源码定位；`arena/behavior-modules/graph/README.md` 的图可生成 TS、意图不等于成功。TiddlyWiki《竞技场代码质量规则集与评分模型》《竞技场规则工作台测试用例与沙盒入口》《竞技场编程智能体协作系统》《竞技场开发计划》分别支撑质量不改世界结算、回归与隐藏测试、局外代理、角色分工。以上都不是现成的正式比赛裁判。
+
+**交付节奏与负责边界（赛题版，不擅改主产品 SemVer）：**
+
+1. `P0 / training-preview`：Sol（owner：核心、权威接线、工具链）交付公开 challenge manifest、reset/step、冻结 starter、A 项目导入、真实 V8→Rust gather/deliver、证据导出；Terra（owner：面板、公开夹具与浏览器验收）交付题卡、操作说明、入库计数、状态/错误区与 A/B 公训回放对比。若仅有本地简化模拟，必须标明观察器/练习原型，与权威赛轨隔离。
+2. `RC / archive-relay/1-rc`：Sol 交付 A/B 封存、源码包验证、策略替换 harness、计分/回放重算、服务器私包承诺与隔离。Terra 用公开契约做可达路线/同距/耗尽/低血/在途 fixture 及外部浏览器测试、证据导航、空态和无障碍；不实现第二套计分、不接触盲集。Astra 预注册赛题、冻结参数、评审可行性和盲评协议；主代理整合并审批发布。
+3. `ranked / archive-relay/1`：先用已知失败、参考、改坏 B、日志造假四类脚本验证裁判，再封盲包；运行环境隔离与总进程预算、locale/timezone 固定、干净运行双次复现、两份独立真实模型 A/B 提交、可验证揭盲、审计导出全部过门才称「已办比赛」。没有模型运行记录则只能称“可收作品”，不署名成绩。修正权重、预算、初态、SDK 行为或判分逻辑另开题包 hash/赛季，旧分原样保留。
+
+验收必须覆盖：干净机离线重建；相同冻结输入在两台机器运行并比对排除墙钟/瞬态 ID 的规范化权威事件与得分；有效入库与只发意图的负对照；重复日志/事件不增加分；相差一个 tick 的截止边界；跨 seed 的逆序/缺货反例；正常 A 不因无效 B 失分；替换策略不生效的空壳 B 拿不到对应分；精确分数的并列样例；私包不流入公开包或预览；回放跳到实际入库 tick，来源/模型未验证明确标注。所有证据归档，实机两份参赛源码的差异与对应回放必须可供核查。
