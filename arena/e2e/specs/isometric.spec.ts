@@ -35,9 +35,11 @@ test('real tile stage preserves camera picking and movement',async({page})=>{
  const initialCamera=JSON.parse((await map.getAttribute('data-camera'))!);await page.getByRole('button',{name:'近察',exact:true}).click();await expect.poll(async()=>JSON.parse((await map.getAttribute('data-camera'))!).scale).toBeGreaterThan(initialCamera.scale);
  const destination=data.state.rooms.find((r:{q:number;r:number})=>r.q===1&&r.r===0);const point=project(8,0);
  await performMapAction(page,{type:'selectRoom',room:destination.id});
+ await expect(page.locator('.room-popup')).toBeVisible();
  await page.getByRole('button',{name:'关闭房间详情',exact:true}).click();
+ await expect(page.locator('.room-popup')).toHaveCount(0);
  const clickRoom=async()=>{const box=await map.boundingBox();const camera=JSON.parse((await map.getAttribute('data-camera'))!);await page.mouse.click(box!.x+camera.x+point.x*camera.scale,box!.y+camera.y+point.y*camera.scale);};
- await clickRoom();await expect(page.locator('body')).toContainText(destination.name);
+ await clickRoom();await expect(page.locator('.room-popup')).toBeVisible();await expect(page.locator('.room-popup')).toContainText(destination.id);await expect(page.locator('.room-popup').getByRole('heading')).toHaveText(destination.name);
  await page.evaluate(async({a,destination})=>{const response=await fetch(`/api/sessions/${a.sessionId}/commands`,{method:'POST',headers:{Authorization:'Bearer '+a.token,'Content-Type':'application/json'},body:JSON.stringify({type:'move',actorId:'p1-scout',roomId:destination.id})});if(!response.ok)throw new Error(await response.text());},{a:data.a,destination});
  await page.getByRole('button',{name:'开始远征',exact:true}).click();
  await expect.poll(async()=>JSON.parse((await map.getAttribute('data-actors'))!).find((a:{id:string})=>a.id==='p1-scout')?.moving,{intervals:[10,20]}).toBe(true);
