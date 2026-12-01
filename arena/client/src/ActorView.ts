@@ -20,7 +20,8 @@ export class ActorView {
   mobility?: {previous?:Actor;current:Actor;snap:boolean;tick:number};
   samplePose?: "NE" | "SW";
   sampleWalk = false;
-  lightEmitterActive = false;
+  lightLamp?: import('./roomLight').RoomLamp;
+  lightTiles: readonly import('./mapLayout').FloorTile[] = [];
   assetSet?: LoadedAssetSet;
   dollAppearance?: DollAppearance;
   private dollRenderer: DollRenderer;
@@ -168,7 +169,7 @@ export class ActorView {
       : undefined;
     this.node.position.set(pose.x, pose.y);
     this.node.zIndex = mobility ? project(mobility.worldPosition.x,mobility.worldPosition.y).y : pose.y;
-    if(this.lightShadow){const foot=mobility?.worldPosition??inverse(pose.x,pose.y);const height=mobility?(mobility.worldHeightMilli-mobility.supportHeightMilli)/1000:0;this.lightShadow.update(foot.x,foot.y,height,this.lightEmitterActive&&this.actor.roomId==='room-0');this.lightShadow.setHeight(height*78.384);}
+    if(this.lightShadow){const foot=mobility?.worldPosition??inverse(pose.x,pose.y);const height=mobility?(mobility.worldHeightMilli-mobility.supportHeightMilli)/1000:0;this.lightShadow.update(foot.x,foot.y,height,this.lightLamp,this.lightTiles,pose.x,pose.y);}
     this.shadow.y = mobility ? (mobility.worldHeightMilli-mobility.supportHeightMilli)/1000*78.384 : 0;
     this.activity.clear();
     const cue = this.actor.actionCue;

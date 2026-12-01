@@ -1,4 +1,4 @@
-import {lightingEnabled,lampEnabled,roomLamp} from './roomLight';
+import {activeRoomLamps,lightingEnabled} from './roomLight';
 import { SimulationClock } from "./SimulationClock";
 import { project } from "./isoGeometry";
 import { Container } from "pixi.js";
@@ -38,6 +38,8 @@ export class ActorScene {
     if (snap) this.previousActors = this.snapshotActors;
     this.session = snapshot.sessionId;
     this.tick = snapshot.tick;
+    const lightTiles=lightingEnabled()?mapLayout(snapshot.rooms,(snapshot.simulationVersion??0)>=3?snapshot.worldMap:undefined).tiles:[];
+    const lamps=activeRoomLamps(lightTiles);
     const ids = new Set(snapshot.actors.map((actor) => actor.id));
     for (const [id, view] of this.views) {
       if (!ids.has(id)) {
@@ -70,7 +72,8 @@ export class ActorScene {
         view.node.label = "actor:" + actor.id;
         this.node.addChild(view.node);
       }
-      view.lightEmitterActive=lightingEnabled()&&lampEnabled()&&mapLayout(snapshot.rooms,(snapshot.simulationVersion??0)>=3?snapshot.worldMap:undefined).tiles.some(t=>t.roomId===roomLamp.surfaceId&&t.x===roomLamp.x&&t.y===roomLamp.y);
+      view.lightLamp=lamps.find(l=>l.surfaceId===actor.roomId);
+      view.lightTiles=lightTiles.filter(t=>t.roomId===actor.roomId);
       const previous = this.rooms.get(actor.id);
       const link = mapLayout(snapshot.rooms).links.find(
         (l) =>

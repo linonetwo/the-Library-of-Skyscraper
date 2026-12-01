@@ -84,7 +84,7 @@ export function paintMap(
           .stroke({ color: 0xe3c286, alpha: 0.35, width: 1 }),
       );
   }
-  paintRoomLight(ground,entities,layout.tiles);
+  paintRoomLight(ground,entities,layout.tiles,textures);
   if (p.showRoutes) {
     const routes = new Graphics();
     for (const link of layout.links) {
