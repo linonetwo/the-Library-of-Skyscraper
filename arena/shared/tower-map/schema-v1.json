@@ -1,0 +1,661 @@
+{
+  "type": "object",
+  "properties": {
+    "mapSchemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string"
+    },
+    "floors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "datumZ": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "datumZ",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "zones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "theme": {
+            "type": "string"
+          },
+          "floorIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "volumeIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "objectiveRefs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "theme",
+          "floorIds",
+          "volumeIds",
+          "objectiveRefs"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "regions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "floorId": {
+            "type": "string"
+          },
+          "zoneId": {
+            "type": "string"
+          },
+          "roomIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "floorId",
+          "zoneId",
+          "roomIds"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "rooms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "floorId": {
+            "type": "string"
+          },
+          "regionId": {
+            "type": "string"
+          },
+          "zoneId": {
+            "type": "string"
+          },
+          "footprintRuns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "v": {
+                  "type": "integer"
+                },
+                "uMin": {
+                  "type": "integer"
+                },
+                "uMax": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "v",
+                "uMin",
+                "uMax"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "entranceRefs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "floorId",
+          "regionId",
+          "zoneId",
+          "footprintRuns",
+          "entranceRefs"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "volumes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "zoneId": {
+            "type": "string"
+          },
+          "zMin": {
+            "type": "integer"
+          },
+          "zMax": {
+            "type": "integer"
+          },
+          "footprintRuns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "v": {
+                  "type": "integer"
+                },
+                "uMin": {
+                  "type": "integer"
+                },
+                "uMax": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "v",
+                "uMin",
+                "uMax"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "zoneId",
+          "zMin",
+          "zMax",
+          "footprintRuns",
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "surfaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "roomId": {
+            "type": "string"
+          },
+          "floorId": {
+            "type": "string"
+          },
+          "cellsOrStrip": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "v": {
+                  "type": "integer"
+                },
+                "uMin": {
+                  "type": "integer"
+                },
+                "uMax": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "v",
+                "uMin",
+                "uMax"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "plane": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "horizontal"
+              },
+              "z": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "z"
+            ],
+            "additionalProperties": false
+          },
+          "thickness": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "material": {
+            "type": "string"
+          },
+          "walkMask": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sightMask": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "roomId",
+          "floorId",
+          "cellsOrStrip",
+          "plane",
+          "thickness",
+          "material",
+          "walkMask",
+          "sightMask"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "solids": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "shape": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "box"
+              },
+              "xMin": {
+                "type": "integer"
+              },
+              "xMax": {
+                "type": "integer"
+              },
+              "yMin": {
+                "type": "integer"
+              },
+              "yMax": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "xMin",
+              "xMax",
+              "yMin",
+              "yMax"
+            ],
+            "additionalProperties": false
+          },
+          "zRange": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "integer"
+              },
+              "max": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false
+          },
+          "moveMask": {
+            "type": "integer"
+          },
+          "sightMask": {
+            "type": "integer"
+          },
+          "visualRef": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "shape",
+          "zRange",
+          "moveMask",
+          "sightMask",
+          "visualRef"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "portals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "roomId": {
+                "type": "string"
+              },
+              "surfaceId": {
+                "type": "string"
+              },
+              "edgeCells": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "u": {
+                      "type": "integer"
+                    },
+                    "v": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "u",
+                    "v"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "anchorXYZ": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "integer"
+                  },
+                  "y": {
+                    "type": "integer"
+                  },
+                  "z": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "z"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "roomId",
+              "surfaceId",
+              "edgeCells",
+              "anchorXYZ"
+            ],
+            "additionalProperties": false
+          },
+          "to": {
+            "type": "object",
+            "properties": {
+              "roomId": {
+                "type": "string"
+              },
+              "surfaceId": {
+                "type": "string"
+              },
+              "edgeCells": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "u": {
+                      "type": "integer"
+                    },
+                    "v": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "u",
+                    "v"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "anchorXYZ": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "integer"
+                  },
+                  "y": {
+                    "type": "integer"
+                  },
+                  "z": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "z"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "roomId",
+              "surfaceId",
+              "edgeCells",
+              "anchorXYZ"
+            ],
+            "additionalProperties": false
+          },
+          "direction": {
+            "type": "string"
+          },
+          "travelProfile": {
+            "type": "string"
+          },
+          "boundary": {
+            "type": "boolean"
+          },
+          "gateRef": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "from",
+          "to",
+          "direction",
+          "travelProfile",
+          "boundary"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "slots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "roomId": {
+            "type": "string"
+          },
+          "surfaceId": {
+            "type": "string"
+          },
+          "anchorXYZ": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "integer"
+              },
+              "y": {
+                "type": "integer"
+              },
+              "z": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "z"
+            ],
+            "additionalProperties": false
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "roomId",
+          "surfaceId",
+          "anchorXYZ",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "spawnSeats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "homeRoomId": {
+            "type": "string"
+          },
+          "slotRefs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "homeRoomId",
+          "slotRefs"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "markers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "point": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "integer"
+              },
+              "y": {
+                "type": "integer"
+              },
+              "z": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "z"
+            ],
+            "additionalProperties": false
+          },
+          "surfaceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "point",
+          "surfaceId"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "mapSchemaVersion",
+    "id",
+    "floors",
+    "zones",
+    "regions",
+    "rooms",
+    "volumes",
+    "surfaces",
+    "solids",
+    "portals",
+    "slots",
+    "spawnSeats",
+    "markers"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skyscraper.local/tower-map/schema-v1.json",
+  "title": "Tower M0 v1 horizontal/box geometry subset"
+}
