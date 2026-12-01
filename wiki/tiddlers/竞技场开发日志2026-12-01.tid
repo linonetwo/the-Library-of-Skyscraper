@@ -1,6 +1,6 @@
 created: 20261201113115000
 creator: Codex
-modified: 20261201155605000
+modified: 20261201165601000
 modifier: Codex
 tags: 竞技场开发日志 竞技场目录：日报
 title: 竞技场开发日志2026-12-01
@@ -54,3 +54,5 @@ Astra已进行多轮独立视觉审查；Kimi三次尝试遭上游503，未取�
 !! 最终平面单灯补证
 
 最终cf11f55／T29同帧on/off：青铜灯芯11×11样本Rec.709 8bit亮度增加13.716，近砖13×13增加11.332，远砖／空地0。证据 `/home/user/arena-dec01-design/actual-visual/lantern-additive-pixels.json`，对照为 `additive-on-canvas.png`／`additive-off-canvas.png`。上方实景图已换最终on，手机图保留。Astra已批准PR215实际灯芯与地面剪裁子项，不代签动态影换向、多层光照或整版发布；先前灯罩芯on/off一致属于修前对照，已由本次数据更新。
+
+本轮双端浏览器实玩通过：两独立Chromium客户端经5205同服，T61争夺进度0，T70刷新第二人后保留两席六角色，T87夺点，T105以20:0判胜，页面错误0（`/home/user/arena-dec01-design/actual-visual/online-report.json`）。首轮桌面房卡关闭被镜头条遮挡，PR216两项CSS修正后第二轮完整通过，390px普通click亦通过；浏览器结果与PR216尚在排查的CI失败分别记录，不代签合包。
