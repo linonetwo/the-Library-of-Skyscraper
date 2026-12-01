@@ -1,6 +1,6 @@
 created: 20261201113115000
 creator: Codex
-modified: 20261201153743000
+modified: 20261201155605000
 modifier: Codex
 tags: 竞技场开发日志 竞技场目录：日报
 title: 竞技场开发日志2026-12-01
@@ -14,11 +14,11 @@ Wiki3000恢复本地热载，源码修改经监听重启内部TiddlyWiki，再�
 
 !! 最新候选实机：家具、局部灯与墨印
 
-[img[竞技场2026-12-01候选家具灯光墨印实机.png]]
+[img[竞技场2026-12-01最终青铜灯芯与地砖实机.png]]
 
-本图来自实际客户端历史sim8局T29／operation34回放，候选源码1341d010，包含新装箱、新地砖、实际灯具、双守卫与墨印；不是预览合成。正常回放暂停呈现保持1200ms，演员SW cast frame3与墨印event25 frame0保持；原authority.paused=false、实际世界未改。拍图仅将可见地图下拖66px，scale0.875。furnished-report.json与lamp-off-report.json均completed=true、errors[]；开／关灯对照保留同帧同相机，不以截图本身代签shader、阴影或性能全部过门。
+本图来自实际客户端历史sim8局T29／operation34回放，最终照明候选cf11f55（其余实际T29回放条件保持），包含新装箱、新地砖、实际灯具、双守卫与墨印；不是预览合成。正常回放暂停呈现保持1200ms，演员SW cast frame3与墨印event25 frame0保持；原authority.paused=false、实际世界未改。拍图仅将可见地图下拖66px，scale0.875。additive-on-report.json与additive-off-report.json均completed=true、errors[]；开／关灯对照保留同帧同相机，不以截图本身代签shader、阴影或性能全部过门。
 
-实际操作、关灯对照及首错／复验保存在 `/home/user/arena-dec01-design/actual-visual/`：`capture.mjs`、`furnished-report.json`、`lamp-off-report.json`、`furnished-canvas.png`、`lamp-off-canvas.png`；`lamp-comparison.json`同T29、scale0.875、角色姿势／相机／build一致：灯边13×13样本Rec.709 8bit亮度增加11.332，远砖与空地差值0。仅证明已测平面单灯，不代表跨井照明通过。[[上一轮T29基线|竞技场2026-12-01历史T29墨印回放基线.png]]仅供比较。
+修前1341d010地砖对照的实际操作、关灯对照及首错／复验保存在 `/home/user/arena-dec01-design/actual-visual/`：`capture.mjs`、`furnished-report.json`、`lamp-off-report.json`、`furnished-canvas.png`、`lamp-off-canvas.png`；`lamp-comparison.json`同T29、scale0.875、角色姿势／相机／build一致：灯边13×13样本Rec.709 8bit亮度增加11.332，远砖与空地差值0。仅证明已测平面单灯，不代表跨井照明通过。[[上一轮T29基线|竞技场2026-12-01历史T29墨印回放基线.png]]仅供比较。
 
 !! 最新候选实机：390px战略图册
 
@@ -49,4 +49,8 @@ PR213地图、214墨印、215灯光、216镜头及217人物、218贴图均为开
 
 Astra已进行多轮独立视觉审查；Kimi三次尝试遭上游503，未取得Kimi通过结论。开发PR保持不合；Wiki文档另行审查、CI通过后可合，不将文档合并视为产品放行。
 
-已证子项限旧七房候选：PR217倍率八向标定通过，PR216 e043ebb的390px图册可读及按钮跳转已核；尚未代签四头身分件重画、实体手机性能与多层地图。灯罩芯区域on/off尚一致，当前亮度对照只签受光地砖。
+已证子项限旧七房候选：PR217倍率八向标定通过，PR216 e043ebb的390px图册可读及按钮跳转已核；尚未代签四头身分件重画、实体手机性能与多层地图。修前灯罩芯区域on/off一致，最终灯芯补证见末节。
+
+!! 最终平面单灯补证
+
+最终cf11f55／T29同帧on/off：青铜灯芯11×11样本Rec.709 8bit亮度增加13.716，近砖13×13增加11.332，远砖／空地0。证据 `/home/user/arena-dec01-design/actual-visual/lantern-additive-pixels.json`，对照为 `additive-on-canvas.png`／`additive-off-canvas.png`。上方实景图已换最终on，手机图保留。Astra已批准PR215实际灯芯与地面剪裁子项，不代签动态影换向、多层光照或整版发布；先前灯罩芯on/off一致属于修前对照，已由本次数据更新。
