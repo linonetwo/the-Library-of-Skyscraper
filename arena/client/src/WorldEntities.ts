@@ -43,6 +43,7 @@ export class WorldEntities {
     this.roomAnnotations.zIndex = Number.MAX_SAFE_INTEGER;
     this.parent.addChild(this.annotations, this.roomAnnotations);
   }
+  hoverEnemies(point?: {x: number; y: number}) { return this.enemies?.hover(point) ?? false; }
   prepare(snapshot: Snapshot) {
     if ((snapshot.simulationVersion ?? 0) < 4) return Promise.resolve();
     return this.enemyReady ??= loadEnemyAssets().then(assets => {

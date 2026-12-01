@@ -51,14 +51,6 @@ export class EnemyScene {
         const bounds = guardPresentation.hitBounds;
         node.hitArea = new Rectangle(bounds.x, bounds.y, bounds.width, bounds.height);
         node.interactiveChildren = false;
-        node.on('pointerover', () => {
-          const current = this.views.get(enemy.id);
-          if (current) { current.hovered = true; current.title.visible = true; }
-        });
-        node.on('pointerout', () => {
-          const current = this.views.get(enemy.id);
-          if (current) { current.hovered = false; this.refreshName(current); }
-        });
         node.on('pointertap',event=>{
           if(this.picker?.ids.includes(enemy.id)&&(this.views.get(enemy.id)?.enemy.hp??0)>0){event.stopPropagation();this.picker.onPick(enemy.id);}
         });
@@ -74,13 +66,28 @@ export class EnemyScene {
         view.motion.move(position,now,true,[],enemy.motionDistanceMilli ?? 0);
       }
       view.enemy = enemy;
-      view.node.eventMode="static";
+      view.node.eventMode=picker?.ids.includes(enemy.id)&&enemy.hp>0?"static":"none";
       view.node.cursor=picker?.ids.includes(enemy.id)&&enemy.hp>0?"pointer":"default";
       view.motion.move(position,now,snap,[],enemy.motionDistanceMilli ?? 0,scenario.speedMilliPerTick / this.tickMs,this.tickMs);
       this.refreshName(view);
       view.title.text = enemy.hp <= 0 ? "守卫已倒地" : "敌方 · 书库守卫";
       view.bar.clear().rect(-26,guardPresentation.healthY,52,5).fill(0x173438).rect(-26,guardPresentation.healthY,52*Math.max(0,enemy.hp/enemy.maxHp),5).fill(0xe8907d);
     }
+  }
+  /** Canvas-level hover probe: never adds an interactive target above floor/actors. */
+  hover(point?: { x: number; y: number }): boolean {
+    const ordered = [...this.views.values()].sort((a, b) => b.node.zIndex - a.node.zIndex);
+    const hit = point && ordered.find(view => {
+      const box = guardPresentation.hitBounds;
+      const x = point.x - view.node.x, y = point.y - view.node.y;
+      return x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
+    });
+    let changed = false;
+    for (const view of ordered) {
+      const hovered = view === hit;
+      if (view.hovered !== hovered) { view.hovered = hovered; this.refreshName(view); changed = true; }
+    }
+    return changed;
   }
   private aimedIds = new Set<string>();
   private refreshName(view: View) {

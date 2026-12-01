@@ -156,6 +156,18 @@ export default function MapCanvas(props: MapProps) {
       )
         app.render();
     };
+    const enemyHover = (event?: PointerEvent) => {
+      if (!initialized || disposed || !dynamics) return;
+      const rect = app.canvas.getBoundingClientRect();
+      const inside = event && event.clientX >= rect.left && event.clientX < rect.right &&
+        event.clientY >= rect.top && event.clientY < rect.bottom;
+      const point = inside ? {
+        x: (event.clientX - rect.left - world.x) / world.scale.x,
+        y: (event.clientY - rect.top - world.y) / world.scale.y,
+      } : undefined;
+      if (dynamics.hoverEnemies(point) && !app.ticker.started && !document.hidden) app.render();
+    };
+    const enemyHoverLeave = () => enemyHover();
     const pointerDown = (event: PointerEvent) => {
       drag = {
         x: event.clientX,
@@ -389,6 +401,8 @@ export default function MapCanvas(props: MapProps) {
         host.appendChild(app.canvas);
         host.style.touchAction = "none";
         app.canvas.addEventListener("pointerdown", pointerDown);
+        app.canvas.addEventListener("pointermove", enemyHover);
+        app.canvas.addEventListener("pointerleave", enemyHoverLeave);
         window.addEventListener("pointermove", pointerMove);
         window.addEventListener("pointerup", pointerUp);
         window.addEventListener("pointercancel", pointerUp);
@@ -437,6 +451,10 @@ export default function MapCanvas(props: MapProps) {
       resize?.disconnect();
       if (initialized)
         app.canvas.removeEventListener("pointerdown", pointerDown);
+      if (initialized) {
+        app.canvas.removeEventListener("pointermove", enemyHover);
+        app.canvas.removeEventListener("pointerleave", enemyHoverLeave);
+      }
       window.removeEventListener("pointermove", pointerMove);
       window.removeEventListener("pointerup", pointerUp);
       window.removeEventListener("pointercancel", pointerUp);
