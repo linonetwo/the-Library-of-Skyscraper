@@ -8,6 +8,7 @@ type View = "scene" | "tactical" | "atlas";
 export default function CameraMap(props: MapProps) {
   const host = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>("scene");
+  const [zoomAnchor, setZoomAnchor] = useState<MapProps["zoomAnchor"]>();
   const [zoom, setZoom] = useState(112 / 128);
   const [focus, setFocus] = useState<MapProps["focusIntent"]>();
   useEffect(() => setFocus(undefined), [props.focusIntent]);
@@ -29,13 +30,13 @@ export default function CameraMap(props: MapProps) {
   };
   useEffect(() => {
     const element = host.current!;
-    const handle = (event: WheelEvent) => {event.preventDefault();event.stopPropagation();wheel(event.deltaY);};
+    const handle = (event: WheelEvent) => {event.preventDefault();event.stopPropagation();const rect=element.getBoundingClientRect();setZoomAnchor({x:event.clientX-rect.left,y:event.clientY-rect.top,revision:performance.now()});wheel(event.deltaY);};
     element.addEventListener("wheel",handle,{capture:true,passive:false});
     return () => element.removeEventListener("wheel",handle,true);
   }, [view, zoom]);
   return <div ref={host} className="camera-map" tabIndex={0} aria-label="战场镜头，按加减号缩放" onKeyDown={event => {if(event.key === "+" || event.key === "=" || event.key === "-"){event.preventDefault();wheel(event.key === "-" ? 120 : -120);}}}>
     <div className="camera-scene" style={{ visibility: view === "scene" ? "visible" : "hidden" }}>
-      <MapCanvas {...props} zoom={zoom} focusIntent={focus ?? props.focusIntent} suspended={props.suspended || view !== "scene"} />
+      <MapCanvas {...props} zoom={zoom} zoomAnchor={zoomAnchor} focusIntent={focus ?? props.focusIntent} suspended={props.suspended || view !== "scene"} />
     </div>
     {view !== "scene" && <MapOverview snapshot={props.snapshot} mode={view} selectedRoom={room ?? props.selectedRoom} onSelect={id => {setRoom(id); if(view === "atlas") setView("tactical");}} onEnter={enter} />}
     <nav className="camera-toolbar" aria-label="镜头与地图">
