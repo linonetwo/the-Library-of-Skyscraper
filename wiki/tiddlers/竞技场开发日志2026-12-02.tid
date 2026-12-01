@@ -18,7 +18,7 @@ type: text/vnd.tiddlywiki
 * 新增[[统一美术与资产管线|竞技场v0.8.0统一美术与资产管线]]。近察以160px／格实景审图；[[PR226|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/226]] 已在390px实测房档折叠与键盘操作。
 
 * v0.8 私人塔：[[PR225|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/225]] 服务端实测两梯、F1取签、F2交签、正常返回 F0；[[PR229|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/229]] 浏览器在 [[5208塔楼试走|http://localhost:5208/tower-trial]] 实测 F1 西梯台、桥心取签、F2 交签、T158 返回 F0，材质和灯影仍属后续整合。美术母图、透明图集、裁框锚点和来源账本可复建；两次导出10文件逐字节一致。
-* 按用户反馈撤回自设搬运练习与首题定位；[[PR227|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/227]]、[[PR228|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/228]]已关闭。后续按[[竞技场规则驱动的赛局与测评依据]]落实规则驱动的多角色真实对局和代码测评。
+* 按用户反馈撤回自设搬运练习与首题定位；[[PR227|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/227]]、[[PR228|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/228]]已关闭。后续按[[竞技场规则驱动的赛局与测评依据]]落实规则驱动的多角色真实对局和代码测评。 沿既有 v0.7「夺争书印」，两个 owner 分别发布 TS，经 V8 在同一联机局驱动各自巡书使和采撷师：T19 两名采撷师均在 room-2 执行夺点、进度为零，巡书使去了各自指定的不同房间。回放有16个同时记录双方源码哈希的权威脚本拍。该实测为旧场景，多层短赛尚待接入。
 
 本轮日志与首错／复测在 `/home/user/arena-dec01-design/dec02-pr199-evidence/`，未复制大型资产，复用既有依赖。
 
