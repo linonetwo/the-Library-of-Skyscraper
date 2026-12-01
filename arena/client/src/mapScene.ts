@@ -1,3 +1,4 @@
+import { libraryTile, paintLibraryFurniture } from "./libraryKit";
 import { libraryRegistration } from './libraryLayout';
 import { Container, Graphics, Sprite, Polygon, Texture } from "pixi.js";
 import type { Snapshot } from "./types";
@@ -57,11 +58,13 @@ export function paintMap(
   }
   foundations.eventMode = "none";
   ground.addChild(foundations);
+  const roomKinds = new Map(snapshot.rooms.map(room => [room.id, room.kind]));
+  const kit = Boolean(textures["library-limestone-0"]);
   for (const tile of layout.tiles) {
     const point = project(tile.x, tile.y);
     const sprite = new Sprite(
       textures[
-        tile.corridor
+        kit ? libraryTile(tile, roomKinds.get(tile.roomId)) : tile.corridor
           ? "floor-worn"
           : (tile.x + tile.y) % 4 === 0
             ? "floor-inlay"
@@ -99,7 +102,7 @@ export function paintMap(
     for (const entry of snapshot.worldMap.props) {
       const foot = project(entry.position.x, entry.position.y);
       const registration = libraryRegistration(entry.asset);
-      if (registration.shadow) {
+      if (registration.shadow && !kit) {
         const shadow = new Graphics()
           .ellipse(foot.x, foot.y + 2, 30, 15)
           .fill({ color: 0x122827, alpha: 0.2 });
@@ -116,6 +119,7 @@ export function paintMap(
       prop.label = "decor:" + entry.id;
       (registration.ground ? ground : entities).addChild(prop);
     }
+    if (kit) paintLibraryFurniture(entities, snapshot, textures);
     return;
   }
   for (const room of snapshot.rooms) {

@@ -108,7 +108,7 @@ export class WorldEntities {
         .rect(-26, y, 52 * Math.max(0, hp / max), 5)
         .fill(color);
     };
-    for (const room of snapshot.rooms) {
+    for (const room of (this.textures["library-limestone-0"] ? [] : snapshot.rooms)) {
       let title = this.roomLabels.get(room.id);
       if (!title) {
         title = new Text({

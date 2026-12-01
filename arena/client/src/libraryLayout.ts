@@ -1,3 +1,4 @@
+import { libraryKitEnabled, loadLibraryKit } from "./libraryKit";
 import { Assets, type Texture } from 'pixi.js';
 type Registration = { anchor: [number, number]; layer: string };
 let registrations: Record<string, Registration> = {};
@@ -16,7 +17,7 @@ export async function loadLibraryTextures(): Promise<Record<string, Texture>> {
     Assets.load('/assets/p3-environment/environment-atlas.json'),
   ]);
   registrations = manifest.assets;
-  return sheet.textures;
+  return libraryKitEnabled() ? { ...sheet.textures, ...await loadLibraryKit() } : sheet.textures;
 }
 
 /** Static pieces share their exported ground pivot and layer; scale is pre-baked. */
