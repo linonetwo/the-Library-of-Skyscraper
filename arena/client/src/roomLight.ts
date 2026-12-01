@@ -11,7 +11,7 @@ export function activeRoomLamps(tiles:FloorTile[]){return lightingEnabled()&&lam
 export const lightingEnabled=()=>new URLSearchParams(window.location.search).get('lighting')==='fixture';
 export const lampEnabled=()=>new URLSearchParams(window.location.search).get('lamp')!=='off';
 const vertex=`in vec2 aPosition; in vec2 aUV; uniform mat3 uProjectionMatrix; uniform mat3 uWorldTransformMatrix; uniform mat3 uTransformMatrix; out vec2 vUV; void main(){vUV=aUV;vec3 p=uProjectionMatrix*uWorldTransformMatrix*uTransformMatrix*vec3(aPosition,1.);gl_Position=vec4(p.xy,0.,1.);}`;
-const fragment=`precision highp float; in vec2 vUV; uniform float uMode; uniform float uIntensity; out vec4 finalColor; void main(){vec2 p=vUV*2.-1.; float a;if(uMode<.5){a=pow(max(0.,1.-length(p)),1.7)*uIntensity;finalColor=vec4(.42*a,.25*a,.09*a,a);}else{float r=length(p);a=(1.-smoothstep(.3,1.,r))*uIntensity;finalColor=vec4(.025*a,.035*a,.04*a,a);}}`;
+const fragment=`precision highp float; in vec2 vUV; uniform float uMode; uniform float uIntensity; out vec4 finalColor; void main(){vec2 p=vUV*2.-1.; float a;if(uMode<.5){a=pow(max(0.,1.-length(p)),1.7)*uIntensity;finalColor=vec4(.42*a,.25*a,.09*a,a);}else if(uMode<1.5){float r=length(p);a=(1.-smoothstep(.3,1.,r))*uIntensity;finalColor=vec4(.025*a,.035*a,.04*a,a);}else{a=(1.-smoothstep(.12,1.,length(p)))*uIntensity;finalColor=vec4(.95*a,.46*a,.12*a,a);}}`;
 function mesh(width:number,height:number,mode:number,intensity:number){
  const geometry=new MeshGeometry({positions:new Float32Array([-width/2,-height/2,width/2,-height/2,width/2,height/2,-width/2,height/2]),uvs:new Float32Array([0,0,1,0,1,1,0,1]),indices:new Uint32Array([0,1,2,0,2,3])});
  const uniforms=new UniformGroup({uMode:{value:mode,type:'f32'},uIntensity:{value:intensity,type:'f32'}});
@@ -27,6 +27,7 @@ export function paintRoomLight(ground:Container,entities:Container,tiles:FloorTi
  const prototype=new Graphics().ellipse(0,2,20,10).fill(0x3a2c1c).roundRect(-12,-15,24,15,3).fill(0x5c4026).rect(-3,-31,6,16).fill(0x553921).circle(0,-34,8).fill(lampEnabled()?0xf4c476:0x695c48);
  const texture=textures[roomLamp.asset];const sprite=texture?new Sprite(texture):undefined;if(sprite){if(texture?.defaultAnchor)sprite.anchor.copyFrom(texture.defaultAnchor);else sprite.anchor.set(64/128,172/200);prototype.destroy();}const fixture=sprite??prototype;
  fixture.position.copyFrom(lamp);fixture.zIndex=lamp.y;fixture.eventMode='none';fixture.label='lighting:'+roomLamp.id;entities.addChild(fixture);
+ if(lampEnabled()){const core=mesh(14,18,2,.48);core.node.position.set(sprite?-1:0,sprite?-53:-34);fixture.addChild(core.node);fixture.on('destroyed',()=>core.dispose());}
  if(!lampEnabled())continue;
  const geometryPositions:number[]=[],uvs:number[]=[],indices:number[]=[];const radius=3;
  for(const t of tiles){if(t.roomId!==roomLamp.surfaceId||Math.hypot(t.x-roomLamp.x,t.y-roomLamp.y)>radius+1)continue;
