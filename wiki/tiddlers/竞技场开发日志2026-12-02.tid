@@ -1,6 +1,6 @@
 created: 20261201201723000
 creator: Codex
-modified: 20261201224110000
+modified: 20261201231045000
 modifier: Codex
 tags: 竞技场开发日志 竞技场目录：日报
 title: 竞技场开发日志2026-12-02
@@ -8,17 +8,17 @@ type: text/vnd.tiddlywiki
 
 !! 今日本地工作
 
-按北京时间记12月2日。继续[[v0.7收尾|竞技场v0.7.0版本计划]]与[[v0.8塔中短赛|竞技场v0.8.0版本计划]]，昨日真实候选图与联机事实保留在[[竞技场开发日志2026-12-01]]。本日记录 v0.7 固定包实操、v0.8 近察美术及三层遮挡样板、v0.9 编程赛题。
+按北京时间记12月2日。继续[[v0.7收尾|竞技场v0.7.0版本计划]]与[[v0.8塔中短赛|竞技场v0.8.0版本计划]]，昨日真实候选图与联机事实保留在[[竞技场开发日志2026-12-01]]。本日记录 v0.7 固定包实操、v0.8 近察美术及三层遮挡样板、规则赛局与测评的原文对齐。
 
 * v0.7／PR199：精确830c267对本地5202／8803运行真实stdio，ARENA_WORKSHOP_STUDY=1检查2／2通过、0跳过，覆盖cast／recover选择、暂停逐帧与回普通工坊；这是动作工坊，不是实际施法验收。经Astra精确头批准及CI通过，PR199已合为00684f004b8729a9d709c73420eddef7a6e258da。
 * v0.7／作者MCP：首次原测试在编译仍进行时触发3秒等待上限，保留首错；仅临时测试延长等待后的真实编译／保存／实例／命名出口连线通过，随后未改的精确830c267原测试暖态复测1／1通过、0跳过，report.completed=true。服务端源码与临时driver分别记录，不冒称冷编译门已通过。
 * v0.7：[[5203固定包预览|http://localhost:5203]]已运行；source=recipe为00684f004b8729a9d709c73420eddef7a6e258da，归档SHA-256为59f00646d44b6ebc115fbaa43cd445744e33cdbb64f5b46e456440f325dba812。干净解包manifest文件校验通过、前端106测试通过。实际包模块本体创作通过；作者施法正文粘贴与归档逐字一致，T26能量3→2、T28权威目标B生命80→64。维修消耗1材、设施36→40；两浏览器真实争夺后，来宾夺回并20:9胜，包正常重启后回访同一赛局和两个账户，房主原源码继续可读、来宾仍仅有本人权限；六门整版与独立视觉签审尚未完成，不宣布发布。
 * v0.8：[[5207研究预览|http://localhost:5207/tower-study]]承载公共三层fixture；[[PR222|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/222]]权威地图身份／研究服与[[PR223|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/223]]GPU深度／剖切仍Draft，不合并。M0 fixture与六层可玩短赛分开，不能将研究图当作正式新局通行、隐蔽或经济已贯通。
 
-* 新增[[统一美术与资产管线|竞技场v0.8.0统一美术与资产管线]]与[[v0.9编程竞技计划|竞技场v0.9.0版本计划]]，分别把资产生产规格和藏签接力评测列入 release scope。近察实机在同一地图以160px／格展示人物、地砖、书架、桌椅与灯具；[[PR226|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/226]] 已在 390px 实测近察房档收起并支持键盘展开；方向投影、敌我同框与HUD整体整合待做。
+* 新增[[统一美术与资产管线|竞技场v0.8.0统一美术与资产管线]]。近察以160px／格实景审图；[[PR226|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/226]] 已在390px实测房档折叠与键盘操作。
 
 * v0.8 私人塔：[[PR225|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/225]] 服务端实测两梯、F1取签、F2交签、正常返回 F0；[[PR229|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/229]] 浏览器在 [[5208塔楼试走|http://localhost:5208/tower-trial]] 实测 F1 西梯台、桥心取签、F2 交签、T158 返回 F0，材质和灯影仍属后续整合。美术母图、透明图集、裁框锚点和来源账本可复建；两次导出10文件逐字节一致。
-* v0.9 藏签接力：已立实现、重构回归与复用的三项量表；[[5209赛题练习入口|http://localhost:5209/code-arena]]可看题面并导入真实运行生成的公开分卡；[[PR227|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/227]] 界面、[[PR228|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/228]] 裁判。同种子起始代码交付0，参考代码T24交付4，另得安全返程1分。模型盲评与排名待开发。
+* 按用户反馈撤回自设搬运练习与首题定位；[[PR227|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/227]]、[[PR228|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/228]]已关闭。后续按[[竞技场规则驱动的赛局与测评依据]]落实规则驱动的多角色真实对局和代码测评。
 
 本轮日志与首错／复测在 `/home/user/arena-dec01-design/dec02-pr199-evidence/`，未复制大型资产，复用既有依赖。
 
@@ -28,9 +28,7 @@ type: text/vnd.tiddlywiki
 
 160px／格实机近察：房档挡住桥面，守卫手臂与躯干轮廓相连。家具纹理已上场，下一次用同一画面核对敌我身高和灯具投影。下图为剖桥诊断。[[完整桥对照|竞技场2026-12-02三层fixture未剖实机.png]]
 
-[img[竞技场2026-12-02藏签接力实机分卡.png]]
-
-真实参考策略的公开练习分卡；导入文件界面明确区分自报来源与服务端验证。
+[img[竞技场2026-12-02三层fixture剖桥实机.png]]
 
 [[剖桥研究画面|竞技场2026-12-02三层fixture剖桥实机.png]]
 
