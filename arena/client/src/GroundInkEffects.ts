@@ -6,7 +6,7 @@ import {inkRelease} from './tacticalAnimation';
 import {project} from './isoGeometry';
 import type {Snapshot} from './types';
 type InkDescriptor=Pick<AtlasDescriptor,'groundPivot'|'renderScale'|'layers'>&{clip:ClipTiming};
-type ReleasePose={id:string;staffTip?:{x:number;y:number};castReleaseTip?:{x:number;y:number}};
+type ReleasePose={id:string;y?:number;staffTip?:{x:number;y:number};castReleaseTip?:{x:number;y:number}};
 /** A separate ground atlas: its source already has the correct 2:1 ellipse. */
 export async function loadGroundInk(){
  const root='/assets/iso-v070-combat-study/ink-fx';
@@ -20,7 +20,8 @@ export class GroundInkEffects{
  private shaderEnabled=new URLSearchParams(window.location.search).get('fx')==='shader';
  private shaderNodes=new Map<string,InkShaderMesh>();
  private nodes=new Map<number,{node:Container;ink:Sprite;ray:Graphics}>();
- constructor(private parent:Container,private assets:Awaited<ReturnType<typeof loadGroundInk>>){}
+ constructor(private parent:Container,private assets:Awaited<ReturnType<typeof loadGroundInk>>,private entityLayer:Container=parent){}
+ destroy(){for(const view of this.shaderNodes.values())view.destroy();this.shaderNodes.clear();}
  update(snapshot:Snapshot,simTimeMs:number,poses:readonly ReleasePose[]){
   if(this.shaderEnabled)return this.updateShader(snapshot,simTimeMs,poses);
   const visible=new Set<number>(),report:{eventId:number;frame:number;x:number;y:number}[]=[];
@@ -46,23 +47,26 @@ export class GroundInkEffects{
  private updateShader(snapshot:Snapshot,simTimeMs:number,poses:readonly ReleasePose[]){
   const visible=new Set<string>(),report:{eventId:number;frame:number;x:number;y:number}[]=[];
   const tickMs=snapshot.tickDurationMs??500,duration=clipDuration(this.assets.descriptor.clip);
-  const draw=(key:string,x:number,y:number,progress:number,seed:number,mode:number,width:number,height:number)=>{
+  const draw=(key:string,x:number,y:number,progress:number,seed:number,mode:number,width:number,height:number,depth?:number)=>{
    visible.add(key);let view=this.shaderNodes.get(key);
-   if(!view){view=new InkShaderMesh(width,height);this.shaderNodes.set(key,view);this.parent.addChild(view.mesh);}
-   view.update(x,y,progress,seed,mode);
+   if(!view){view=new InkShaderMesh(width,height);this.shaderNodes.set(key,view);(depth===undefined?this.parent:this.entityLayer).addChild(view.mesh);}
+   view.update(x,y,progress,seed,mode);if(depth!==undefined)view.mesh.zIndex=depth+.01;
   };
   for(const actor of snapshot.tactics?.actorStates??[]){
-   const cast=actor.cast,tip=poses.find(p=>p.id===actor.actorId)?.staffTip;
+   const cast=actor.cast,pose=poses.find(p=>p.id===actor.actorId),tip=pose?.staffTip;
    if(actor.weapon!=='staff'||cast?.skillId!=='ink-strike'||!tip)continue;
    const progress=(simTimeMs/tickMs-cast.startedTick)/(cast.releaseTick-cast.startedTick);
-   if(progress>=0&&progress<1)draw('cast:'+actor.actorId,tip.x,tip.y,progress,0,1,100,100);
+   if(progress>=0&&progress<1)draw('cast:'+actor.actorId,tip.x,tip.y,progress,0,1,100,100,pose?.y??tip.y);
   }
   for(const event of snapshot.events){
    const tactical=event.tactical,point=inkRelease(tactical),elapsed=simTimeMs-event.tick*tickMs;
-   if(point&&elapsed>=0&&elapsed<duration){const target=project(point.x,point.y);draw('release:'+event.id,target.x,target.y,elapsed/duration,event.id%997/997,0,150,75);report.push({eventId:event.id,frame:frameAt(this.assets.descriptor.clip,elapsed),...point});}
-   if(tactical?.action==='cast'&&tactical.phase==='interrupted'&&tactical.targetPosition&&elapsed>=0&&elapsed<250){const target=project(tactical.targetPosition.x,tactical.targetPosition.y);draw('interrupt:'+event.id,target.x,target.y,elapsed/250,event.id%997/997,1,80,40);}
+   if(point&&elapsed>=0&&elapsed<duration){const target=project(point.x,point.y);draw('release:'+event.id,target.x,target.y,elapsed/duration,event.id%997/997,0,150,75);report.push({eventId:event.id,frame:frameAt(this.assets.descriptor.clip,elapsed),...point});
+    const pose=snapshot.tick===event.tick?poses.find(p=>p.id===tactical?.actorId):undefined,tip=pose?.castReleaseTip;
+    if(tip&&elapsed<125){const dx=target.x-tip.x,dy=target.y-tip.y;draw('ray:'+event.id,(tip.x+target.x)/2,(tip.y+target.y)/2,elapsed/125,event.id%997/997,3,Math.hypot(dx,dy),12,pose?.y??tip.y);this.shaderNodes.get('ray:'+event.id)!.mesh.rotation=Math.atan2(dy,dx);}
+   }
+   if(tactical?.action==='cast'&&tactical.phase==='interrupted'&&snapshot.tick===event.tick&&elapsed>=0&&elapsed<250){const pose=poses.find(p=>p.id===tactical.actorId),tip=pose?.staffTip;if(tip)draw('interrupt:'+event.id,tip.x,tip.y,elapsed/250,event.id%997/997,2,80,80,pose?.y??tip.y);}
   }
-  for(const [key,view] of this.shaderNodes)if(!visible.has(key)){view.mesh.destroy({children:true});this.shaderNodes.delete(key);}
+  for(const [key,view] of this.shaderNodes)if(!visible.has(key)){view.destroy();this.shaderNodes.delete(key);}
   return report;
  }
 

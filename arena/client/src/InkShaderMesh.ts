@@ -8,5 +8,6 @@ export class InkShaderMesh {
   const shader=new Shader({glProgram:GlProgram.from({vertex:inkVertex,fragment:inkFragment}),resources:{inkUniforms:this.uniforms}});
   this.mesh=new Mesh({geometry,shader}); this.mesh.eventMode='none';
  }
+ destroy(){const {geometry,shader}=this.mesh;this.mesh.destroy();geometry.destroy(true);shader?.destroy(false);}
  update(x:number,y:number,progress:number,seed:number,mode:number){this.mesh.position.set(x,y);this.uniforms.uniforms.uProgress=progress;this.uniforms.uniforms.uSeed=seed;this.uniforms.uniforms.uMode=mode;}
 }

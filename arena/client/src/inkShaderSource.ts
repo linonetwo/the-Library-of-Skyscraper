@@ -21,7 +21,13 @@ void main(){
   float square=max(abs(p.x),abs(p.y)); float seal=(1.-smoothstep(.40,.44,square))-(1.-smoothstep(.30,.34,square));
   float cross=max(1.-smoothstep(.035,.065,abs(p.x)),1.-smoothstep(.035,.065,abs(p.y)))*(1.-smoothstep(.27,.32,square));
   float bleed=pow(max(0.,cos(angle*4.)),12.)*(1.-smoothstep(.62,1.,radius));
-  a=max(edge*.4,max(seal,cross)*.75)+bleed*.2; a*=smoothstep(0.,.15,uProgress)*(1.-smoothstep(.68,1.,uProgress));
+  a=max(edge*.4,max(seal,cross)*.75)+bleed*.2; a*=(.6+.4*smoothstep(0.,.15,uProgress))*(1.-smoothstep(.68,1.,uProgress));
+ }else if(uMode>2.5){
+  float stroke=1.-smoothstep(.14,.45,abs(p.y)+.12*sin(p.x*13.+uSeed));
+  a=stroke*(1.-smoothstep(.8,1.,uProgress))*(1.-smoothstep(.8,1.,abs(p.x)));
+ }else if(uMode>1.5){
+  float angle=atan(p.y,p.x); float radius=length(p); float spokes=pow(max(0.,cos(angle*3.+uSeed)),30.);
+  a=spokes*smoothstep(.15,.25,radius)*(1.-smoothstep(.72,.85,radius))*(1.-uProgress);
  }else{
   float r=length(p);float ang=atan(p.y,p.x);float arc=0.;
   for(int i=0;i<3;i++){float fi=float(i);float ring=abs(r-(.72-fi*.15-uProgress*.15));float stroke=1.-smoothstep(.012+fi*.009,.035+fi*.009,ring);float broken=step(.18,fract((ang+3.14159)*2.3+fi*.37+uSeed));arc=max(arc,stroke*broken);}
