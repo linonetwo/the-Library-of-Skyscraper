@@ -3,7 +3,7 @@ import {project} from './isoGeometry';
 import type {FloorTile} from './mapLayout';
 
 // Development fixture; replace with the registered lantern asset when available.
-export const roomLamp={id:'fixture-lantern-0',asset:'lantern',surfaceId:'room-0',x:-1,y:-1,z:0,emitterHeight:1.2} as const;
+export const roomLamp={id:'fixture-lantern-0',asset:'lantern',surfaceId:'room-0',x:-1,y:-1,z:0,emitterHeight:34/78.384} as const;
 export const lightingEnabled=()=>new URLSearchParams(window.location.search).get('lighting')==='fixture';
 export const lampEnabled=()=>new URLSearchParams(window.location.search).get('lamp')!=='off';
 const vertex=`in vec2 aPosition; in vec2 aUV; uniform mat3 uProjectionMatrix; uniform mat3 uWorldTransformMatrix; uniform mat3 uTransformMatrix; out vec2 vUV; void main(){vUV=aUV;vec3 p=uProjectionMatrix*uWorldTransformMatrix*uTransformMatrix*vec3(aPosition,1.);gl_Position=vec4(p.xy,0.,1.);}`;
@@ -29,10 +29,10 @@ export function paintRoomLight(ground:Container,entities:Container,tiles:FloorTi
  }
  const geometry=new MeshGeometry({positions:new Float32Array(geometryPositions),uvs:new Float32Array(uvs),indices:new Uint32Array(indices)});
  const shader=new Shader({glProgram:GlProgram.from({vertex,fragment}),resources:{lightUniforms:new UniformGroup({uMode:{value:0,type:'f32'},uIntensity:{value:.28,type:'f32'}})}});
- const node=new Mesh({geometry,shader});node.eventMode='none';ground.addChild(node);
+ const node=new Mesh({geometry,shader});node.blendMode='add';node.eventMode='none';ground.addChild(node);
  node.on('destroyed',()=>{geometry.destroy(true);shader.destroy(false);});
 }
 export function createActorLightShadow(parent:Container){
  const contact=mesh(40,20,1,.18),cast=mesh(66,23,1,.24);parent.addChildAt(cast.node,0);parent.addChildAt(contact.node,1);
- return {update(x:number,y:number,height:number){const dx=x-roomLamp.x,dy=y-roomLamp.y,d=Math.hypot(dx,dy);const screen=project(dx,dy);const n=Math.hypot(screen.x,screen.y)||1;const strength=lampEnabled()?Math.max(0,1-d/3):0;cast.uniforms.uniforms.uIntensity=.3*strength;cast.node.position.set(screen.x/n*(15+height*5),screen.y/n*(15+height*5));cast.node.rotation=Math.atan2(screen.y,screen.x);contact.uniforms.uniforms.uIntensity=.18;},setHeight(y:number){contact.node.y=y;cast.node.y+=y;},destroy(){cast.dispose();contact.dispose();}};
+ return {update(x:number,y:number,height:number,active:boolean){const dx=x-roomLamp.x,dy=y-roomLamp.y,d=Math.hypot(dx,dy);const screen=project(dx,dy);const n=Math.hypot(screen.x,screen.y)||1;const strength=active?Math.max(0,1-d/3):0;cast.uniforms.uniforms.uIntensity=.3*strength;cast.node.position.set(screen.x/n*(15+height*5),screen.y/n*(15+height*5));cast.node.rotation=Math.atan2(screen.y,screen.x);contact.uniforms.uniforms.uIntensity=.18;},setHeight(y:number){contact.node.y=y;cast.node.y+=y;},destroy(){cast.dispose();contact.dispose();}};
 }
