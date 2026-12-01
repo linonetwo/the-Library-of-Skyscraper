@@ -1,3 +1,4 @@
+import {createActorLightShadow,lightingEnabled} from './roomLight';
 import {sampleMobilityPose} from "./mobilityPose";
 import expeditionConfig from "../../shared/first-expedition.json";
 import { DollRenderer, type DollTextures } from "./DollRenderer";
@@ -26,6 +27,7 @@ export class ActorView {
   private shadow = new Graphics()
     .ellipse(0, 1, 18, 9)
     .fill({ color: 0x102225, alpha: 0.23 });
+  private lightShadow?: ReturnType<typeof createActorLightShadow>;
   private halo = new Graphics();
   private health = new Graphics();
   private activity = new Graphics();
@@ -72,6 +74,11 @@ export class ActorView {
       this.activity,
       this.status,
     );
+    if(lightingEnabled()){
+      this.shadow.visible=false;
+      this.lightShadow=createActorLightShadow(this.node);
+      this.node.on('destroyed',()=>this.lightShadow?.destroy());
+    }
     this.previousHp = actor.hp;
     this.status.anchor.set(0.5);
     this.status.position.set(0, -135);
@@ -160,6 +167,7 @@ export class ActorView {
       : undefined;
     this.node.position.set(pose.x, pose.y);
     this.node.zIndex = mobility ? project(mobility.worldPosition.x,mobility.worldPosition.y).y : pose.y;
+    if(this.lightShadow){const foot=mobility?.worldPosition??inverse(pose.x,pose.y);const height=mobility?(mobility.worldHeightMilli-mobility.supportHeightMilli)/1000:0;this.lightShadow.update(foot.x,foot.y,height);this.lightShadow.setHeight(height*78.384);}
     this.shadow.y = mobility ? (mobility.worldHeightMilli-mobility.supportHeightMilli)/1000*78.384 : 0;
     this.activity.clear();
     const cue = this.actor.actionCue;
