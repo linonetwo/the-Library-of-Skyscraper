@@ -1,6 +1,6 @@
 created: 20261201113115000
 creator: Codex
-modified: 20261201155143000
+modified: 20261201155605000
 modifier: Codex
 tags: 竞技场开发日志 竞技场目录：日报
 title: 竞技场开发日志2026-12-01
@@ -16,9 +16,9 @@ Wiki3000恢复本地热载，源码修改经监听重启内部TiddlyWiki，再�
 
 [img[竞技场2026-12-01最终青铜灯芯与地砖实机.png]]
 
-本图来自实际客户端历史sim8局T29／operation34回放，最终照明候选cf11f55（其余实际T29回放条件保持），包含新装箱、新地砖、实际灯具、双守卫与墨印；不是预览合成。正常回放暂停呈现保持1200ms，演员SW cast frame3与墨印event25 frame0保持；原authority.paused=false、实际世界未改。拍图仅将可见地图下拖66px，scale0.875。furnished-report.json与lamp-off-report.json均completed=true、errors[]；开／关灯对照保留同帧同相机，不以截图本身代签shader、阴影或性能全部过门。
+本图来自实际客户端历史sim8局T29／operation34回放，最终照明候选cf11f55（其余实际T29回放条件保持），包含新装箱、新地砖、实际灯具、双守卫与墨印；不是预览合成。正常回放暂停呈现保持1200ms，演员SW cast frame3与墨印event25 frame0保持；原authority.paused=false、实际世界未改。拍图仅将可见地图下拖66px，scale0.875。additive-on-report.json与additive-off-report.json均completed=true、errors[]；开／关灯对照保留同帧同相机，不以截图本身代签shader、阴影或性能全部过门。
 
-实际操作、关灯对照及首错／复验保存在 `/home/user/arena-dec01-design/actual-visual/`：`capture.mjs`、`furnished-report.json`、`lamp-off-report.json`、`furnished-canvas.png`、`lamp-off-canvas.png`；`lamp-comparison.json`同T29、scale0.875、角色姿势／相机／build一致：灯边13×13样本Rec.709 8bit亮度增加11.332，远砖与空地差值0。仅证明已测平面单灯，不代表跨井照明通过。[[上一轮T29基线|竞技场2026-12-01历史T29墨印回放基线.png]]仅供比较。
+修前1341d010地砖对照的实际操作、关灯对照及首错／复验保存在 `/home/user/arena-dec01-design/actual-visual/`：`capture.mjs`、`furnished-report.json`、`lamp-off-report.json`、`furnished-canvas.png`、`lamp-off-canvas.png`；`lamp-comparison.json`同T29、scale0.875、角色姿势／相机／build一致：灯边13×13样本Rec.709 8bit亮度增加11.332，远砖与空地差值0。仅证明已测平面单灯，不代表跨井照明通过。[[上一轮T29基线|竞技场2026-12-01历史T29墨印回放基线.png]]仅供比较。
 
 !! 最新候选实机：390px战略图册
 
