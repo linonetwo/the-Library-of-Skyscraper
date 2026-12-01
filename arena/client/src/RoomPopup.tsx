@@ -3,15 +3,18 @@ import { X, Hammer } from "lucide-react";
 import { useArena } from "./ArenaWorkspace";
 import type { Room } from "./types";
 
-export default function RoomPopup({ room }: { room: Room }) {
+export default function RoomPopup({ room, onClose, id }: { room: Room; onClose?: () => void; id?: string }) {
   const { command, setSelectedRoom, actor, ready, isOwner } = useArena();
 
   return (
-    <div className="room-popup">
+    <div className="room-popup" id={id} onKeyDown={event => {
+      if (event.key === "Escape" && onClose) { event.stopPropagation(); onClose(); }
+    }}>
       <button
         className="close-button"
         aria-label="关闭房间详情"
-        onClick={() => setSelectedRoom(null)}
+        autoFocus={!!onClose}
+        onClick={onClose ?? (() => setSelectedRoom(null))}
       >
         <X size={14} />
       </button>

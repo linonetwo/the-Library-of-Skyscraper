@@ -8,7 +8,6 @@ import {
 import CameraMap from "./CameraMap";
 
 import { useArena } from "./ArenaWorkspace";
-import RoomPopup from "./RoomPopup";
 import JournalPanel from "./JournalPanel";
 import RuleEditor from "./RuleEditor";
 export default function Battlefield() {
@@ -108,6 +107,7 @@ export default function Battlefield() {
           snapshot={snapshot}
           selected={selected}
           selectedRoom={selectedRoom}
+          dossierRoom={view === "map" ? room : undefined}
           zoom={zoom}
           showRoutes={showRoutes}
           onSelect={selectActor}
@@ -174,7 +174,6 @@ export default function Battlefield() {
           </span>
 
         </div>
-        {room && view === "map" && <RoomPopup room={room} />}
         {view !== "map" && (
           <button
             className="overlay-close"

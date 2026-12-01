@@ -1,15 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import MapCanvas from "./MapCanvas";
 import type { MapProps } from "./mapScene";
 import { MapOverview } from "./MapOverview";
+import RoomPopup from "./RoomPopup";
+import type { Room } from "./types";
 import "./cameraMap.css";
 
 type View = "scene" | "tactical" | "atlas";
-export default function CameraMap(props: MapProps) {
+export default function CameraMap(props: MapProps & { dossierRoom?: Room | null }) {
   const host = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>("scene");
   const [zoomAnchor, setZoomAnchor] = useState<MapProps["zoomAnchor"]>();
   const [zoom, setZoom] = useState(112 / 128);
+  const near = view === "scene" && zoom === 160 / 128;
+  const dossier = view === "scene" && !props.suspended ? props.dossierRoom : null;
+  const [expanded, setExpanded] = useState(false);
+  const roomLabel = useRef<HTMLButtonElement>(null);
+  const dossierId = useId();
+  useEffect(() => setExpanded(false), [near, dossier?.id]);
+  const collapse = () => { setExpanded(false); roomLabel.current?.focus(); };
   const [focus, setFocus] = useState<MapProps["focusIntent"]>();
   useEffect(() => {
     const intent = props.focusIntent;
@@ -49,6 +58,18 @@ export default function CameraMap(props: MapProps) {
       <div>{[["近察",160],["交战",112],["房域",72]].map(([label, pixels]) => <button key={label} aria-pressed={view === "scene" && zoom === Number(pixels)/128} onClick={() => {setZoom(Number(pixels)/128);setView("scene");}}>{label}</button>)}</div>
       <div><button aria-pressed={view === "tactical"} onClick={() => open("tactical")}>战术图</button><button aria-pressed={view === "atlas"} onClick={() => open("atlas")}>战略图册</button></div>
       {view === "scene" ? <span>{Math.round(zoom * 100)}% · {Math.round(zoom * 128)}px/格</span> : <button onClick={() => setView(returnView)}>返回原镜头</button>}
+      {near && dossier && <button
+        className="camera-room-label"
+        ref={roomLabel}
+        aria-expanded={expanded}
+        aria-controls={expanded ? dossierId : undefined}
+        onClick={() => expanded ? collapse() : setExpanded(true)}
+      >房间档案 · {dossier.name}</button>}
     </nav>
+    {dossier && (!near || expanded) && <RoomPopup
+      room={dossier}
+      id={near ? dossierId : undefined}
+      onClose={near ? collapse : undefined}
+    />}
   </div>;
 }
