@@ -4,7 +4,7 @@ import type {FloorTile} from './mapLayout';
 
 // Development fixtures use the same replaceable atlas registration.
 export const roomLamps=[
- {id:'fixture-lantern-3',asset:'library-lantern',surfaceId:'room-3',x:-7,y:9,z:0,emitterHeight:.69},
+ {id:'fixture-lantern-3',asset:'library-lantern',surfaceId:'room-3',x:-7,y:9,z:0,emitterHeight:.676},
 ] as const;
 export type RoomLamp=(typeof roomLamps)[number];
 export function activeRoomLamps(tiles:FloorTile[]){return lightingEnabled()&&lampEnabled()?roomLamps.filter(l=>tiles.some(t=>t.roomId===l.surfaceId&&t.x===l.x&&t.y===l.y)):[];}
@@ -25,7 +25,7 @@ export function paintRoomLight(ground:Container,entities:Container,tiles:FloorTi
  if(!tiles.some(t=>t.roomId===roomLamp.surfaceId&&t.x===roomLamp.x&&t.y===roomLamp.y))continue;
  const lamp=project(roomLamp.x,roomLamp.y);
  const prototype=new Graphics().ellipse(0,2,20,10).fill(0x3a2c1c).roundRect(-12,-15,24,15,3).fill(0x5c4026).rect(-3,-31,6,16).fill(0x553921).circle(0,-34,8).fill(lampEnabled()?0xf4c476:0x695c48);
- const texture=textures[roomLamp.asset];const sprite=texture?new Sprite(texture):undefined;if(sprite){sprite.anchor.set(64/128,155/176);prototype.destroy();}const fixture=sprite??prototype;
+ const texture=textures[roomLamp.asset];const sprite=texture?new Sprite(texture):undefined;if(sprite){if(texture?.defaultAnchor)sprite.anchor.copyFrom(texture.defaultAnchor);else sprite.anchor.set(64/128,172/200);prototype.destroy();}const fixture=sprite??prototype;
  fixture.position.copyFrom(lamp);fixture.zIndex=lamp.y;fixture.eventMode='none';fixture.label='lighting:'+roomLamp.id;entities.addChild(fixture);
  if(!lampEnabled())continue;
  const geometryPositions:number[]=[],uvs:number[]=[],indices:number[]=[];const radius=3;

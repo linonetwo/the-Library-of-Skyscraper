@@ -1,15 +1,17 @@
+import {activeRoomLamps,createActorLightShadow,lightingEnabled,type RoomLamp} from './roomLight';
+import {mapLayout,type FloorTile} from './mapLayout';
 import type {MapTacticalPick} from "./tacticalTargets";
 import scenario from "../../shared/first-expedition.json";
 import { Container, Graphics, Text } from "pixi.js";
 import { ActorMotion } from "./actorMotion";
 import { DollRenderer } from "./DollRenderer";
 import { loadAssetSet, loadClipLayers, type AssetSetIndex, type LoadedAssetSet } from "./assetSetLoader";
-import { project } from "./isoGeometry";
+import { inverse,project } from "./isoGeometry";
 import { resolveAnimation } from "./resolveAnimation";
 import type { Snapshot } from "./types";
 
 type Enemy = NonNullable<Snapshot["enemies"]>[number];
-type View = { node: Container; doll: DollRenderer; motion: ActorMotion; enemy: Enemy; title: Text; bar: Graphics; shadow: Graphics };
+type View = { node: Container; doll: DollRenderer; motion: ActorMotion; enemy: Enemy; title: Text; bar: Graphics; shadow: Graphics; lightShadow?:ReturnType<typeof createActorLightShadow> };
 const appearance = { outfit: "none", hair: "none", weapon: false } as const;
 export async function loadEnemyAssets(): Promise<LoadedAssetSet> {
   const index: AssetSetIndex = await fetch("/assets/iso-v030-enemy-eight-final-1f8e013/index.json").then(r => r.json());
@@ -24,10 +26,14 @@ export class EnemyScene {
   private session = "";
   private picker?: MapTacticalPick;
   private tick = -1;
+  private lightTiles:FloorTile[]=[];
+  private lamps:readonly RoomLamp[]=[];
   private tickMs = 500;
   constructor(private parent: Container, private assets: LoadedAssetSet) {}
   update(snapshot: Snapshot, simulationTime: number, now: number, picker?:MapTacticalPick) {
     this.picker=picker;
+    this.lightTiles=lightingEnabled()?mapLayout(snapshot.rooms,(snapshot.simulationVersion??0)>=3?snapshot.worldMap:undefined).tiles:[];
+    this.lamps=activeRoomLamps(this.lightTiles);
     const snap = snapshot.sessionId !== this.session || snapshot.tick < this.tick || snapshot.tick > this.tick + 1 || snapshot.paused;
     this.session = snapshot.sessionId;
     this.tick = snapshot.tick;
@@ -54,7 +60,9 @@ export class EnemyScene {
         const shadow = new Graphics().ellipse(0,1,19,9.5).fill({color:0x081b22,alpha:.3});
         node.addChild(shadow,doll.node,title,bar);
         this.parent.addChild(node);
-        view = {node,doll,motion:new ActorMotion(position,this.tickMs),enemy,title,bar,shadow};
+        const lightShadow=lightingEnabled()?createActorLightShadow(node):undefined;
+        if(lightShadow){shadow.visible=false;node.on('destroyed',()=>lightShadow.destroy());}
+        view = {node,doll,motion:new ActorMotion(position,this.tickMs),enemy,title,bar,shadow,lightShadow};
         this.views.set(enemy.id,view);
         view.motion.move(position,now,true,[],enemy.motionDistanceMilli ?? 0);
       }
@@ -73,6 +81,7 @@ export class EnemyScene {
         moving:motion.moving,direction:motion.direction,tickDurationMs:this.tickMs,
         worldPosition:view.enemy.worldPosition,motionDistanceMilli:motion.motionDistanceMilli,
       },this.assets.catalog);
+      if(view.lightShadow){const foot=inverse(motion.x,motion.y);view.lightShadow.update(foot.x,foot.y,0,this.lamps.find(l=>l.surfaceId===view.enemy.roomId),this.lightTiles.filter(t=>t.roomId===view.enemy.roomId),motion.x,motion.y);}
       view.shadow.alpha = resolved.clip === "down" ? .15 : 1;
       view.doll.node.tint = resolved.impact ? 0xff937f : 0xffffff;
       view.node.position.set(motion.x,motion.y);
