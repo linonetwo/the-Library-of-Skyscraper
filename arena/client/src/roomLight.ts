@@ -4,7 +4,7 @@ import type {FloorTile} from './mapLayout';
 
 // Development fixtures use the same replaceable atlas registration.
 export const roomLamps=[
- {id:'fixture-lantern-3',asset:'library-lantern',surfaceId:'room-3',x:-7,y:9,z:0,emitterHeight:.676},
+ {id:'fixture-lantern-3',asset:'library-lantern',surfaceId:'room-3',x:-6,y:7,z:0,emitterHeight:.676},
 ] as const;
 export type RoomLamp=(typeof roomLamps)[number];
 export function activeRoomLamps(tiles:FloorTile[]){return lightingEnabled()&&lampEnabled()?roomLamps.filter(l=>tiles.some(t=>t.roomId===l.surfaceId&&t.x===l.x&&t.y===l.y)):[];}
@@ -35,7 +35,7 @@ export function paintRoomLight(ground:Container,entities:Container,tiles:FloorTi
   indices.push(i,i+1,i+2,i,i+2,i+3);
  }
  const geometry=new MeshGeometry({positions:new Float32Array(geometryPositions),uvs:new Float32Array(uvs),indices:new Uint32Array(indices)});
- const shader=new Shader({glProgram:GlProgram.from({vertex,fragment}),resources:{lightUniforms:new UniformGroup({uMode:{value:0,type:'f32'},uIntensity:{value:.28,type:'f32'}})}});
+ const shader=new Shader({glProgram:GlProgram.from({vertex,fragment}),resources:{lightUniforms:new UniformGroup({uMode:{value:0,type:'f32'},uIntensity:{value:.46,type:'f32'}})}});
  const node=new Mesh({geometry,shader});node.blendMode='add';node.eventMode='none';ground.addChild(node);
  node.on('destroyed',()=>{geometry.destroy(true);shader.destroy(false);});
  }
