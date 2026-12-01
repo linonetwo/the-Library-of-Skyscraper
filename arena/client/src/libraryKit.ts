@@ -37,13 +37,13 @@ const placements: Record<string, readonly Placement[]> = {
     {key:"shelf",x:-10.75,y:8.15},
     {key:"chest",x:-10.65,y:9.68},
     {key:"desk",x:-5.75,y:8.05},
-    {key:"books",x:-5.75,y:8.12,z:.40},
     {key:"chair",x:-5.65,y:8.95},
     {key:"planter",x:-5.7,y:10.0},
   ],
   "room-5": [
     {key:"lectern",x:1.65,y:-8.6},
     {key:"chest",x:-1.7,y:-7.15},
+    {key:"books",x:-1.7,y:-7.86},
   ],
 };
 
