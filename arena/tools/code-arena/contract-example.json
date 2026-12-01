@@ -1,0 +1,42 @@
+{
+  "manifest": {
+    "schema": "archive-relay-fixture/1",
+    "challengeId": "archive-relay/1",
+    "fixtureId": "contract-example-101",
+    "seed": 101,
+    "tickLimit": 8,
+    "quota": 3,
+    "courierActorId": "courier",
+    "baseRoomId": "archive",
+    "evidenceClass": "synthetic"
+  },
+  "transcript": {
+    "schema": "archive-relay-transcript/1",
+    "challengeId": "archive-relay/1",
+    "fixtureId": "contract-example-101",
+    "evidenceClass": "synthetic",
+    "runId": "contract-example-only",
+    "phase": "A",
+    "participantLabel": "hand-authored fixture; no model",
+    "projectHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bundleHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "scriptStatus": "ok",
+    "start": {"tick": 0, "actorId": "courier", "hp": 10, "cargo": 0, "roomId": "archive", "travelling": false},
+    "events": [
+      {"type": "intent", "tick": 5, "operationIndex": 21, "actorId": "courier", "intent": "deliver"},
+      {"type": "delivered", "tick": 6, "operationIndex": 22, "actorId": "courier", "roomId": "archive", "units": 2},
+      {"type": "delivered", "tick": 6, "operationIndex": 22, "actorId": "courier", "roomId": "archive", "units": 2}
+    ],
+    "end": {"tick": 8, "actorId": "courier", "hp": 10, "cargo": 0, "roomId": "archive", "travelling": false}
+  },
+  "expected": {
+    "schema": "practice-card/1",
+    "status": "practice-only",
+    "evidenceClass": "synthetic",
+    "normalizedAcceptedUnits": 2,
+    "firstDeliveryTick": 6,
+    "deliveryFraction": {"numerator": 8, "denominator": 3},
+    "safeReturnPoints": 1,
+    "maxPoints": 5
+  }
+}
