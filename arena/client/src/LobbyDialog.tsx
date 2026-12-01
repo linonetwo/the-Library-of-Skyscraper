@@ -52,6 +52,7 @@ export default function LobbyDialog() {
         <p>
           训练局支持暂停与单步推进。联机局由服务器持续推进，同一编号的玩家共享战场。
         </p>
+        <p><a href="/code-arena">CA-01 藏签接力 · 编程训练 →</a></p>
         <ServerSettings />
         <label className="field-label">创建场景
           <select aria-label="创建赛局场景" disabled={busy} value={scenarioId} onChange={e=>setScenarioId(e.target.value as ScenarioId)}>
