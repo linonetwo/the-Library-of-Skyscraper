@@ -58,7 +58,7 @@ impl TrialStore {
                 .lock()
                 .map_err(|_| io::Error::other("tower store lock"))?;
             let mut failure = None;
-            for session in sessions.values_mut() {
+            for session in sessions.values_mut().filter(|session| session.is_moving()) {
                 let mut next = session.clone();
                 if next.advance() {
                     match store.save(&next) {

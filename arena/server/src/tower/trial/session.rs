@@ -207,6 +207,10 @@ impl TrialSession {
         Ok(true)
     }
 
+    pub fn is_moving(&self) -> bool {
+        self.route.is_some()
+    }
+
     /// Each active clock step advances along one supported segment. Keep call
     /// boundaries deterministic through persistence; idle sessions have no tick debt.
     pub fn advance(&mut self) -> bool {

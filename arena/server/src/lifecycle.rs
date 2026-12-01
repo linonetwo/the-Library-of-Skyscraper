@@ -9,7 +9,8 @@ pub fn start_clock(store: Store, trial: Option<TrialStore>) -> JoinHandle<()> {
         loop {
             interval.tick().await;
             store.advance().await;
-            if let Some(trial) = &trial
+            if ticks > 0
+                && let Some(trial) = &trial
                 && let Err(error) = trial.advance().await
             {
                 eprintln!("Private tower clock checkpoint failed: {error}");
