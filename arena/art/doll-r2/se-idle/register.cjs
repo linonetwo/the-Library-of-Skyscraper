@@ -1,5 +1,6 @@
 const fs=require('node:fs'),path=require('node:path');
-const {chromium}=require(process.env.PLAYWRIGHT||'/home/user/arena-v030-ai-entry/arena/e2e/node_modules/playwright-core');
+const {createRequire}=require('node:module');
+const {chromium}=createRequire(path.resolve(__dirname,'../../../e2e/package.json'))('playwright-core');
 (async()=>{let dir=__dirname,out=path.join(dir,'registered');fs.mkdirSync(out,{recursive:true});const names=['base','hair-bob','hair-bun','mantle'];const src=names.map(n=>'data:image/png;base64,'+fs.readFileSync(path.join(dir,n+'.png')).toString('base64'));const browser=await chromium.launch({args:['--no-sandbox']});const page=await browser.newPage();
 const imgs=await page.evaluate(async(src)=>{const inputs=await Promise.all(src.map(s=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.src=s})));const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
 const layers=inputs.map((im,k)=>{let a=canvas(360,480),c=a.getContext('2d');c.imageSmoothingQuality='high';

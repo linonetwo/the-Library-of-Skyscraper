@@ -1,5 +1,6 @@
 const fs=require('node:fs'),path=require('node:path');
-const {chromium}=require(process.env.PLAYWRIGHT||'/home/user/arena-v030-ai-entry/arena/e2e/node_modules/playwright-core');
+const {createRequire}=require('node:module');
+const {chromium}=createRequire(path.resolve(__dirname,'../../../e2e/package.json'))('playwright-core');
 (async()=>{const dir=__dirname,out=path.join(dir,'registered');fs.mkdirSync(out,{recursive:true});const names=['base','hair-bob','hair-bun','mantle'];
 const src=names.map(n=>'data:image/png;base64,'+fs.readFileSync(path.join(dir,n+'.png')).toString('base64'));
 const browser=await chromium.launch({args:['--no-sandbox']});const page=await browser.newPage();

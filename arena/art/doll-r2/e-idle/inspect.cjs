@@ -1,4 +1,5 @@
-const fs=require('node:fs'),{PNG}=require(process.env.PNG_BUNDLE||'/home/user/arena-v030-ai-entry/arena/e2e/node_modules/playwright-core/lib/utilsBundle.js');
+const fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module');
+const {PNG}=createRequire(path.resolve(__dirname,'../../tools/r2-atlas/package.json'))('pngjs');
 const p=PNG.sync.read(fs.readFileSync(__dirname+'/atlas-original.png'));
 const intervals=[];let start;
 for(let x=0;x<=p.width;x++){let count=0;if(x<p.width)for(let y=0;y<p.height;y++)count+=p.data[(x+p.width*y)*4+3]>32;
