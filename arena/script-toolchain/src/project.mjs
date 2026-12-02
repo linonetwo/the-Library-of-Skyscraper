@@ -22,7 +22,8 @@ const libDirectory = path.dirname(ts.getDefaultLibFilePath(options));
 const libFiles = new Map(readdirSync(libDirectory).filter(name => /^lib\..*\.d\.ts$/.test(name))
   .map(name => [path.join(libDirectory, name), readFileSync(path.join(libDirectory, name), 'utf8')]));
 
-export function createProject(files, entry) {
+export function createProject(files, entry, projectKind = "action-rule") {
+  if (!["action-rule", "map-rule"].includes(projectKind)) throw new Error(`Unknown projectKind: ${projectKind}`);
   const sources = new Map(Object.entries(files).map(([name, text]) => [
     path.posix.resolve('/project', name), text,
   ]));
@@ -31,12 +32,23 @@ export function createProject(files, entry) {
   for (const [name, text] of sdkSources) sources.set(name, text);
   sources.set('/shared/tactical.ts', readFileSync(new URL('../../shared/tactical.ts', import.meta.url), 'utf8'));
   sources.set('/contract.ts', `
-import type { ActionRuleModule } from '/sdk/index.ts';
+import type { ${projectKind === 'map-rule' ? 'MapRuleModule' : 'ActionRuleModule'} } from '${projectKind === 'map-rule' ? '/map-sdk/index.ts' : '/sdk/index.ts'}';
 import * as rule from ${JSON.stringify(entryPath)};
-const contract: ActionRuleModule = rule;
+const contract: ${projectKind === 'map-rule' ? 'MapRuleModule' : 'ActionRuleModule'} = rule;
+${projectKind === 'map-rule' ? `
+import type { MapContext, MacroContext, LayoutContext, SpanContext, StockContext, MacroOp, LayoutOp, SpanOp, StockOp, MapOp } from '/map-sdk/index.ts';
+type Param = Parameters<typeof rule.generate>[0];
+type Allowed = Param extends MacroContext ? MacroOp : Param extends LayoutContext ? LayoutOp : Param extends SpanContext ? SpanOp : Param extends StockContext ? StockOp : MapOp;
+type IsAny<T> = 0 extends (1 & T) ? true : false;
+type IsUnion<T, C = T> = T extends C ? ([C] extends [T] ? false : true) : never;
+const typedContext: IsAny<Param> extends true ? never : true extends IsUnion<Param> ? never : Param extends MapContext ? true : never = true;
+const stageOperations: ReturnType<typeof rule.generate> extends Allowed[] ? true : never = true;
+` : ''}
 `);
+  sources.set('/map-sdk/index.ts', readFileSync(new URL('../../script-sdk/src/map.ts', import.meta.url), 'utf8'));
   function resolve(specifier, importer) {
-    if (specifier === '@skyscraper/arena-script-sdk') return '/sdk/index.ts';
+    if (specifier === '@skyscraper/arena-map-sdk' && projectKind === 'map-rule') return '/map-sdk/index.ts';
+    if (specifier === '@skyscraper/arena-script-sdk' && projectKind !== 'map-rule') return '/sdk/index.ts';
     if (!specifier.startsWith('.') && !specifier.startsWith('/')) return;
     const resolved = path.posix.resolve(path.posix.dirname(importer), specifier);
     return [resolved, `${resolved}.ts`, `${resolved}/index.ts`,

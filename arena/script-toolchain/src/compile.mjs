@@ -3,8 +3,8 @@ import ts from 'typescript';
 import * as esbuild from 'esbuild';
 import { createProject, diagnostic, options, sdkVersion, toolchainVersion } from './project.mjs';
 
-export async function compileRule({ files, entry = 'main.ts' }) {
-  const project = createProject(files, entry);
+export async function compileRule({ files, entry = 'main.ts', projectKind = 'action-rule' }) {
+  const project = createProject(files, entry, projectKind);
   const program = ts.createProgram({
     rootNames: [...project.userSources.map(([name]) => name), '/contract.ts'],
     options,
@@ -41,6 +41,7 @@ export async function compileRule({ files, entry = 'main.ts' }) {
       }],
     });
     const sourceHash = createHash('sha256').update(JSON.stringify({
+      ...(projectKind === 'map-rule' ? { projectKind } : {}),
       files: project.userSources,
       entry: project.entryPath,
       toolchain: toolchainVersion,
