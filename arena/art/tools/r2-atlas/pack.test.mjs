@@ -12,3 +12,14 @@ test('discovers delivered directions in stable order and rejects incomplete laye
   await rm(path.join(dir,'doll-se-r2','mantle.png'));await assert.rejects(build(root),/ENOENT/);
  }finally{await rm(dir,{recursive:true,force:true})}
 });
+
+test('outfit layers are registered only as a complete per-direction set',async()=>{
+ const {mkdtemp,mkdir,copyFile,rm}=await import('node:fs/promises');const {tmpdir}=await import('node:os');const path=await import('node:path');const {pathToFileURL}=await import('node:url');
+ const dir=await mkdtemp(path.join(tmpdir(),'r2-outfit-'));try{
+  for(const d of ['e','sw']){await mkdir(path.join(dir,`doll-${d}-r2`));for(const l of ['base','hair-bob','hair-bun','mantle'])await copyFile(new URL(`../../../client/public/assets/doll-${d}-r2/${l}.png`,import.meta.url),path.join(dir,`doll-${d}-r2`,`${l}.png`));}
+  const root=pathToFileURL(dir+'/');const old=await build(root);assert.equal(old.metadata.frames['SW/body'],undefined);
+  for(const l of ['body','coat-ink','coat-field'])await copyFile(new URL('../../../client/public/assets/doll-sw-r2/base.png',import.meta.url),path.join(dir,'doll-sw-r2',`${l}.png`));
+  const a=await build(root),b=await build(root);assert.deepEqual(a.png,b.png);for(const l of ['body','coat-ink','coat-field']){const f=a.metadata.frames[`SW/${l}`];assert.ok(f);const atlas=PNG.sync.read(a.png),src=PNG.sync.read(await readFile(path.join(dir,'doll-sw-r2',`${l}.png`))),restored=new PNG({width:f.sourceSize.w,height:f.sourceSize.h});PNG.bitblt(atlas,restored,f.frame.x,f.frame.y,f.frame.w,f.frame.h,f.trim.x,f.trim.y);assert.deepEqual(restored.data,src.data);}
+  assert.equal(a.metadata.frames['E/body'],undefined);await rm(path.join(dir,'doll-sw-r2','coat-field.png'));await assert.rejects(build(root),/Incomplete outfit layers for SW/);
+ }finally{await rm(dir,{recursive:true,force:true})}
+});

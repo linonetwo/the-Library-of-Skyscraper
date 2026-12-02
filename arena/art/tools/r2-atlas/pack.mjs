@@ -4,18 +4,24 @@ import {PNG} from 'pngjs';
 const root=new URL('../../../client/public/assets/',import.meta.url);
 export const directionOrder=['E','SE','S','SW','W','NW','N','NE'];
 export const layers=['base','hair-bob','hair-bun','mantle'];
+export const outfitLayers=['body','coat-ink','coat-field'];
 export async function build(assetRoot=root){
  const entries=await readdir(assetRoot,{withFileTypes:true});
  const names=new Set(entries.filter(e=>e.isDirectory()).map(e=>e.name));
  const directions=directionOrder.filter(d=>names.has(`doll-${d.toLowerCase()}-r2`));
  if(!directions.length)throw Error('No R2 direction directories');
- const items=[];for(const direction of directions)for(const layer of layers){
+ const items=[];for(const direction of directions){
+ const directory=new URL(`doll-${direction.toLowerCase()}-r2/`,assetRoot);
+ const files=new Set(await readdir(directory));
+ const present=outfitLayers.filter(layer=>files.has(`${layer}.png`));
+ if(present.length && present.length!==outfitLayers.length)throw Error(`Incomplete outfit layers for ${direction}: expected ${outfitLayers.join(', ')}`);
+ for(const layer of [...layers,...(present.length?outfitLayers:[])]){
   const source=`doll-${direction.toLowerCase()}-r2/${layer}.png`, image=PNG.sync.read(await readFile(new URL(source,assetRoot)));
   let minX=image.width,minY=image.height,maxX=-1,maxY=-1;
   for(let y=0;y<image.height;y++)for(let x=0;x<image.width;x++)if(image.data[(y*image.width+x)*4+3]){minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y)}
   if(maxX<0)throw Error(`Empty layer: ${source}`);
   items.push({direction,layer,source,image,trim:{x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1}});
- }
+ }}
  // Stable shelf packing: one extruded pixel and one transparent gutter on all sides.
  const area=items.reduce((sum,i)=>sum+(i.trim.w+4)*(i.trim.h+4),0);
  const width=Math.max(Math.max(...items.map(i=>i.trim.w+4)),Math.ceil(Math.sqrt(area)));
