@@ -40,7 +40,8 @@ import type { MapContext, MacroContext, LayoutContext, SpanContext, StockContext
 type Param = Parameters<typeof rule.generate>[0];
 type Allowed = Param extends MacroContext ? MacroOp : Param extends LayoutContext ? LayoutOp : Param extends SpanContext ? SpanOp : Param extends StockContext ? StockOp : MapOp;
 type IsAny<T> = 0 extends (1 & T) ? true : false;
-const typedContext: IsAny<Param> extends true ? never : Param extends MapContext ? true : never = true;
+type IsUnion<T, C = T> = T extends C ? ([C] extends [T] ? false : true) : never;
+const typedContext: IsAny<Param> extends true ? never : true extends IsUnion<Param> ? never : Param extends MapContext ? true : never = true;
 const stageOperations: ReturnType<typeof rule.generate> extends Allowed[] ? true : never = true;
 ` : ''}
 `);

@@ -22,10 +22,9 @@ export type SpanOp = ProposedOp & { op: 'placeSpan' | 'placeLift' };
 export type StockOp = ProposedOp & { op: 'placeSlot' | 'spawnGroup' };
 export type MapOp = MacroOp | LayoutOp | SpanOp | StockOp;
 export type MapOpName = MapOp['op'];
-/** One module handles one stage. A general rule may accept MapContext and return MapOp[]. */
+/** One module handles one stage; the compiler rejects union contexts. */
 export type MapRuleModule =
   | { generate(ctx: MacroContext): MacroOp[] }
   | { generate(ctx: LayoutContext): LayoutOp[] }
   | { generate(ctx: SpanContext): SpanOp[] }
-  | { generate(ctx: StockContext): StockOp[] }
-  | { generate(ctx: MapContext): MapOp[] };
+  | { generate(ctx: StockContext): StockOp[] };
