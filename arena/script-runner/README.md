@@ -52,3 +52,24 @@ requires a frozen platform profile before competitive publication.
 Official API references:
 [JsRuntime](https://docs.rs/deno_core/0.413.0/deno_core/struct.JsRuntime.html),
 [RuntimeOptions](https://docs.rs/deno_core/0.413.0/deno_core/struct.RuntimeOptions.html).
+
+Map rules use the same JSONL executable and isolated job limits. Send
+`{kind:"generateMap",stage,ruleId,bundle,context}` with a compiled map-rule
+bundle. The context carries `seedHex` (16 lowercase hex digits), `zoneKey`,
+`attempt` (0–7), `volumes:[{id,tags}]`, and
+`candidates:[{id,op,volumeId?,widthCells?}]`. Bridge span candidates must
+reference an input volume and positive width. The isolate exposes only the
+SDK stage interface, with candidates and volumes sorted by ID. Named RNG
+streams use the v1 SHA-256 counter and rejection sampling contract.
+
+The response's `decision` field contains an ordered array of **map operation
+proposals** (up to 256 operations and 64 KiB). The authority still owns prefab,
+slot, geometry and conflict checks. Map jobs do not collect chants. Requests
+without a kind retain the existing character decision protocol.
+
+With the compiler dependencies installed and the Rust runner built:
+
+```sh
+ARENA_SCRIPT_RUNNER="$PWD/arena/script-runner/target/debug/skyscraper-arena-script-runner" \
+  node --test arena/script-runner/tests/compiled-map.mjs
+```

@@ -1,4 +1,4 @@
-use crate::protocol::{Failure, Request, Response, ScriptEngineAdapter};
+use crate::protocol::{Failure, JobKind, Request, Response, ScriptEngineAdapter};
 use deno_core::{JsRuntime, RuntimeOptions, v8};
 use std::{
     sync::{
@@ -35,6 +35,11 @@ impl ScriptEngineAdapter for V8Adapter {
         let _reactor = self.reactor.enter();
         let mut runtime = JsRuntime::new(RuntimeOptions {
             create_params: Some(v8::CreateParams::default().heap_limits(0, self.heap_limit_bytes)),
+            extensions: if matches!(request.kind, JobKind::GenerateMap) {
+                vec![crate::map::arena_map::init()]
+            } else {
+                vec![]
+            },
             ..Default::default()
         });
         // The first termination cause owns the result: 1 = time, 2 = heap.
@@ -94,6 +99,9 @@ fn evaluate(
     runtime: &mut JsRuntime,
     request: &Request,
 ) -> Result<(serde_json::Value, Option<Vec<crate::protocol::ChantRecord>>), String> {
+    if matches!(request.kind, JobKind::GenerateMap) {
+        return crate::map::evaluate(runtime, request).map(|operations| (operations, None));
+    }
     let context_json = serde_json::to_string(&request.context).map_err(|e| e.to_string())?;
     let context_literal = serde_json::to_string(&context_json).map_err(|e| e.to_string())?;
     let bootstrap = format!(

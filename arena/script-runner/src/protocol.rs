@@ -8,8 +8,21 @@ pub struct Bundle {
     pub code: String,
 }
 
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum JobKind {
+    #[default]
+    Decide,
+    GenerateMap,
+}
+
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Request {
+    #[serde(default)]
+    pub kind: JobKind,
+    pub stage: Option<String>,
+    pub rule_id: Option<String>,
     pub bundle: Bundle,
     pub context: Value,
 }
