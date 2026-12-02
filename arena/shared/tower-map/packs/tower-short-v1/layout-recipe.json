@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "status": "layout-proposal-not-baked",
+  "cellMilli": 1000,
+  "widthCells": 96,
+  "depthCells": 96,
+  "floorHeightMilli": 4000,
+  "floors": ["F0·装卸庭", "F1·索引廊", "F2·藏书台", "F3·编目阁", "F4·天球侧廊", "F5·星图顶阁"],
+  "regions": [
+    {"id":"archive-well","name":"编目大天井","floorMin":0,"floorMax":3,"bounds":[40,40,56,56]},
+    {"id":"chain-stacks","name":"锁链书架库","floorMin":1,"floorMax":4,"bounds":[8,32,24,64]},
+    {"id":"celestial-hall","name":"天球阅览厅","floorMin":3,"floorMax":5,"bounds":[68,32,88,64]}
+  ],
+  "roomWidths": [12,14],
+  "roomDepthCells": 12,
+  "homeSectorIds": ["south-west","north-east"],
+  "maxAttempts": 8
+}
