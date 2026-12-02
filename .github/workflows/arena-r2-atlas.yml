@@ -1,0 +1,38 @@
+name: Arena R2 atlas
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/arena-r2-atlas.yml'
+      - 'arena/art/tools/r2-atlas/**'
+      - 'arena/client/public/assets/doll-e-r2/**'
+      - 'arena/client/public/assets/doll-sw-r2/**'
+      - 'arena/client/public/assets/doll-r2-atlas/**'
+  push:
+    paths:
+      - '.github/workflows/arena-r2-atlas.yml'
+      - 'arena/art/tools/r2-atlas/**'
+      - 'arena/client/public/assets/doll-e-r2/**'
+      - 'arena/client/public/assets/doll-sw-r2/**'
+      - 'arena/client/public/assets/doll-r2-atlas/**'
+
+permissions:
+  contents: read
+
+jobs:
+  atlas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: arena/art/tools/r2-atlas/package-lock.json
+      - run: npm ci
+        working-directory: arena/art/tools/r2-atlas
+      - run: npm test
+        working-directory: arena/art/tools/r2-atlas
+      - run: npm run build
+        working-directory: arena/art/tools/r2-atlas
+      - run: git diff --exit-code -- arena/client/public/assets/doll-r2-atlas/atlas.json arena/client/public/assets/doll-r2-atlas/atlas.png
