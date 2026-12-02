@@ -130,6 +130,16 @@ test('tactical scenario and commands cross the official SDK transport with priva
   assert.equal(received.length,count);
 });
 
+test('equip optional wardrobe fields cross MCP without changing legacy requests', async t => {
+  const received=[]; const authority=createServer(async(req,res)=>{let raw='';for await(const chunk of req)raw+=chunk;received.push(JSON.parse(raw));res.setHeader('Content-Type','application/json');res.end(JSON.stringify(req.url==='/api/sessions'?{sessionId:'wardrobe',playerId:'p1',token:'private'}:{accepted:true}));});
+  await new Promise(resolve=>authority.listen(0,'127.0.0.1',resolve));t.after(()=>authority.close());
+  const {client}=await connect(`http://127.0.0.1:${authority.address().port}`);t.after(()=>client.close());const {handle}=await call(client,'Session.create',{mode:'training'});
+  const appearance={outfit:'scholar',hair:'ivory',weapon:false};
+  for(const extra of [{},{top:'ink',mantle:false},{top:'field',mantle:true},{mantle:false},{top:'ink'}]){const command={type:'equip',actorId:'p1-scout',appearance:{...appearance,...extra}};await call(client,'Simulation.command',{handle,command});assert.deepEqual(received.at(-1),command);}
+  const count=received.length;for(const extra of [{top:'other'},{mantle:'false'},{top:null},{unexpected:true}]){const result=await client.callTool({name:'Simulation.command',arguments:{handle,command:{type:'equip',actorId:'p1-scout',appearance:{...appearance,...extra}}}});assert.equal(result.isError,true);}
+  assert.equal(received.length,count);
+});
+
 test('MCP refuses non-HTTP URLs and URL credentials before transport starts', async () => {
   for (const baseURL of ['file:///tmp/arena', 'ftp://example.com', 'http://user:secret@localhost:8787', 'http://localhost:8787/api']) {
     const child = spawn(process.execPath, [fileURLToPath(new URL('../tools/server.mjs', import.meta.url))], {

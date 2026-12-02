@@ -15,6 +15,7 @@ const commandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('task'), actorId: identifier, target: identifier, kind: z.enum(['gather', 'build', 'guard', 'return']), buildingKind: z.enum(['warehouse', 'tower', 'catalog']).optional() }).strict(),
   z.object({ type: z.literal('equip'), actorId: identifier, appearance: z.object({
     outfit: z.enum(['scholar', 'warden']), hair: z.enum(['ivory', 'midnight']), weapon: z.boolean(),
+    top: z.enum(['ink', 'field']).optional(), mantle: z.boolean().optional(),
   }).strict() }).strict(),
   z.object({ type: z.literal('move'), actorId: identifier, roomId: identifier }).strict(),
   ...['gather', 'deliver', 'capture'].map(type => z.object({ type: z.literal(type), actorId: identifier }).strict()),
