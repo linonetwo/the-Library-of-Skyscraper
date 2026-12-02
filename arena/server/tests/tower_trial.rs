@@ -39,10 +39,10 @@ fn walk(s: &mut TrialSession, op: Operation, expected_connectors: &[&str], floor
             assert_eq!(p["floorId"], floor);
             break;
         }
-        if let Some(connector) = p["connectorId"].as_str() {
-            if connectors.last().is_none_or(|v| v != connector) {
-                connectors.push(connector.to_string());
-            }
+        if let Some(connector) = p["connectorId"].as_str()
+            && connectors.last().is_none_or(|v| v != connector)
+        {
+            connectors.push(connector.to_string());
         }
         let endpoint_ids = [
             p["fromEndpoint"]["endpointId"].as_str(),
