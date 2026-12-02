@@ -3,7 +3,7 @@ export interface LayoutRecipe { roomWidths: readonly number[]; roomDepthCells:nu
 export interface Socket { id:string; x:number; y:number; z:number; facing:'east'|'west'|'north'|'south'; kind:'walk' }
 export interface Candidate {id:string;op:'stampRoom'|'connectSockets'|'cutSlab'|'reserveVolume'|'placeStartSector';tags:string[];prefabId?:string;floorId?:string;bounds?:number[];sockets?:Socket[];socketRefs?:string[];path?:number[][]}
 export function macroLayoutCandidates(recipe:LayoutRecipe):Candidate[] {
-  if (!recipe.roomWidths.length || recipe.roomWidths.some(w=>!Number.isInteger(w)||w<12 || w>14) || recipe.roomDepthCells!==12) throw new Error('Unsupported approved room dimensions');
+  if (new Set(recipe.roomWidths).size!==recipe.roomWidths.length || !recipe.roomWidths.length || recipe.roomWidths.some(w=>!Number.isInteger(w)||w<12 || w>14) || recipe.roomDepthCells!==12) throw new Error('Unsupported approved room dimensions');
   const rooms:Candidate[]=[];
   // Four rows around the permanent central opening: sixteen rooms per floor.
   const starts=[4,24,60,80];
@@ -40,7 +40,7 @@ export function adjacentSocketCandidates(selected:Candidate[], openings:Candidat
     const start=points[i],box=[Math.min(start[0],end[0])-1,Math.min(start[1],end[1])-1,Math.max(start[0],end[0])+1,Math.max(start[1],end[1])+1];
     return openings.some(o=>o.floorId===a.floorId&&o.bounds&&box[0]<o.bounds[2]&&box[2]>o.bounds[0]&&box[1]<o.bounds[3]&&box[3]>o.bounds[1]);
   });
-  if(blocked(path)&&vertical){const bypass=ax<40?2:94;path=[[left.x,left.y],[bypass,left.y],[bypass,right.y],[right.x,right.y]];}
+  if(blocked(path)&&vertical){const bypass=ax<40?2:94;path=[[left.x,left.y],[left.x,left.y+2],[bypass,left.y+2],[bypass,right.y-2],[right.x,right.y-2],[right.x,right.y]];}
   if(blocked(path))throw new Error(`Corridor intersects opening: ${a.id} to ${b.id}`);
   result.push({id:`link/${a.id}/${b.id}`,op:'connectSockets',tags:['adjacent-link'],floorId:a.floorId,path,socketRefs:[left.id,right.id],sockets:[left,right],prefabId:'walk-corridor-2'});
  }
