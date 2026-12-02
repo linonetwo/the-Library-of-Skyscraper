@@ -190,6 +190,8 @@ export interface Appearance {
   outfit: Outfit;
   hair: "ivory" | "midnight";
   weapon: boolean;
+  top?: "ink" | "field";
+  mantle?: boolean;
 }
 export const roleNames = {
   scout: "巡书使",
