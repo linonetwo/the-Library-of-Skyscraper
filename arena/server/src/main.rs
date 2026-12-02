@@ -24,6 +24,7 @@ mod script_toolchain;
 mod script_version_routes;
 mod script_worker;
 mod store;
+mod tower_session_create;
 mod tower_study;
 mod tower_trial;
 use store::{Error, Store, error};
@@ -34,6 +35,8 @@ struct Create {
     scenario_id: Option<skyscraper_arena_server::ScenarioId>,
     mode: Mode,
     seed: Option<u64>,
+    #[serde(rename = "towerPackRef")]
+    tower_pack_ref: Option<String>,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -48,18 +51,34 @@ async fn create(
 ) -> Result<Json<Credentials>, Error> {
     let id = Uuid::new_v4().to_string();
     let token = Uuid::new_v4().to_string();
-    let mut s = Session::new_scenario(
-        id.clone(),
-        input.mode,
-        input.seed.unwrap_or(42),
-        input
-            .scenario_id
-            .unwrap_or(skyscraper_arena_server::ScenarioId::FirstExpedition),
-    );
+    let mut s = if let Some(pack_ref) = input.tower_pack_ref {
+        if input.scenario_id.is_some() || input.seed.is_some() || input.mode != Mode::Online {
+            return Err(error(
+                StatusCode::BAD_REQUEST,
+                "tower setup requires online mode without a legacy scenario or client seed",
+            ));
+        }
+        let prepared = store.tower_packs.prepare(&pack_ref).await?;
+        Session::new_tower_bound(id.clone(), input.mode, prepared.map, prepared.identity)
+            .map_err(|_| tower_session_create::generation_error())?
+    } else {
+        Session::new_scenario(
+            id.clone(),
+            input.mode,
+            input.seed.unwrap_or(42),
+            input
+                .scenario_id
+                .unwrap_or(skyscraper_arena_server::ScenarioId::FirstExpedition),
+        )
+    };
     let player_id = s
         .join(token.clone())
         .map_err(|e| error(StatusCode::BAD_REQUEST, &e))?;
-    store.insert(s).await;
+    if s.tower_map().is_some() {
+        store.insert_durable(s).await?;
+    } else {
+        store.insert(s).await;
+    }
     Ok(Json(Credentials {
         session_id: id,
         player_id,
@@ -71,19 +90,7 @@ async fn join(
     Path(id): Path<String>,
 ) -> Result<Json<Credentials>, Error> {
     let token = Uuid::new_v4().to_string();
-    let player_id = store
-        .edit_session(&id, |session| {
-            if session.mode != Mode::Online {
-                return Err(error(
-                    StatusCode::FORBIDDEN,
-                    "training sessions are private",
-                ));
-            }
-            session
-                .join(token.clone())
-                .map_err(|message| error(StatusCode::BAD_REQUEST, &message))
-        })
-        .await?;
+    let player_id = store.join_online(&id, token.clone()).await?;
     Ok(Json(Credentials {
         session_id: id,
         player_id,
@@ -94,11 +101,19 @@ async fn state(
     State(store): State<Store>,
     Path(id): Path<String>,
     headers: HeaderMap,
-) -> Result<Json<skyscraper_arena_server::Snapshot>, Error> {
+) -> Result<Response, Error> {
     store
-        .with_player(&id, &headers, |session, _| Ok(Json(session.snapshot())))
+        .with_snapshot_token(&id, store::bearer(&headers), true)
         .await
+        .map(|(snapshot, tower)| {
+            if tower {
+                ([(header::CACHE_CONTROL, "no-store")], Json(snapshot)).into_response()
+            } else {
+                Json(snapshot).into_response()
+            }
+        })
 }
+
 async fn command(
     State(store): State<Store>,
     Path(id): Path<String>,
@@ -129,8 +144,8 @@ async fn ws(
                         break;
                     },
                     _ = interval.tick() => {
-                        let Ok(snapshot) = store
-                            .with_session(&id, |session| Ok(session.snapshot()))
+                        let Ok((snapshot, _)) = store
+                            .with_snapshot_token(&id, &auth.token, false)
                             .await else { break };
                         let json = serde_json::to_string(&snapshot).unwrap();
                         if socket.send(Message::Text(json.into())).await.is_err() {

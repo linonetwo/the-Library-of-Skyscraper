@@ -30,8 +30,12 @@ impl TowerPacks {
     }
 
     pub async fn prepare(&self, pack_ref: &str) -> Result<PreparedMap, Error> {
-        let pack = self.0.get(pack_ref).cloned()
-            .ok_or_else(|| error(StatusCode::SERVICE_UNAVAILABLE, "no approved tower map pack for that reference"))?;
+        let pack = self.0.get(pack_ref).cloned().ok_or_else(|| {
+            error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "no approved tower map pack for that reference",
+            )
+        })?;
         tokio::task::spawn_blocking(move || {
             let mut random = [0_u8; 8];
             getrandom::fill(&mut random).map_err(|_| generation_error())?;
@@ -41,10 +45,15 @@ impl TowerPacks {
                 return Err(generation_error());
             }
             Ok(prepared)
-        }).await.map_err(|_| generation_error())?
+        })
+        .await
+        .map_err(|_| generation_error())?
     }
 }
 
 pub fn generation_error() -> Error {
-    error(StatusCode::SERVICE_UNAVAILABLE, "approved tower map generation failed")
+    error(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "approved tower map generation failed",
+    )
 }

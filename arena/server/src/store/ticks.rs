@@ -12,6 +12,9 @@ impl Store {
         let shared = self.entry(id).await?;
         let mut entry = shared.lock().await;
         let player = owner(&entry.session, bearer(headers))?;
+        if entry.session.tower_map().is_some() {
+            return Err(super::tower_setup_only());
+        }
         if let Command::Step { ticks } = command {
             entry
                 .session
