@@ -1,0 +1,241 @@
+//! Server validation of proposed stair strips against held tower geometry.
+//! The separate extension keeps the study v1 map and its identity unchanged.
+use super::asset::{Point, Shape, TowerMap};
+use serde::{Deserialize, Serialize};
+
+const BODY_RADIUS: i64 = 300;
+const MIN_HEADROOM: i64 = 1700;
+const COORD_LIMIT: i64 = 1_000_000;
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Landing {
+    pub socket_id: String,
+    pub floor_id: String,
+    pub room_id: String,
+    pub surface_id: String,
+    pub point: Point,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StairStrip {
+    pub id: String,
+    pub from: Point,
+    pub to: Point,
+    pub width_milli: i64,
+    pub thickness_milli: i64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StairProposal {
+    pub id: String,
+    pub from: Landing,
+    pub to: Landing,
+    pub headroom_milli: i64,
+    pub supports: Vec<StairStrip>,
+}
+
+/// In-memory proof that this connector's endpoints and strips were checked.
+/// Save the proposal alongside the base map and rebake when loading.
+#[derive(Debug)]
+pub struct BakedStair(StairProposal);
+
+#[derive(Debug)]
+pub struct Sample<'a> {
+    pub point: Point,
+    pub support_id: &'a str,
+    pub standing: Option<&'a Landing>,
+}
+
+fn xyz(p: &Point) -> [i64; 3] {
+    [p.x, p.y, p.z]
+}
+
+fn point_at(a: &Point, b: &Point, t: i64, duration: i64) -> Point {
+    let lerp = |a: i64, b: i64| a + (b - a) * t / duration;
+    Point {
+        x: lerp(a.x, b.x),
+        y: lerp(a.y, b.y),
+        z: lerp(a.z, b.z),
+    }
+}
+
+impl StairStrip {
+    fn length(&self) -> i64 {
+        (((self.to.x - self.from.x).pow(2)
+            + (self.to.y - self.from.y).pow(2)
+            + (self.to.z - self.from.z).pow(2)) as u64)
+            .isqrt() as i64
+    }
+}
+
+impl BakedStair {
+    pub fn bake(map: &TowerMap, proposal: StairProposal) -> Result<Self, String> {
+        let validate_landing = |l: &Landing| {
+            map.floors.iter().any(|f| f.id == l.floor_id)
+                && map
+                    .surfaces
+                    .iter()
+                    .any(|s| s.id == l.surface_id && s.floor_id == l.floor_id)
+                && [-BODY_RADIUS, BODY_RADIUS - 1].into_iter().all(|dx| {
+                    [-BODY_RADIUS, BODY_RADIUS - 1].into_iter().all(|dy| {
+                        map.supports(
+                            &l.surface_id,
+                            &l.room_id,
+                            &Point {
+                                x: l.point.x + dx,
+                                y: l.point.y + dy,
+                                z: l.point.z,
+                            },
+                        )
+                    })
+                })
+        };
+        if proposal.headroom_milli < MIN_HEADROOM
+            || proposal.headroom_milli > 10_000
+            || proposal.from.floor_id == proposal.to.floor_id
+            || proposal.from.point.z >= proposal.to.point.z
+            || proposal.supports.len() < 3
+            || proposal.supports.len() > 128
+            || !xyz(&proposal.from.point)
+                .into_iter()
+                .chain(xyz(&proposal.to.point))
+                .all(|n| (-COORD_LIMIT..=COORD_LIMIT).contains(&n))
+            || !validate_landing(&proposal.from)
+            || !validate_landing(&proposal.to)
+        {
+            return Err("stairs require legal landings on ascending distinct floors".into());
+        }
+        let mut prior = &proposal.from.point;
+        let mut ids = std::collections::BTreeSet::new();
+        for (i, strip) in proposal.supports.iter().enumerate() {
+            let a = &strip.from;
+            let b = &strip.to;
+            if !xyz(a)
+                .into_iter()
+                .chain(xyz(b))
+                .all(|n| (-COORD_LIMIT..=COORD_LIMIT).contains(&n))
+                || !ids.insert(&strip.id)
+                || xyz(prior) != xyz(a)
+                || (a.x == b.x) == (a.y == b.y)
+                || a.z > b.z
+                || !(BODY_RADIUS * 2..=10000).contains(&strip.width_milli)
+                || !(1..=1000).contains(&strip.thickness_milli)
+                || ((i == 0 || i == proposal.supports.len() - 1) && a.z != b.z)
+            {
+                return Err(format!("invalid stair strip {}", strip.id));
+            }
+            // axis-aligned strips with square ends meet at the shared center
+            // line. The body stays inside at a turn only with a shared pad.
+            if i > 0 {
+                let prev = &proposal.supports[i - 1];
+                let turns = (prev.from.x == prev.to.x) != (a.x == b.x);
+                let dot = (prev.to.x - prev.from.x) * (b.x - a.x)
+                    + (prev.to.y - prev.from.y) * (b.y - a.y);
+                if (!turns && dot <= 0) || (turns && (prev.from.z != prev.to.z && a.z != b.z)) {
+                    return Err(format!("unsupported stair joint {}", strip.id));
+                }
+            }
+            if !clear(map, strip, proposal.headroom_milli) {
+                return Err(format!("stair clearance blocked on {}", strip.id));
+            }
+            prior = b;
+        }
+        if xyz(prior) != xyz(&proposal.to.point) {
+            return Err("stairs do not end on their destination landing".into());
+        }
+        Ok(Self(proposal))
+    }
+
+    pub fn id(&self) -> &str {
+        &self.0.id
+    }
+    pub fn total_milli(&self) -> i64 {
+        self.0.supports.iter().map(StairStrip::length).sum()
+    }
+    /// Sample by distance along the same held strips in either direction.
+    /// The destination remains a transit target until the last millimetre.
+    pub fn sample(&self, distance_milli: i64, reverse: bool) -> Sample<'_> {
+        let total = self.total_milli();
+        let d = distance_milli.clamp(0, total);
+        let canonical = if reverse { total - d } else { d };
+        if canonical == 0 || canonical == total {
+            let landing = if canonical == 0 {
+                &self.0.from
+            } else {
+                &self.0.to
+            };
+            return Sample {
+                point: landing.point.clone(),
+                support_id: &landing.surface_id,
+                standing: Some(landing),
+            };
+        }
+        let mut remaining = canonical;
+        for strip in &self.0.supports {
+            let length = strip.length();
+            if remaining <= length {
+                return Sample {
+                    point: point_at(&strip.from, &strip.to, remaining, length),
+                    support_id: &strip.id,
+                    standing: None,
+                };
+            }
+            remaining -= length;
+        }
+        unreachable!("distance clamped to the baked stair")
+    }
+}
+
+fn clear(map: &TowerMap, strip: &StairStrip, height: i64) -> bool {
+    // Sweep a conservative square body / reserved headroom over the full
+    // path. Open intervals allow contact with its support or an outer face.
+    let hits = |x0, x1, y0, y1, z0, z1| {
+        let limits = [
+            (x0 - BODY_RADIUS, x1 + BODY_RADIUS),
+            (y0 - BODY_RADIUS, y1 + BODY_RADIUS),
+            (z0 - height, z1),
+        ];
+        let mut lo: f64 = 0.0;
+        let mut hi: f64 = 1.0;
+        for ((a, b), (min, max)) in xyz(&strip.from).into_iter().zip(xyz(&strip.to)).zip(limits) {
+            if a == b {
+                if a <= min || a >= max {
+                    return false;
+                }
+            } else {
+                let x = (min - a) as f64 / (b - a) as f64;
+                let y = (max - a) as f64 / (b - a) as f64;
+                lo = lo.max(x.min(y));
+                hi = hi.min(x.max(y));
+                if lo >= hi {
+                    return false;
+                }
+            }
+        }
+        lo < hi
+    };
+    !map.solids.iter().any(|s| {
+        let Shape::Box {
+            x_min,
+            x_max,
+            y_min,
+            y_max,
+        } = s.shape;
+        s.move_mask != 0 && hits(x_min, x_max, y_min, y_max, s.z_range.min, s.z_range.max)
+    }) && !map.surfaces.iter().any(|s| {
+        let z = s.plane.z();
+        s.cells_or_strip.iter().any(|r| {
+            hits(
+                r.u_min * 1000 - 500,
+                r.u_max * 1000 - 500,
+                r.v * 1000 - 500,
+                r.v * 1000 + 500,
+                z - s.thickness,
+                z,
+            )
+        })
+    })
+}
