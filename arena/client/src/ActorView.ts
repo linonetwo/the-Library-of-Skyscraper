@@ -1,4 +1,4 @@
-import {liveWardrobeEligible} from "./liveWardrobe";
+import {resolveLiveWardrobe} from "./liveWardrobe";
 import {supportsR2Coats} from "./r2Directions";
 import {isR2Direction} from "./r2Directions";
 import {loadSwRevision,supportsSwRevision,readyR2Textures,r2Layers,type R2Direction} from "./swDollRevision";
@@ -252,12 +252,10 @@ export class ActorView {
     }
     const liveFacing=selection?.direction??pose.direction;
     const liveAppearance=this.actor.appearance;
-    if(!this.samplePose && liveWardrobeEligible({top:liveAppearance.top,direction:liveFacing,action,requestedAction:selection?.requestedClip,moving:pose.moving||!!this.actor.travel||this.actor.task?.stage==='approaching',weapon:liveAppearance.weapon,cargo,hasCoats:supportsR2Coats(liveFacing)})){
-      const liveTextures=readyR2Textures.SW;
-      if(liveTextures){const hair=liveAppearance.hair==='ivory'?'bob':'bun';const mantle=liveAppearance.mantle??false;const coat=liveAppearance.top!;
-        this.dollRenderer.updateStaticSW(liveTextures,hair,mantle,136/408,coat);
-        textures=r2Layers('SW',hair,mantle,coat);renderBranch='sw-r2-static-idle';
-      }
+    const live=!this.samplePose && isR2Direction(liveFacing) ? resolveLiveWardrobe({direction:liveFacing,...liveAppearance,action,requestedAction:selection?.requestedClip,moving:pose.moving||!!this.actor.travel||this.actor.task?.stage==='approaching',cargo,hasCoats:supportsR2Coats(liveFacing)}) : undefined;
+    if(live && readyR2Textures[live.direction]){
+      this.dollRenderer.updateStaticSW(readyR2Textures[live.direction]!,live.hair,live.mantle,136/408,live.coat);
+      textures=r2Layers(live.direction,live.hair,live.mantle,live.coat);renderBranch=`${live.direction.toLowerCase()}-r2-static-idle`;
     }
     const anchor=(name:import("./registeredAnchors").DollAnchorName,anchorFrame=frame)=>registration&&this.dollRenderer.anchor(
       registration,selection?.direction??pose.direction,anchorFrame,name,pose,!!(this.dollAppearance??this.actor.appearance).weapon);
