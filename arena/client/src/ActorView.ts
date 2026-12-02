@@ -1,4 +1,4 @@
-import {loadSwRevision,supportsSwRevision,readySwTextures} from "./swDollRevision";
+import {loadSwRevision,supportsSwRevision,readyR2Textures,r2Layers,type R2Direction} from "./swDollRevision";
 import {sampleMobilityPose} from "./mobilityPose";
 import expeditionConfig from "../../shared/first-expedition.json";
 import { DollRenderer, type DollTextures } from "./DollRenderer";
@@ -18,7 +18,7 @@ export class ActorView {
   readonly node = new Container();
   readonly motion: ActorMotion;
   mobility?: {previous?:Actor;current:Actor;snap:boolean;tick:number};
-  samplePose?: "NE" | "SW";
+  samplePose?: "NE" | "SW" | "E";
   sampleWalk = false;
   assetSet?: LoadedAssetSet;
   dollAppearance?: DollAppearance;
@@ -239,12 +239,12 @@ export class ActorView {
       cargo,
       registration,
     );
-    if(this.samplePose && window.location.pathname === "/camera-sample" && new URLSearchParams(window.location.search).get("dollRevision") === "r2") this.swTextures ??= readySwTextures;
+    if(this.samplePose && window.location.pathname === "/camera-sample" && new URLSearchParams(window.location.search).get("dollRevision") === "r2") this.swTextures = readyR2Textures[(this.samplePose==='E'?'E':'SW')];
     const wardrobe=this.dollAppearance??this.actor.appearance;
     let renderBranch = "registered-animation";
-    if(this.swTextures&&this.samplePose&&supportsSwRevision(action,selection?.direction??pose.direction,pose.moving||this.sampleWalk,wardrobe,cargo)){
-      renderBranch = 'sw-r2-static-idle';
-      textures = ['base',...(wardrobe.outfit==='scholar'?['mantle']:[]),...(wardrobe.hair==='none'?[]:[wardrobe.hair==='ivory'?'hair-bob':'hair-bun'])].map(id=>`/assets/doll-sw-r2/${id}.png`);
+    if(this.swTextures&&this.samplePose&&supportsSwRevision(action,this.samplePose??selection?.direction??pose.direction,pose.moving||this.sampleWalk,wardrobe,cargo)){
+      renderBranch = `${this.samplePose!.toLowerCase()}-r2-static-idle`;
+      textures = r2Layers(this.samplePose as R2Direction,wardrobe.hair==='ivory'?'bob':wardrobe.hair==='midnight'?'bun':'none',wardrobe.outfit==='scholar');
       this.dollRenderer.updateStaticSW(this.swTextures,wardrobe.hair==='ivory'?'bob':wardrobe.hair==='midnight'?'bun':'none',wardrobe.outfit==='scholar',136/408);
     }
     const anchor=(name:import("./registeredAnchors").DollAnchorName,anchorFrame=frame)=>registration&&this.dollRenderer.anchor(
@@ -279,6 +279,7 @@ export class ActorView {
       motionDistanceMilli: pose.motionDistanceMilli,
       textures,
       renderBranch,
+      renderedFacing:renderBranch.endsWith("r2-static-idle")?this.samplePose:selection?.direction??pose.direction,
     };
   }
 }
