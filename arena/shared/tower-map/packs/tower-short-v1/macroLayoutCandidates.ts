@@ -1,7 +1,7 @@
 /** Integer cell-space proposals, never baked surfaces or verified routes. */
-export interface LayoutRecipe { roomWidths: readonly number[]; roomDepthCells:number }
+export interface LayoutRecipe { roomWidths: readonly number[]; roomDepthCells:number; regions?:readonly {id:string;floorMin:number;floorMax:number;bounds:readonly number[]}[] }
 export interface Socket { id:string; x:number; y:number; z:number; facing:'east'|'west'|'north'|'south'; kind:'walk' }
-export interface Candidate {id:string;op:'stampRoom'|'connectSockets'|'cutSlab'|'reserveVolume'|'placeStartSector';tags:string[];prefabId?:string;floorId?:string;bounds?:number[];sockets?:Socket[];socketRefs?:string[]}
+export interface Candidate {id:string;op:'stampRoom'|'connectSockets'|'cutSlab'|'reserveVolume'|'placeStartSector';tags:string[];prefabId?:string;floorId?:string;bounds?:number[];sockets?:Socket[];socketRefs?:string[];path?:number[][]}
 export function macroLayoutCandidates(recipe:LayoutRecipe):Candidate[] {
   if (!recipe.roomWidths.length || recipe.roomWidths.some(w=>!Number.isInteger(w)||w<12 || w>14) || recipe.roomDepthCells!==12) throw new Error('Unsupported approved room dimensions');
   const rooms:Candidate[]=[];
@@ -13,7 +13,7 @@ export function macroLayoutCandidates(recipe:LayoutRecipe):Candidate[] {
       {id:id+'/east',x:x+width,y:y+6,z,facing:'east',kind:'walk'}, {id:id+'/west',x,y:y+6,z,facing:'west',kind:'walk'},
       {id:id+'/south',x:x+6,y:y+12,z,facing:'south',kind:'walk'}, {id:id+'/north',x:x+6,y,z,facing:'north',kind:'walk'}]});
   }
-  const regions=[['archive-well',0,3,40,40,56,56],['chain-stacks',1,4,4,40,20,56],['celestial-hall',3,5,76,40,92,56]] as const;
+  const regions=(recipe.regions ?? []).map(r=>[r.id,r.floorMin,r.floorMax,...r.bounds] as const);
   for(const [id,lo,hi,x,y,x2,y2] of regions){
     rooms.push({id,op:'reserveVolume',tags:['region'],bounds:[x,y,x2,y2,lo*4000,hi*4000]});
     for(let floor=lo+1;floor<=hi;floor++)rooms.push({id:`${id}/opening/F${floor}`,op:'cutSlab',tags:['opening'],floorId:`F${floor}`,bounds:[x,y,x2,y2]});
@@ -22,7 +22,7 @@ export function macroLayoutCandidates(recipe:LayoutRecipe):Candidate[] {
   return rooms;
 }
 /** Pair only facing ports on adjacent grid rooms; one explicit corridor per edge. */
-export function adjacentSocketCandidates(selected:Candidate[]):Candidate[]{
+export function adjacentSocketCandidates(selected:Candidate[], openings:Candidate[]=[]):Candidate[]{
  const rooms=selected.filter(c=>c.op==='stampRoom');const result:Candidate[]=[];
  for(const a of rooms)for(const b of rooms){
   if(a.floorId!==b.floorId||!a.bounds||!b.bounds)continue;
@@ -35,7 +35,14 @@ export function adjacentSocketCandidates(selected:Candidate[]):Candidate[]{
   if(vertical&&ay===24&&(ax===24||ax===60))continue;
   const left=a.sockets!.find(s=>s.facing===(horizontal?'east':'south'))!;
   const right=b.sockets!.find(s=>s.facing===(horizontal?'west':'north'))!;
-  result.push({id:`link/${a.id}/${b.id}`,op:'connectSockets',tags:['adjacent-link'],floorId:a.floorId,socketRefs:[left.id,right.id],sockets:[left,right],prefabId:'walk-corridor-2'});
+  let path=[[left.x,left.y],[right.x,right.y]];
+  const blocked=(points:number[][])=>points.slice(1).some((end,i)=>{
+    const start=points[i],box=[Math.min(start[0],end[0])-1,Math.min(start[1],end[1])-1,Math.max(start[0],end[0])+1,Math.max(start[1],end[1])+1];
+    return openings.some(o=>o.floorId===a.floorId&&o.bounds&&box[0]<o.bounds[2]&&box[2]>o.bounds[0]&&box[1]<o.bounds[3]&&box[3]>o.bounds[1]);
+  });
+  if(blocked(path)&&vertical){const bypass=ax<40?2:94;path=[[left.x,left.y],[bypass,left.y],[bypass,right.y],[right.x,right.y]];}
+  if(blocked(path))throw new Error(`Corridor intersects opening: ${a.id} to ${b.id}`);
+  result.push({id:`link/${a.id}/${b.id}`,op:'connectSockets',tags:['adjacent-link'],floorId:a.floorId,path,socketRefs:[left.id,right.id],sockets:[left,right],prefabId:'walk-corridor-2'});
  }
  return result;
 }

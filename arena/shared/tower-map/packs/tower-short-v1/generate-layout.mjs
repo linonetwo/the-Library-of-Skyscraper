@@ -14,7 +14,7 @@ export async function generateLayout(seed,recipe){
  const layoutModule=await load('layout');
  const roomOps=layoutModule.generate(context('layout',candidates));
  const selected=roomOps.filter(o=>o.op==='stampRoom').map(o=>candidates.find(c=>c.id===o.candidateId));
- const links=adjacentSocketCandidates(selected);
+ const links=adjacentSocketCandidates(selected,candidates.filter(c=>c.op==='cutSlab'));
  const layout=layoutModule.generate(context('layout',[...candidates,...links]));
  return {status:'authoring-layout-proposal-not-baked',floors:recipe.floors,macro,layout,rooms:selected,connections:links,regions:candidates.filter(c=>c.op==='reserveVolume'),validation:{authorityBake:'not-run',fairness:'not-verified',crossFloorTraversal:'not-implemented'}};
 }
