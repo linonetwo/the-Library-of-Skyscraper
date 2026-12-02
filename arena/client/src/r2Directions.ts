@@ -10,3 +10,5 @@ export function isR2Direction(direction:string):direction is R2Direction{return 
 export function initialR2Direction(search:string){const facing=new URLSearchParams(search).get('facing')??'';return isR2Direction(facing)?facing:r2Directions[0];}
 
 export function supportsR2Coats(direction:string){return hasR2Coats(frames,direction);}
+
+export function initialR2Coat(search:string):'ink'|'field'{return new URLSearchParams(search).get('coat')==='field'?'field':'ink';}
