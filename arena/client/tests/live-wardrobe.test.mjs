@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {liveWardrobeEligible} from '../src/liveWardrobe.ts';
+test('authoritative wardrobe requires delivered SW idle and free hands',()=>{const ok={top:'field',direction:'SW',action:'idle',moving:false,weapon:false,cargo:0,hasCoats:true};assert.equal(liveWardrobeEligible(ok),true);for(const change of [{top:undefined},{direction:'E'},{action:'walk'},{requestedAction:'collect'},{moving:true},{weapon:true},{cargo:1},{hasCoats:false}])assert.equal(liveWardrobeEligible({...ok,...change}),false);});
