@@ -187,6 +187,8 @@ export type Command =
   | { type: "reset" };
 export type Outfit = "scholar" | "warden";
 export interface Appearance {
+  top?: "ink" | "field";
+  mantle?: boolean;
   outfit: Outfit;
   hair: "ivory" | "midnight";
   weapon: boolean;
