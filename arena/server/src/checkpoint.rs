@@ -53,6 +53,15 @@ impl Session {
         let seed = if let Some(binding) = &checkpoint.tower_binding {
             binding.validate()?;
             binding.validate_snapshot(&snapshot)?;
+            if checkpoint.tokens.len() != snapshot.players.len()
+                || checkpoint.tokens.keys().any(|token| token.is_empty())
+                || snapshot
+                    .players
+                    .iter()
+                    .any(|p| !checkpoint.tokens.values().any(|owner| owner == &p.id))
+            {
+                return Err("tower checkpoint does not bind one credential per owner".into());
+            }
             binding.seed().expect("validated tower seed")
         } else {
             if snapshot.map_instance_id.is_some()

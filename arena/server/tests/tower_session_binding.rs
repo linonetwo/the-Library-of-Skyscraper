@@ -118,6 +118,7 @@ fn generated_map_assigns_two_full_squads_to_distinct_real_home_surfaces() {
     );
     assert!(s.export_replay().is_err());
     s.advance();
+    s.advance_scripted(vec![]);
     let encoded = serde_json::to_value(s.checkpoint()).unwrap();
     let mut restored = restore(encoded.clone()).unwrap();
     assert_eq!(restored.seed, 0xfedcba9876543210);
@@ -169,5 +170,12 @@ fn existing_tower_assets_and_blocked_spawns_are_not_competitive_seating() {
     assert!(snapshot.get("mapInstanceId").is_none());
     assert!(snapshot["actors"][0].get("towerSpawn").is_none());
     assert_eq!(snapshot["actors"][0]["roomId"], "room-0");
-    assert!(legacy.export_replay().is_ok());
+    let mut replay = legacy.export_replay().unwrap();
+    replay.simulation_version = 9;
+    assert!(
+        Session::from_replay(&replay)
+            .err()
+            .unwrap()
+            .contains("map-bound")
+    );
 }

@@ -3,11 +3,17 @@ use std::collections::BTreeSet;
 
 impl Session {
     pub fn publish_script(&mut self, owner: &str, script: PublishedScript) {
+        if self.tower_binding.is_some() {
+            return;
+        }
         let hash = self.archive_script(owner, script, self.tick);
         self.rollback_script(owner, &hash).unwrap();
     }
 
     pub fn disable_script(&mut self, owner: &str) {
+        if self.tower_binding.is_some() {
+            return;
+        }
         self.scripts.remove(owner);
         self.set_script_metadata(owner, None);
     }
@@ -67,7 +73,7 @@ impl Session {
         mut decisions: Vec<ScriptDecision>,
         runtime_validated: bool,
     ) {
-        if self.result.is_some() {
+        if self.tower_binding.is_some() || self.result.is_some() {
             return;
         }
         for decision in &mut decisions {

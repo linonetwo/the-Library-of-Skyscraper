@@ -116,6 +116,12 @@ impl Binding {
             || s.simulation_version != SIMULATION_VERSION
             || s.phase != "setup"
             || !s.paused
+            || !s.rooms.is_empty()
+            || !s.buildings.is_empty()
+            || !s.enemies.is_empty()
+            || s.result.is_some()
+            || s.tactics.is_some()
+            || !s.world_map.is_null()
             || s.tick != 0
             || s.players.len() > self.seat_count()
             || s.actors.len() != s.players.len() * ROLES.len()
