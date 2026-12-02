@@ -8,15 +8,21 @@ export default function ExpeditionResult() {
     useArena();
   if (!snapshot?.result || view !== "map" || lobby) return null;
   const event = resultEvent(snapshot);
+  const ownRules = session?.sessionId === snapshot.sessionId
+    ? snapshot.players.find(player => player.id === session.playerId)?.script
+    : undefined;
   return (
     <div className={`result-card${snapshot.scenarioId==='seal-contest'?' tactical-result':''}`}>
       {snapshot.scenarioId==='seal-contest'
         ? <TacticalResult snapshot={snapshot} playerId={session?.playerId}/>
         : <ExpeditionSummary snapshot={snapshot} playerId={session?.playerId}/>}
+      {ownRules && <p>
+        我的当前已发布规则 · <code title={ownRules.sourceHash}>{ownRules.sourceHash.slice(0, 12)}</code> · 发布于 T{ownRules.publishedAtTick}
+      </p>}
       <button onClick={() => {
         setJournalFocus(event ? { sessionId: snapshot.sessionId, event } : null);
         setView("journal");
-      }}>查看关键事件与规则</button>
+      }}>打开日志与回放</button>
       {event && <p>{event.kind === "settlement" ? "结算事件" : "最后记录事件"} · T{event.tick} · {event.message}</p>}
       {snapshot.mode === "training" ? (
         <button
