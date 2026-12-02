@@ -1,4 +1,4 @@
-import {r2Directions,r2DirectionMetadata} from "./r2Directions";
+import {r2Directions,r2DirectionMetadata,initialR2Direction} from "./r2Directions";
 import {loadSwRevision,type R2Direction} from "./swDollRevision";
 import {useEffect,useRef,useState} from 'react';
 import {Application} from 'pixi.js';
@@ -6,7 +6,7 @@ import {DollRenderer} from './DollRenderer';
 export default function SwDollLab(){
  const host=useRef<HTMLDivElement>(null),doll=useRef<DollRenderer | undefined>(undefined),app=useRef<Application | undefined>(undefined);
  const [initialized,setInitialized]=useState(false);
- const [direction,setDirection]=useState<R2Direction>('SW');
+ const [direction,setDirection]=useState<R2Direction>(()=>initialR2Direction(window.location.search));
  const [hair,setHair]=useState<'bob'|'bun'|'none'>('bob'),[mantle,setMantle]=useState(true),[error,setError]=useState(''),[ready,setReady]=useState(false);
  useEffect(()=>{let disposed=false;const a=new Application();void(async()=>{
   await a.init({width:540,height:620,resolution:Math.min(window.devicePixelRatio||1,3),autoDensity:true,backgroundAlpha:0,antialias:true,autoStart:false});

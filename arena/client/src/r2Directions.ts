@@ -5,3 +5,5 @@ export type R2Direction=keyof typeof r2DirectionMetadata;
 const frames:Record<string,unknown>=atlas.frames;
 export const r2Directions=(Object.keys(r2DirectionMetadata) as R2Direction[]).filter(direction=>['base','mantle','hair-bob','hair-bun'].every(layer=>`${direction}/${layer}` in frames));
 export function isR2Direction(direction:string):direction is R2Direction{return r2Directions.includes(direction as R2Direction);}
+
+export function initialR2Direction(search:string){const facing=new URLSearchParams(search).get('facing')??'';return isR2Direction(facing)?facing:r2Directions[0];}

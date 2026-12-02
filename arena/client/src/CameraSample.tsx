@@ -1,4 +1,4 @@
-import {r2Directions,r2DirectionMetadata} from "./r2Directions";
+import {r2Directions,r2DirectionMetadata,initialR2Direction} from "./r2Directions";
 import {loadSwRevision} from "./swDollRevision";
 import { useEffect, useState } from "react";
 import MapCanvas from "./MapCanvas";
@@ -22,7 +22,7 @@ const speed = 1.5;
 /** Independent art prototype, sharing the real scene, doll sprites and motion resolver. */
 export default function CameraSample() {
   const [variant, setVariant] = useState<"four" | "sixteen">("sixteen");
-  const [direction, setDirection] = useState<"NE" | import("./r2Directions").R2Direction>("SW");
+  const [direction, setDirection] = useState<"NE" | import("./r2Directions").R2Direction>(()=>initialR2Direction(window.location.search));
   const [outfit, setOutfit] = useState<DollAppearance["outfit"]>("none");
   const [hair, setHair] = useState<DollAppearance["hair"]>("none");
   const [weapon, setWeapon] = useState(false),
