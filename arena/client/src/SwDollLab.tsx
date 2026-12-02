@@ -1,20 +1,23 @@
+import {prepareEmbeddedWardrobe} from "./embeddedWardrobeCanvas";
 import {r2Directions,r2DirectionMetadata,initialR2Direction,initialR2Coat,supportsR2Coats} from "./r2Directions";
 import {loadSwRevision,type R2Direction} from "./swDollRevision";
 import {useEffect,useRef,useState} from 'react';
 import {Application} from 'pixi.js';
 import {DollRenderer} from './DollRenderer';
 export default function SwDollLab({embedded=false}:{embedded?:boolean}={}){
- const host=useRef<HTMLDivElement>(null),doll=useRef<DollRenderer | undefined>(undefined),app=useRef<Application | undefined>(undefined);
+ const host=useRef<HTMLDivElement>(null),doll=useRef<DollRenderer | undefined>(undefined),app=useRef<Application | undefined>(undefined),embeddedCanvas=useRef<HTMLCanvasElement | undefined>(undefined);
  const [coat,setCoat]=useState<"ink"|"field">(()=>initialR2Coat(window.location.search));
  const [initialized,setInitialized]=useState(false);
  const [direction,setDirection]=useState<R2Direction>(()=>initialR2Direction(window.location.search));
  const [hair,setHair]=useState<'bob'|'bun'|'none'>('bob'),[mantle,setMantle]=useState(true),[error,setError]=useState(''),[ready,setReady]=useState(false);
- useEffect(()=>{let disposed=false;const a=new Application();void(async()=>{
+ useEffect(()=>{if(embedded){const canvas=document.createElement("canvas");canvas.setAttribute("aria-label","角色方向试装画布");host.current!.appendChild(canvas);embeddedCanvas.current=canvas;setInitialized(true);return()=>{canvas.remove();embeddedCanvas.current=undefined;};}let disposed=false;const a=new Application();void(async()=>{
   await a.init({width:540,height:620,resolution:Math.min(window.devicePixelRatio||1,3),autoDensity:true,backgroundAlpha:0,antialias:true,autoStart:false});
   if(disposed){a.destroy(true,{children:true});return;}
   const d=new DollRenderer({});d.node.position.set(238,505);d.node.scale.set(1.15);a.stage.addChild(d.node);doll.current=d;app.current=a;host.current!.appendChild(a.canvas);a.canvas.setAttribute('aria-label','角色方向试装画布');setInitialized(true);
  })().catch(e=>{if(!disposed)setError(String(e));});return()=>{disposed=true;if(app.current){app.current.destroy(true,{children:true});app.current=undefined;}};},[]);
- useEffect(()=>{if(!initialized)return;let active=true;setReady(false);setError('');void loadSwRevision(direction).then(t=>{if(!active||!doll.current)return;doll.current.updateStaticSW(t,hair,mantle,1,coat);app.current?.render();if(host.current){host.current.dataset.renderedDirection=direction;host.current.dataset.renderedHair=hair;host.current.dataset.renderedMantle=String(mantle);host.current.dataset.renderedCoat=supportsR2Coats(direction)?coat:"legacy";}setReady(true);}).catch(e=>{if(active)setError(String(e));});return()=>{active=false;};},[initialized,direction,hair,mantle,coat]);
+ useEffect(()=>{if(!initialized)return;let active=true;setReady(false);setError('');
+ const draw=embedded?prepareEmbeddedWardrobe(embeddedCanvas.current!,direction,hair,mantle,coat):loadSwRevision(direction).then(t=>()=>{doll.current!.updateStaticSW(t,hair,mantle,1,coat);app.current?.render();});
+ void draw.then(render=>{if(!active)return;render();if(host.current){host.current.dataset.renderedDirection=direction;host.current.dataset.renderedHair=hair;host.current.dataset.renderedMantle=String(mantle);host.current.dataset.renderedCoat=supportsR2Coats(direction)?coat:"legacy";}setReady(true);}).catch(e=>{if(active)setError(String(e));});return()=>{active=false;};},[initialized,embedded,direction,hair,mantle,coat]);
 
  return <main className={embedded?"wardrobe-preview-lab":undefined} style={{boxSizing:'border-box',padding:'22px 24px',color:'#40382e',background:'#eee9dc',minHeight:'100vh',fontFamily:'"Noto Serif SC",serif'}}>
   {!embedded&&<header style={{display:'flex',alignItems:'baseline',justifyContent:'space-between',maxWidth:1000,margin:'0 auto',borderBottom:'1px solid #b9ae98',paddingBottom:14}}><a href="/animation-lab" style={{color:'inherit',fontSize:13}}>← 动作工坊</a><span style={{fontSize:12,letterSpacing:4}}>书苑 · 衣冠</span><a href="/doll-candidate" style={{color:'inherit',fontSize:13}}>正面试装 →</a></header>}
