@@ -24,3 +24,17 @@ test('actual macro/layout sources reproduce seed and change spatial configuratio
   assert.equal(visited.size,16);
  }
 });
+test('proposal openings and seat refs resolve actual selected candidates; local identity is stable',async()=>{
+ const recipe=JSON.parse(await readFile(new URL('./layout-recipe.json',import.meta.url)));
+ const proposal=await generateLayout('0000000000000001',recipe);
+ const candidates=macroLayoutCandidates(recipe);
+ for(const [entries,ops] of [[proposal.openings,proposal.layout.filter(o=>o.op==='cutSlab')],[proposal.seats,proposal.macro.filter(o=>o.op==='placeStartSector')]]){
+ assert.equal(entries.length,ops.length);
+ for(const entry of entries){const op=ops.find(o=>o.key===entry.operationKey);assert.equal(entry.candidateId,op.candidateId);const c=candidates.find(c=>c.id===op.candidateId);assert.equal(entry.floorId,c.floorId);assert.deepEqual(entry.bounds,c.bounds);assert.equal(entry.id,c.id);assert.equal('footPoint' in entry,false);}
+ }
+ assert.deepEqual(proposal.seats.map(s=>s.seatRef),['seat-0','seat-1']);
+ assert.equal(proposal.authoringIdentity.visibility,'local-authoring-only');
+ const reordered=Object.fromEntries(Object.entries(recipe).reverse());
+ assert.deepEqual((await generateLayout('0000000000000001',reordered)).authoringIdentity,proposal.authoringIdentity);
+ assert.notEqual((await generateLayout('0000000000000001',{...recipe,version:2})).authoringIdentity.recipeHash,proposal.authoringIdentity.recipeHash);
+});

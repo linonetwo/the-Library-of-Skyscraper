@@ -4,6 +4,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {macroLayoutCandidates,adjacentSocketCandidates} from './macroLayoutCandidates.ts';
 import {build} from '../../../../script-toolchain/node_modules/esbuild/lib/main.js';
+const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const root=new URL('./',import.meta.url);
 export async function generateLayout(seed,recipe){
  if(!/^[0-9a-f]{16}$/.test(seed))throw new Error('Expected private 16-digit hex seed');
@@ -16,7 +17,11 @@ export async function generateLayout(seed,recipe){
  const selected=roomOps.filter(o=>o.op==='stampRoom').map(o=>candidates.find(c=>c.id===o.candidateId));
  const links=adjacentSocketCandidates(selected,candidates.filter(c=>c.op==='cutSlab'));
  const layout=layoutModule.generate(context('layout',[...candidates,...links]));
- return {status:'authoring-layout-proposal-not-baked',floors:recipe.floors,macro,layout,rooms:selected,connections:links,regions:candidates.filter(c=>c.op==='reserveVolume'),validation:{authorityBake:'not-run',fairness:'not-verified',crossFloorTraversal:'not-implemented'}};
+ const resolve=(op)=>{const candidate=candidates.find(c=>c.id===op.candidateId&&c.op===op.op);if(!candidate)throw new Error(`Unresolved operation ${op.key}`);return {id:candidate.id,operationKey:op.key,candidateId:op.candidateId,floorId:candidate.floorId,bounds:candidate.bounds};};
+ const openings=layout.filter(op=>op.op==='cutSlab').map(resolve);
+ const seats=macro.filter(op=>op.op==='placeStartSector').map(op=>({seatRef:op.key,...resolve(op)}));
+ const authoringIdentity={visibility:'local-authoring-only',seedHex:seed,recipeHash:createHash('sha256').update(JSON.stringify(canonical(recipe))).digest('hex'),recipeVersion:recipe.version};
+ return {authoringIdentity,openings,seats,status:'authoring-layout-proposal-not-baked',floors:recipe.floors,macro,layout,rooms:selected,connections:links,regions:candidates.filter(c=>c.op==='reserveVolume'),validation:{authorityBake:'not-run',fairness:'not-verified',crossFloorTraversal:'not-implemented'}};
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  const recipe=JSON.parse(await readFile(new URL('layout-recipe.json',root),'utf8'));
