@@ -308,6 +308,11 @@ pub fn bake_generated_stair(
             .find(|s| s.landing.socket_id == author.socket_id)
             .ok_or("unregistered stair socket")?;
         let l = &socket.landing;
+        let boundary = author
+            .boundary_anchor_milli
+            .as_ref()
+            .unwrap_or(&author.position_milli);
+        let inward = i64::from(limits.landing_inset_milli);
         if sockets
             .iter()
             .filter(|s| s.landing.socket_id == author.socket_id)
@@ -315,7 +320,7 @@ pub fn bake_generated_stair(
             != 1
             || l.floor_id != author.floor_id
             || l.room_id != author.room_id
-            || xyz(&l.point) != xyz(&author.position_milli)
+            || xyz(&socket.boundary_anchor_milli) != xyz(boundary)
             || socket.facing != author.facing
         {
             return Err("stair socket does not match registered room opening");
@@ -326,6 +331,14 @@ pub fn bake_generated_stair(
             Facing::West => (-1, 0),
             Facing::East => (1, 0),
         };
+        let anchor = &socket.boundary_anchor_milli;
+        if !(0..=5000).contains(&inward)
+            || xyz(&author.position_milli)
+                != [anchor.x - dx * inward, anchor.y - dy * inward, anchor.z]
+            || xyz(&l.point) != xyz(&author.position_milli)
+        {
+            return Err("stair landing does not match registered inward stand point");
+        }
         let direction = if from { (dx, dy) } else { (-dx, -dy) };
         if direction != tangent {
             return Err("stair must depart and arrive along registered opening normals");
@@ -359,6 +372,8 @@ pub fn bake_generated_stair(
 pub struct BakeLimits {
     /// Value from the selected server movement profile, never the proposal.
     pub max_grade_permille: u16,
+    /// Geometry policy for boundary-to-standing offset; old proposals used zero.
+    pub landing_inset_milli: u16,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -373,6 +388,7 @@ pub enum Facing {
 #[derive(Clone, Debug)]
 pub struct RegisteredSocket {
     pub landing: Landing,
+    pub boundary_anchor_milli: Point,
     pub facing: Facing,
 }
 
@@ -398,5 +414,6 @@ struct GeneratedSocket {
     floor_id: String,
     socket_id: String,
     position_milli: Point,
+    boundary_anchor_milli: Option<Point>,
     facing: Facing,
 }
