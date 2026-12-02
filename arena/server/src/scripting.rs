@@ -149,6 +149,9 @@ impl Session {
     }
 
     pub fn validate_step(&self, ticks: u32) -> Result<(), String> {
+        if self.tower_binding.is_some() {
+            return Err(crate::tower::binding::NOT_READY.into());
+        }
         if self.mode != crate::Mode::Training {
             return Err("debug commands require training session".into());
         }

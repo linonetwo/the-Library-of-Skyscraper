@@ -261,6 +261,9 @@ impl Session {
         self.export_replay_for(None)
     }
     pub fn export_replay_for(&mut self, owner: Option<&str>) -> Result<Replay, String> {
+        if self.tower_binding.is_some() {
+            return Err(crate::tower::binding::NOT_READY.into());
+        }
         if self.replay_overflowed {
             return Err("replay recording limit reached; export unavailable".into());
         }
