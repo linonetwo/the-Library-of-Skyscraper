@@ -11,6 +11,7 @@ export default function ReplayPanel({ session, onClose, target, operationTarget 
   const dialog = useDialog(onClose);
   const replay = useReplay(session, target, operationTarget);
   const [selected, setSelected] = useState<string | null>(null);
+  const [showAllClaims, setShowAllClaims] = useState(false);
   const [ownSelected, setOwnSelected] = useState<string | null>(null);
   const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
   const [focusIntent,setFocusIntent]=useState<import("./cameraController").FocusIntent>();
@@ -39,20 +40,21 @@ export default function ReplayPanel({ session, onClose, target, operationTarget 
             <label>本帧本人单位 <select aria-label="回放本人单位" value={ownSelected ?? ""} onChange={event => focusActor(event.target.value)}>
               <option value="" disabled>选择单位跟随</option>
               {ownSelected && !ownActors.some(actor => actor.id === ownSelected) && <option value={ownSelected}>{ownSelected}（本帧不可用）</option>}
-              {ownActors.map(actor => <option key={actor.id} value={actor.id}>{actor.id} · {{scout:"探路员",gatherer:"采集员",guard:"守卫"}[actor.role]} · HP {actor.hp}</option>)}
+              {ownActors.map(actor => <option key={actor.id} value={actor.id}>{{scout:"探路员",gatherer:"采集员",guard:"守卫"}[actor.role]} · HP {actor.hp}</option>)}
             </select></label>
             <button disabled={!ownSelected || !ownActors.some(actor => actor.id === ownSelected)} onClick={() => ownSelected && focusActor(ownSelected)}>恢复跟随所选单位</button>
             {!ownActors.length && <span role="status">本帧没有本人单位</span>}
             {selected && !snapshot?.actors.some(actor => actor.id === selected) && <span role="status">所选单位在本帧缺失</span>}
           </div>
           <details><summary>录制争点事件（{claims.length}）</summary>
-            {claims.map(claim => <button key={claim.operationIndex+":"+claim.event.id} onClick={() => {
+            <label><input type="checkbox" checked={showAllClaims} onChange={event => setShowAllClaims(event.target.checked)} />显示全部录制进度</label>
+            {claims.filter(claim => showAllClaims || claim.event.tactical?.phase !== "progress").map(claim => <button key={claim.operationIndex+":"+claim.event.id} onClick={() => {
               replay.seek(claim.index);
               const id = claim.event.tactical!.targetId;
               const frame = replay.timeline!.frames[claim.index];
               setSelectedRoom(id);
               if (frame.snapshot.rooms.some(room => room.id === id)) setFocusIntent(old => ({kind:"room",id,revision:(old?.revision??0)+1}));
-            }}>操作 {claim.operationIndex} · T{claim.event.tick} · {claim.event.message}</button>)}
+            }}>操作 {claim.operationIndex} · T{claim.event.tick} · {replay.timeline!.frames[claim.index].snapshot.rooms.find(room => room.id === claim.event.tactical!.targetId)?.name ?? "历史房间缺失"} · {({applied:"争夺指令已接受",started:"开始争夺",contested:"争夺中",captured:"占领完成",progress:"占领推进",rejected:"争夺被拒绝",approaching:"接近争点",reset:"争夺进度重置",interrupted:"争夺中断"} as Record<string,string>)[claim.event.tactical!.phase] ?? "争夺记录"}</button>)}
             {!claims.length && <p>录制中没有 claim 争点事件</p>}
           </details>
           {selectedRoom && !snapshot?.rooms.some(room => room.id === selectedRoom) && <p role="status">目标房间在本帧缺失：{selectedRoom}</p>}

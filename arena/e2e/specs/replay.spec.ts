@@ -18,6 +18,7 @@ test('live and replay canvases keep independent rendering lifetimes', async ({ p
     const dialog = page.getByRole('dialog');
     await expect(dialog.locator('canvas')).toBeVisible();
     const progress = page.getByRole('slider', { name: '回放进度' });
+    await progress.fill('1');
     const units = dialog.getByRole('combobox', {name:'回放本人单位'});
     const options = await units.locator('option:not([disabled])').allTextContents();
     expect(options.length).toBeGreaterThan(1);
@@ -25,7 +26,7 @@ test('live and replay canvases keep independent rendering lifetimes', async ({ p
     const second = await units.locator('option:not([disabled])').nth(1).getAttribute('value');
     await units.selectOption(second!);
     await expect(dialog.getByRole('button', {name:'恢复跟随所选单位'})).toBeEnabled();
-    await progress.fill("0");
+    await progress.fill("2");
     await expect(units).toHaveValue(second!);
     await page.getByRole('button', { name: '播放回放', exact: true }).click();
     await expect(page.getByRole('button', { name: '暂停回放', exact: true })).toBeVisible();
