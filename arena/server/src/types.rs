@@ -28,6 +28,8 @@ pub struct Player {
 #[serde(rename_all = "camelCase")]
 pub struct Actor {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tower_spawn: Option<crate::tower::binding::StandingSpawn>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub world_height_milli: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locomotion: Option<crate::Locomotion>,
@@ -113,6 +115,8 @@ pub struct ResultSummary {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub map_instance_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scenario_id: Option<crate::ScenarioId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

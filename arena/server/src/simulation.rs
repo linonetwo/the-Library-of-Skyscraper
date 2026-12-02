@@ -2,12 +2,15 @@ use crate::{Actor, ReplayOperation, Session};
 use bevy_ecs::prelude::Entity;
 impl Session {
     pub fn advance(&mut self) {
-        if self.result.is_none() {
+        if self.tower_binding.is_none() && self.result.is_none() {
             self.advance_unrecorded();
             self.record_operation(ReplayOperation::Advance {});
         }
     }
     pub(crate) fn advance_unrecorded(&mut self) {
+        if self.tower_binding.is_some() {
+            return;
+        }
         if self.simulation_version < 3 {
             self.legacy_advance_unrecorded();
             return;

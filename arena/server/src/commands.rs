@@ -93,6 +93,9 @@ impl Session {
         command: Command,
         chant: Option<(&crate::RecordedChant, usize)>,
     ) -> Result<(), String> {
+        if self.tower_binding.is_some() {
+            return Err(crate::tower::binding::NOT_READY.into());
+        }
         if self.simulation_version < 8
             && matches!(
                 &command,

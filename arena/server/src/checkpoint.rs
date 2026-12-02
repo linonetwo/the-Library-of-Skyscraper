@@ -7,6 +7,8 @@ use std::collections::BTreeMap;
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionCheckpoint {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tower_binding: Option<crate::tower::binding::Binding>,
     #[serde(default)]
     rule_runtime: BTreeMap<String, crate::script_state::RuleRuntimeState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -28,6 +30,7 @@ pub struct SessionCheckpoint {
 impl Session {
     pub fn checkpoint(&mut self) -> SessionCheckpoint {
         SessionCheckpoint {
+            tower_binding: self.tower_binding.clone(),
             rule_runtime: self.rule_runtime.clone(),
             tactics: self.tactics.clone(),
             version: 1,
@@ -47,9 +50,31 @@ impl Session {
             return Err("unsupported session checkpoint version".into());
         }
         let snapshot = checkpoint.snapshot;
+        let seed = if let Some(binding) = &checkpoint.tower_binding {
+            binding.validate()?;
+            binding.validate_snapshot(&snapshot)?;
+            if checkpoint.tokens.len() != snapshot.players.len()
+                || checkpoint.tokens.keys().any(|token| token.is_empty())
+                || snapshot
+                    .players
+                    .iter()
+                    .any(|p| !checkpoint.tokens.values().any(|owner| owner == &p.id))
+            {
+                return Err("tower checkpoint does not bind one credential per owner".into());
+            }
+            binding.seed().expect("validated tower seed")
+        } else {
+            if snapshot.map_instance_id.is_some()
+                || snapshot.simulation_version == crate::tower::binding::SIMULATION_VERSION
+            {
+                return Err("tower session checkpoint is missing its map binding".into());
+            }
+            snapshot.seed
+        };
         let mut world = World::new();
         world.spawn_batch(snapshot.actors);
         let mut session = Self {
+            tower_binding: checkpoint.tower_binding,
             simulation_version: snapshot.simulation_version,
             scenario_id: snapshot.scenario_id,
             tactics: checkpoint.tactics,
@@ -58,7 +83,7 @@ impl Session {
             rule_runtime: checkpoint.rule_runtime,
             id: snapshot.session_id,
             mode: snapshot.mode,
-            seed: snapshot.seed,
+            seed,
             tick: snapshot.tick,
             paused: snapshot.paused,
             players: snapshot

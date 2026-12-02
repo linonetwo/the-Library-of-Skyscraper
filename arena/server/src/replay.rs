@@ -153,6 +153,9 @@ impl Replay {
     }
 
     fn validate_limits(&self) -> Result<(), String> {
+        if self.simulation_version >= crate::tower::binding::SIMULATION_VERSION {
+            return Err("tower replay requires a map-bound replay format".into());
+        }
         if self.version != 1 && self.version != REPLAY_VERSION {
             return Err("unsupported replay version".into());
         }
@@ -261,6 +264,9 @@ impl Session {
         self.export_replay_for(None)
     }
     pub fn export_replay_for(&mut self, owner: Option<&str>) -> Result<Replay, String> {
+        if self.tower_binding.is_some() {
+            return Err(crate::tower::binding::NOT_READY.into());
+        }
         if self.replay_overflowed {
             return Err("replay recording limit reached; export unavailable".into());
         }

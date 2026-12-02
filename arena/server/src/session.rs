@@ -3,6 +3,7 @@ use bevy_ecs::prelude::World;
 use std::collections::BTreeMap;
 
 pub struct Session {
+    pub(crate) tower_binding: Option<crate::tower::binding::Binding>,
     pub simulation_version: u32,
     pub scenario_id: Option<crate::ScenarioId>,
     pub(crate) tactics: Option<crate::TacticalState>,
@@ -74,9 +75,6 @@ impl Session {
             })
             .collect();
         Self {
-            simulation_version: 7,
-            scenario_id: None,
-            tactics: None,
             scenario: Scenario {
                 remaining_ticks: crate::scenario::number("durationTicks"),
                 ..Default::default()
@@ -96,6 +94,19 @@ impl Session {
                 action_tick: 0,
                 travel: None,
             }],
+            rooms,
+            ..Self::empty(id, mode, seed)
+        }
+    }
+
+    pub(crate) fn empty(id: String, mode: Mode, seed: u64) -> Self {
+        Self {
+            tower_binding: None,
+            simulation_version: 7,
+            scenario_id: None,
+            tactics: None,
+            scenario: Scenario::default(),
+            enemies: Vec::new(),
             id,
             mode,
             seed,
@@ -103,7 +114,7 @@ impl Session {
             paused: mode == Mode::Training,
             players: BTreeMap::new(),
             tokens: BTreeMap::new(),
-            rooms,
+            rooms: vec![],
             buildings: vec![],
             events: vec![],
             result: None,
@@ -118,19 +129,32 @@ impl Session {
         }
     }
     pub fn join(&mut self, token: String) -> Result<String, String> {
-        if self.players.len() >= if self.mode == Mode::Training { 1 } else { 4 } {
+        let tower = self.tower_binding.as_ref();
+        let capacity = if self.mode == Mode::Training {
+            1
+        } else {
+            tower.map_or(4, |m| m.seat_count())
+        };
+        if self.players.len() >= capacity {
             return Err("session full".into());
         }
         if self.result.is_some() {
             return Err("session settled".into());
         }
+        if tower.is_some() && (token.is_empty() || self.tokens.contains_key(&token)) {
+            return Err("tower seat requires a distinct owner credential".into());
+        }
+        let spawns = tower.map(|m| m.spawns(self.players.len()));
+        let tower_bound = spawns.is_some();
         let id = format!("p{}", self.players.len() + 1);
         self.players.insert(
             id.clone(),
             Player {
                 id: id.clone(),
                 name: format!("司书 {}", self.players.len() + 1),
-                materials: if self.simulation_version >= 3 {
+                materials: if tower_bound {
+                    0
+                } else if self.simulation_version >= 3 {
                     crate::scenario::number("initialMaterials") as u32
                 } else {
                     40
@@ -148,9 +172,14 @@ impl Session {
             },
         );
         self.tokens.insert(token, id.clone());
-        for role in ["scout", "gatherer", "guard"] {
+        for (index, role) in crate::tower::binding::ROLES.into_iter().enumerate() {
+            let spawn = spawns.as_ref().map(|s| s[index].clone());
             self.world.spawn(Actor {
-                world_height_milli: (self.simulation_version >= 7).then_some(0),
+                world_height_milli: spawn
+                    .as_ref()
+                    .map(|p| p.point.z)
+                    .or_else(|| (self.simulation_version >= 7).then_some(0)),
+                tower_spawn: spawn.clone(),
                 locomotion: None,
                 last_moved_tick: 0,
                 pending_delivery: false,
@@ -161,7 +190,9 @@ impl Session {
                 id: format!("{id}-{role}"),
                 owner: id.clone(),
                 role: role.into(),
-                room_id: "room-0".into(),
+                room_id: spawn
+                    .as_ref()
+                    .map_or_else(|| "room-0".into(), |p| p.room_id.clone()),
                 hp: crate::scenario::number("actorHp") as u32,
                 max_hp: crate::scenario::number("actorHp") as u32,
                 state: "idle".into(),
@@ -172,7 +203,12 @@ impl Session {
                     crate::scenario::number("actorCapacity") as u32
                 },
                 appearance: Appearance::for_role(role),
-                world_position: if self.simulation_version >= 3 {
+                world_position: if let Some(p) = spawn {
+                    Position {
+                        x: p.point.x as f64 / 1000.0,
+                        y: p.point.y as f64 / 1000.0,
+                    }
+                } else if self.simulation_version >= 3 {
                     crate::travel::slot("room-0", role, &id)
                 } else {
                     Position::default()
@@ -183,7 +219,7 @@ impl Session {
                 retreating: false,
             });
         }
-        if self.simulation_version >= 3 {
+        if !tower_bound && self.simulation_version >= 3 {
             for kind in ["core", "warehouse"] {
                 self.buildings.push(Building {
                     world_position: crate::travel::build_anchor("room-0", kind),
@@ -198,13 +234,17 @@ impl Session {
                 });
             }
         }
-        if self.simulation_version >= 8 {
+        if !tower_bound && self.simulation_version >= 8 {
             self.join_tactics(&id);
         }
-        self.event("join", format!("{id} 的三人小队抵达中庭"), Some(&id));
-        self.record_operation(ReplayOperation::Join {
-            player_id: id.clone(),
-        });
+        if tower_bound {
+            self.event("join", format!("{id} 的三人小队抵达出生室"), Some(&id));
+        } else {
+            self.event("join", format!("{id} 的三人小队抵达中庭"), Some(&id));
+            self.record_operation(ReplayOperation::Join {
+                player_id: id.clone(),
+            });
+        }
         Ok(id)
     }
     pub(crate) fn event(&mut self, kind: &str, message: String, player: Option<&str>) {
@@ -231,11 +271,15 @@ impl Session {
             }
         }
         let tactics = self.tactical_snapshot(&actors);
+        let tower = self.tower_binding.as_ref();
         Snapshot {
+            map_instance_id: tower.map(|m| m.instance_id().to_owned()),
             scenario_id: self.scenario_id,
             tactics,
             simulation_version: self.simulation_version,
-            map_version: if self.simulation_version >= 3 {
+            map_version: if tower.is_some() {
+                "tower-map-v1".into()
+            } else if self.simulation_version >= 3 {
                 crate::travel_map::world_map(self.simulation_version)["version"]
                     .as_str()
                     .unwrap()
@@ -248,12 +292,12 @@ impl Session {
             } else {
                 0
             },
-            world_map: if self.simulation_version >= 3 {
+            world_map: if tower.is_none() && self.simulation_version >= 3 {
                 crate::travel_map::world_map(self.simulation_version).clone()
             } else {
                 serde_json::Value::Null
             },
-            scenario_config: if self.simulation_version >= 3 {
+            scenario_config: if tower.is_none() && self.simulation_version >= 3 {
                 self.scenario_config().clone()
             } else {
                 serde_json::Value::Null
@@ -262,10 +306,12 @@ impl Session {
             enemies: self.enemies.clone(),
             session_id: self.id.clone(),
             mode: self.mode,
-            seed: self.seed,
+            seed: if tower.is_some() { 0 } else { self.seed },
             tick: self.tick,
             paused: self.paused,
-            phase: if self.result.is_some() {
+            phase: if tower.is_some() {
+                "setup"
+            } else if self.result.is_some() {
                 "settled"
             } else {
                 "running"

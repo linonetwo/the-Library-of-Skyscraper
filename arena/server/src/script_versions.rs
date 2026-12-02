@@ -89,6 +89,9 @@ impl Session {
     }
 
     pub fn rollback_script(&mut self, owner: &str, hash: &str) -> Result<(), String> {
+        if self.tower_binding.is_some() {
+            return Err(crate::tower::binding::NOT_READY.into());
+        }
         let version = self
             .script_version(owner, hash)
             .cloned()
