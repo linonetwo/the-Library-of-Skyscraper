@@ -1,0 +1,152 @@
+{
+  "generatorCommit": "d45bc8e600c6684987b838cd8fca3f891ca018a7",
+  "seedHex": "0000000000000001",
+  "rooms": [
+    {
+      "id": "F0/room-0/w14",
+      "floorId": "F0",
+      "bounds": [
+        4,
+        4,
+        18,
+        16
+      ]
+    },
+    {
+      "id": "F1/room-1/w12",
+      "floorId": "F1",
+      "bounds": [
+        24,
+        4,
+        36,
+        16
+      ]
+    }
+  ],
+  "stair": {
+    "id": "stair/north/F0-F1",
+    "kind": "always-open-walk",
+    "mode": "ramp-stair-proposal",
+    "direction": "bidirectional",
+    "from": {
+      "roomId": "F0/room-0/w14",
+      "floorId": "F0",
+      "socketId": "F0/room-0/w14/north",
+      "positionMilli": {
+        "x": 10000,
+        "y": 4000,
+        "z": 0
+      },
+      "facing": "north"
+    },
+    "to": {
+      "roomId": "F1/room-1/w12",
+      "floorId": "F1",
+      "socketId": "F1/room-1/w12/north",
+      "positionMilli": {
+        "x": 30000,
+        "y": 4000,
+        "z": 4000
+      },
+      "facing": "north"
+    },
+    "widthMilli": 2000,
+    "headroomMilli": 2400,
+    "centerlineMilli": [
+      {
+        "x": 10000,
+        "y": 4000,
+        "z": 0
+      },
+      {
+        "x": 10000,
+        "y": 2000,
+        "z": 0
+      },
+      {
+        "x": 30000,
+        "y": 2000,
+        "z": 4000
+      },
+      {
+        "x": 30000,
+        "y": 4000,
+        "z": 4000
+      }
+    ],
+    "supports": [
+      {
+        "id": "stair/north/F0-F1/strip-0",
+        "from": {
+          "x": 10000,
+          "y": 4000,
+          "z": 0
+        },
+        "to": {
+          "x": 10000,
+          "y": 2000,
+          "z": 0
+        },
+        "widthMilli": 2000,
+        "thicknessMilli": 200
+      },
+      {
+        "id": "stair/north/F0-F1/strip-1",
+        "from": {
+          "x": 10000,
+          "y": 2000,
+          "z": 0
+        },
+        "to": {
+          "x": 30000,
+          "y": 2000,
+          "z": 4000
+        },
+        "widthMilli": 2000,
+        "thicknessMilli": 200
+      },
+      {
+        "id": "stair/north/F0-F1/strip-2",
+        "from": {
+          "x": 30000,
+          "y": 2000,
+          "z": 4000
+        },
+        "to": {
+          "x": 30000,
+          "y": 4000,
+          "z": 4000
+        },
+        "widthMilli": 2000,
+        "thicknessMilli": 200
+      }
+    ],
+    "landings": [
+      {
+        "socketId": "F0/room-0/w14/north",
+        "centerMilli": {
+          "x": 10000,
+          "y": 4000,
+          "z": 0
+        },
+        "widthMilli": 2000,
+        "depthMilli": 2000
+      },
+      {
+        "socketId": "F1/room-1/w12/north",
+        "centerMilli": {
+          "x": 30000,
+          "y": 4000,
+          "z": 4000
+        },
+        "widthMilli": 2000,
+        "depthMilli": 2000
+      }
+    ],
+    "clearance": {
+      "status": "requires-authority-swept-volume-and-bake",
+      "requiredHeadroomMilli": 2400
+    },
+    "authorityBake": "not-run"
+  }
+}

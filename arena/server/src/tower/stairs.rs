@@ -40,7 +40,20 @@ pub struct StairProposal {
 /// In-memory proof that this connector's endpoints and strips were checked.
 /// Save the proposal alongside the base map and rebake when loading.
 #[derive(Debug)]
-pub struct BakedStair(StairProposal);
+pub struct BakedStair {
+    proposal: StairProposal,
+    joints: Vec<JointPad>,
+}
+
+/// Top and footprint of a supported turn; this volume is rendered as part
+/// of the connector. Each strip terminates on the pad at its joint point.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JointPad {
+    pub center: Point,
+    pub half_width_milli: i64,
+    pub thickness_milli: i64,
+}
 
 #[derive(Debug)]
 pub struct Sample<'a> {
@@ -109,6 +122,7 @@ impl BakedStair {
             return Err("stairs require legal landings on ascending distinct floors".into());
         }
         let mut prior = &proposal.from.point;
+        let mut joints = Vec::new();
         let mut ids = std::collections::BTreeSet::new();
         for (i, strip) in proposal.supports.iter().enumerate() {
             let a = &strip.from;
@@ -137,6 +151,13 @@ impl BakedStair {
                 if (!turns && dot <= 0) || (turns && (prev.from.z != prev.to.z && a.z != b.z)) {
                     return Err(format!("unsupported stair joint {}", strip.id));
                 }
+                if turns {
+                    joints.push(JointPad {
+                        center: a.clone(),
+                        half_width_milli: BODY_RADIUS,
+                        thickness_milli: prev.thickness_milli.min(strip.thickness_milli),
+                    });
+                }
             }
             if !clear(map, strip, proposal.headroom_milli) {
                 return Err(format!("stair clearance blocked on {}", strip.id));
@@ -146,14 +167,21 @@ impl BakedStair {
         if xyz(prior) != xyz(&proposal.to.point) {
             return Err("stairs do not end on their destination landing".into());
         }
-        Ok(Self(proposal))
+        Ok(Self { proposal, joints })
+    }
+
+    pub fn strips(&self) -> &[StairStrip] {
+        &self.proposal.supports
+    }
+    pub fn joint_pads(&self) -> &[JointPad] {
+        &self.joints
     }
 
     pub fn id(&self) -> &str {
-        &self.0.id
+        &self.proposal.id
     }
     pub fn total_milli(&self) -> i64 {
-        self.0.supports.iter().map(StairStrip::length).sum()
+        self.proposal.supports.iter().map(StairStrip::length).sum()
     }
     /// Sample by distance along the same held strips in either direction.
     /// The destination remains a transit target until the last millimetre.
@@ -163,9 +191,9 @@ impl BakedStair {
         let canonical = if reverse { total - d } else { d };
         if canonical == 0 || canonical == total {
             let landing = if canonical == 0 {
-                &self.0.from
+                &self.proposal.from
             } else {
-                &self.0.to
+                &self.proposal.to
             };
             return Sample {
                 point: landing.point.clone(),
@@ -174,7 +202,7 @@ impl BakedStair {
             };
         }
         let mut remaining = canonical;
-        for strip in &self.0.supports {
+        for strip in &self.proposal.supports {
             let length = strip.length();
             if remaining <= length {
                 return Sample {
@@ -238,4 +266,71 @@ fn clear(map: &TowerMap, strip: &StairStrip, height: i64) -> bool {
             )
         })
     })
+}
+
+/// Translate the authoring proposal to authority fields. Resolve the room
+/// support IDs from the already-baked room geometry, never from author input.
+pub fn bake_generated_stair(
+    map: &TowerMap,
+    generated: GeneratedStair,
+    from_surface: String,
+    to_surface: String,
+) -> Result<BakedStair, String> {
+    if generated.kind != "always-open-walk"
+        || generated.mode != "ramp-stair-proposal"
+        || generated.direction != "bidirectional"
+        || generated.centerline_milli.len() != generated.supports.len() + 1
+        || generated
+            .supports
+            .iter()
+            .zip(generated.centerline_milli.windows(2))
+            .any(|(s, p)| {
+                xyz(&s.from) != xyz(&p[0])
+                    || xyz(&s.to) != xyz(&p[1])
+                    || s.width_milli != generated.width_milli
+            })
+    {
+        return Err("invalid generated stair proposal".into());
+    }
+    let bind = |s: GeneratedSocket, surface_id| Landing {
+        socket_id: s.socket_id,
+        floor_id: s.floor_id,
+        room_id: s.room_id,
+        surface_id,
+        point: s.position_milli,
+    };
+    BakedStair::bake(
+        map,
+        StairProposal {
+            id: generated.id,
+            from: bind(generated.from, from_surface),
+            to: bind(generated.to, to_surface),
+            supports: generated.supports,
+            headroom_milli: generated.headroom_milli,
+        },
+    )
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GeneratedStair {
+    id: String,
+    kind: String,
+    mode: String,
+    direction: String,
+    from: GeneratedSocket,
+    to: GeneratedSocket,
+    width_milli: i64,
+    headroom_milli: i64,
+    centerline_milli: Vec<Point>,
+    supports: Vec<StairStrip>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GeneratedSocket {
+    room_id: String,
+    floor_id: String,
+    socket_id: String,
+    position_milli: Point,
 }
