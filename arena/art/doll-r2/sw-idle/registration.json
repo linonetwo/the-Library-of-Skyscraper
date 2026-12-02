@@ -1,0 +1,16 @@
+{
+  "direction": "SW",
+  "action": "idle",
+  "canvas": [360, 480],
+  "drawOrder": ["base", "mantle?", "hair-bob|hair-bun"],
+  "allLayerOffsets": [0, 0],
+  "allLayerScales": [1, 1],
+  "artLandmarksPx": {
+    "bareCrown": [170, 23], "nearEye": [149, 103], "chin": [145, 125],
+    "nearShoulder": [212, 146], "farShoulder": [145, 141],
+    "nearSole": [178, 441], "farSole": [125, 375],
+    "groundMidpoint": [152, 408]
+  },
+  "groundAnchorNormalized": [0.42222222, 0.85],
+  "note": "Top-left origin. The ground anchor is the midpoint between both sole contacts in this elevated view. No additional per-layer hair fitting, tint, or rotation."
+}
