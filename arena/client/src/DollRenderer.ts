@@ -26,9 +26,10 @@ export class DollRenderer {
     if (assets) this.cargo = new RegisteredCargo(this.node, assets);
   }
   /** Explicit single-pose SW candidate; no animation or direction fallback. */
-  updateStaticSW(textures: Record<string, Texture>, hair: "bob"|"bun"|"none", mantle: boolean, renderScale = 1) {
+  updateStaticSW(textures: Record<string, Texture>, hair: "bob"|"bun"|"none", mantle: boolean, renderScale = 1, coat: "ink"|"field" = "ink") {
     this.key = "static-sw-r2";
-    const layers = [{id:"base",x:0,y:0,scale:1},
+    const body = textures.body && textures["coat-ink"] && textures["coat-field"] ? ["body",`coat-${coat}`] : ["base"];
+    const layers = [...body.map(id=>({id,x:0,y:0,scale:1})),
       ...(mantle?[{id:"mantle",x:0,y:0,scale:1}]:[]),
       ...(hair!=="none"?[{id:`hair-${hair}`,x:0,y:0,scale:1}]:[])];
     while(this.sprites.length<layers.length){const sprite=new Sprite();this.node.addChild(sprite);this.sprites.push(sprite);}

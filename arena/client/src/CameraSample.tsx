@@ -1,4 +1,4 @@
-import {r2Directions,r2DirectionMetadata,initialR2Direction} from "./r2Directions";
+import {r2Directions,r2DirectionMetadata,initialR2Direction,supportsR2Coats} from "./r2Directions";
 import {loadSwRevision} from "./swDollRevision";
 import { useEffect, useState } from "react";
 import MapCanvas from "./MapCanvas";
@@ -21,6 +21,7 @@ const labels: Partial<Record<Clip, string>> = {
 const speed = 1.5;
 /** Independent art prototype, sharing the real scene, doll sprites and motion resolver. */
 export default function CameraSample() {
+  const [coat,setCoat]=useState<"ink"|"field">("ink");
   const [variant, setVariant] = useState<"four" | "sixteen">("sixteen");
   const [direction, setDirection] = useState<"NE" | import("./r2Directions").R2Direction>(()=>initialR2Direction(window.location.search));
   const [outfit, setOutfit] = useState<DollAppearance["outfit"]>("none");
@@ -107,7 +108,7 @@ export default function CameraSample() {
         fixedCamera={{ center: project(0, length / 2), scale: 1 }}
         samplePose={swRevision && (moving || actualAction !== "idle") ? undefined : direction}
         assetSet={study.set}
-        dollAppearance={loaded.appearance}
+        dollAppearance={{...loaded.appearance,r2Coat:coat}}
         sampleWalk={actualAction === "walk" && walk && tick < totalTicks}
         selected="camera-pose"
         selectedRoom={null}
@@ -120,7 +121,7 @@ export default function CameraSample() {
         className="game-top"
         style={{ zIndex: 30, flexWrap: "wrap", justifyContent: "flex-start" }}
       >
-        <label>预览方向 <select aria-label="R2预览方向" value={direction} onChange={e=>{setMoving(false);setDirection(e.target.value as typeof direction);}}>{r2Directions.map(d=><option key={d} value={d}>{r2DirectionMetadata[d].name}</option>)}<option value="NE">右后 NE（旧样板）</option></select></label><strong>相机样板 · 动作候选（未批准）{swRevision&&` · R2仅${r2Directions.join("/")}静止空闲/无武器；其他姿态沿用旧样板`}</strong>
+        <label>上衣 <select aria-label="R2样板上衣" disabled={!swRevision||!supportsR2Coats(direction)} value={coat} onChange={e=>setCoat(e.target.value as typeof coat)}><option value="ink">墨衣</option><option value="field">行装</option></select></label><label>预览方向 <select aria-label="R2预览方向" value={direction} onChange={e=>{setMoving(false);setDirection(e.target.value as typeof direction);}}>{r2Directions.map(d=><option key={d} value={d}>{r2DirectionMetadata[d].name}</option>)}<option value="NE">右后 NE（旧样板）</option></select></label><strong>相机样板 · 动作候选（未批准）{swRevision&&` · R2仅${r2Directions.join("/")}静止空闲/无武器；其他姿态沿用旧样板`}</strong>
         <label>
           步态样板{" "}
           <select

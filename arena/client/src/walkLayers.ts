@@ -25,6 +25,7 @@ export const animationLayerNames: Record<AnimationAction, string[]> = {
   walk: layerNames,
 };
 export type DollAppearance = {
+  r2Coat?: "ink" | "field";
   outfit: Appearance["outfit"] | "none";
   hair: Appearance["hair"] | "none";
   weapon: boolean;
