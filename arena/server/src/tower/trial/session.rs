@@ -1,5 +1,5 @@
 use super::{
-    geometry::{Endpoint, Prop, Segment, TrialGeometry, point, slot_endpoint},
+    geometry::{Endpoint, Prop, Segment, TrialGeometry, point},
     navigation::Step,
 };
 use crate::tower::asset::Point;
@@ -237,16 +237,18 @@ impl TrialSession {
             let a = &step.segment.from;
             let b = &step.segment.to;
             let interp = |a, b| a + (b - a) * route.elapsed_ticks as i64 / duration as i64;
-            let from_endpoint = step
-                .from_endpoint
-                .as_ref()
-                .and_then(|id| geometry.slot(id))
-                .map(slot_endpoint);
-            let to_endpoint = step
-                .to_endpoint
-                .as_ref()
-                .and_then(|id| geometry.slot(id))
-                .map(slot_endpoint);
+            let connector = step
+                .connector_id
+                .as_deref()
+                .and_then(|id| geometry.connectors.iter().find(|c| c.id == id));
+            let endpoint = |id: Option<&str>| {
+                let c = connector?;
+                [&c.from, &c.to]
+                    .into_iter()
+                    .find(|endpoint| Some(endpoint.endpoint_id.as_str()) == id)
+            };
+            let from_endpoint = endpoint(step.from_endpoint.as_deref());
+            let to_endpoint = endpoint(step.to_endpoint.as_deref());
             Pose::Transit {
                 point: point(interp(a.x, b.x), interp(a.y, b.y), interp(a.z, b.z)),
                 segment_id: &step.segment.id,
@@ -316,9 +318,9 @@ enum Pose<'a> {
         #[serde(skip_serializing_if = "Option::is_none")]
         connector_id: Option<&'a str>,
         #[serde(skip_serializing_if = "Option::is_none")]
-        from_endpoint: Option<Endpoint>,
+        from_endpoint: Option<&'a Endpoint>,
         #[serde(skip_serializing_if = "Option::is_none")]
-        to_endpoint: Option<Endpoint>,
+        to_endpoint: Option<&'a Endpoint>,
         path_cursor: usize,
         elapsed_ticks: u64,
         total_ticks: u64,
