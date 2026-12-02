@@ -1,5 +1,5 @@
 use crate::protocol::Request;
-use deno_core::{JsRuntime, extension, op2};
+use deno_core::{JsRuntime, extension, op2, v8};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
