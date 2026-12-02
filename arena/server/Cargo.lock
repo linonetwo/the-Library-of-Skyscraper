@@ -1076,6 +1076,7 @@ version = "0.2.1"
 dependencies = [
  "axum",
  "bevy_ecs",
+ "getrandom 0.4.3",
  "serde",
  "serde_json",
  "sha2",
