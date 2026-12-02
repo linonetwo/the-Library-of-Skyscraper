@@ -9,3 +9,12 @@ test('normalizes widths but retains both actual paths and detects added edges',(
  const rows=compare(a,b,'F0');assert.equal(rows.length,2);assert.ok(rows.some(r=>r.a&&r.b&&r.a.path[0][1]!==r.b.path[0][1]));assert.equal(rows.filter(r=>!r.a&&r.b).length,1);
  assert.match(render(a,b),/白虚线/);assert.throws(()=>render({},b));
 });
+
+test('BFS returns actual edges and shortest room chain', async()=>{
+ const {route}=await import('./compare.mjs');
+ const e=(a,b)=>edge(`F0/room-${a}/w12/east`,`F0/room-${b}/w14/west`,[[a,0],[b,0]]);
+ const p=proposal([e(0,1),e(1,2),e(0,2),e(2,3)]);
+ const result=route(p,'F0','F0/room-0','F0/room-3');
+ assert.deepEqual(result.rooms,['F0/room-0','F0/room-2','F0/room-3']);
+ assert.equal(result.links.length,2);assert.equal(route(p,'F1','F1/room-0','F1/room-3'),null);
+});
