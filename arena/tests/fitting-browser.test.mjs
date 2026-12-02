@@ -17,12 +17,18 @@ test('stdio dresses the same actor and reads the drawn slots',{skip:process.env.
  const initial=await state();assert.equal(initial.study,'fitting');assert(initial.ready);
  await action({type:'dressFitting',hair:'bun',mantle:false});
  const dressed=await state();assert.equal(dressed.hair,'bun');assert.equal(dressed.mantle,false);
- if(dressed.coatAvailable){
-  await action({type:'dressFitting',coat:'field'});const field=await state();
-  assert.deepEqual([field.coat,field.hair,field.mantle],['field','bun',false]);
- }
+ assert(dressed.coatAvailable);
+ await action({type:'dressFitting',coat:'field'});const field=await state();
+ assert.deepEqual([field.coat,field.hair,field.mantle],['field','bun',false]);
  await action({type:'dressFitting',direction:'SE',mantle:true});
  const turned=await state();assert.equal(turned.direction,'SE');assert.equal(turned.hair,'bun');
  assert.equal((await call('Page.captureScreenshot')).mimeType,'image/png');
- await action({type:'returnToArena'});assert.equal(await state(),null);await call('Page.close');
+ await action({type:'returnToArena'});assert.equal(await state(),null);
+ if(process.env.ARENA_INTEGRATION==='1'){
+  await action({type:'startTraining'});await action({type:'openCharacterFitting'});
+  await action({type:'dressFitting',coat:'field',hair:'bob',mantle:false});
+  assert.equal((await state()).coat,'field');
+  await action({type:'closeCharacterFitting'});assert.equal(await state(),null);
+ }
+ await call('Page.close');
 });

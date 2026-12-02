@@ -43,6 +43,7 @@ export async function performWorkshopAction(page, action) {
 }
 export async function readWorkshopState(page) {
  const url=new URL(page.url());
+ if(await page.getByRole('dialog',{name:'试穿衣装',exact:true}).count())return readFittingState(page);
  if(url.pathname!=='/animation-lab') return null;
  if(isFittingPage(url))return readFittingState(page);
  const [, frame, frameCount]=(await page.getByLabel('当前帧').innerText()).match(/帧 (\d+) \/ (\d+)/);
