@@ -49,3 +49,16 @@ test('action rule retains e147b56 source and bundle hashes', async () => {
   assert.equal(result.bundle.sourceHash, '0bd4117be366ce035e79ee4794509478cbfb4a147ee50a336d6f167101351e3b');
   assert.equal(createHash('sha256').update(result.bundle.code).digest('hex'), '7fe71c0a5fdcb8390ab6f6c255cf159f849a744e7ac658705d504b99d79cd354');
 });
+
+test('stage candidates expose typed operations and immutable metadata', async () => {
+  const source = `import type { LayoutContext, LayoutOp } from '@skyscraper/arena-map-sdk';
+export function generate(ctx: LayoutContext): LayoutOp[] {
+  return ctx.candidates.byOp('stampRoom').filter(c => c.tags.includes('room')).map(c => ({ op: 'stampRoom', key: c.id, candidateId: c.id, prefabId: c.prefabId }));
+}`;
+  const good = await compileRule({ projectKind: 'map-rule', files: { 'main.ts': source } });
+  assert.deepEqual(good.diagnostics, []);
+  for (const badSource of [source.replace("byOp('stampRoom')", "byOp('placeSlot')"), source.replace("return ctx.candidates", "ctx.candidates.byOp('stampRoom')[0].tags.push('x'); return ctx.candidates")]) {
+    const bad = await compileRule({ projectKind: 'map-rule', files: { 'main.ts': badSource } });
+    assert.equal(bad.bundle, undefined);
+  }
+});
