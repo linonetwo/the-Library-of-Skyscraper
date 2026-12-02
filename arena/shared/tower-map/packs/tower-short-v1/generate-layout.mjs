@@ -1,3 +1,4 @@
+import {crossFloorProposals} from './crossFloorProposals.mjs';
 /** Local authoring preview: executes actual TS sources, NOT authority generateMap/baking. */
 import {createHash} from 'node:crypto';
 import {readFile,writeFile} from 'node:fs/promises';
@@ -21,7 +22,8 @@ export async function generateLayout(seed,recipe){
  const openings=layout.filter(op=>op.op==='cutSlab').map(resolve);
  const seats=macro.filter(op=>op.op==='placeStartSector').map(op=>({seatRef:op.key,...resolve(op)}));
  const authoringIdentity={visibility:'local-authoring-only',seedHex:seed,recipeHash:createHash('sha256').update(JSON.stringify(canonical(recipe))).digest('hex'),recipeVersion:recipe.version};
- return {authoringIdentity,openings,seats,status:'authoring-layout-proposal-not-baked',floors:recipe.floors,macro,layout,rooms:selected,connections:layout.filter(o=>o.op==='connectSockets').map(o=>links.find(c=>c.id===o.candidateId)),regions:candidates.filter(c=>c.op==='reserveVolume'),validation:{authorityBake:'not-run',fairness:'not-verified',crossFloorTraversal:'not-implemented'}};
+ const proposal={authoringIdentity,openings,seats,status:'authoring-layout-proposal-not-baked',floors:recipe.floors,macro,layout,rooms:selected,connections:layout.filter(o=>o.op==='connectSockets').map(o=>links.find(c=>c.id===o.candidateId)),regions:candidates.filter(c=>c.op==='reserveVolume'),validation:{authorityBake:'not-run',fairness:'not-verified',crossFloorTraversal:'proposal-only-not-baked'}};
+ return {...proposal,crossFloor:crossFloorProposals(proposal)};
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  const recipe=JSON.parse(await readFile(new URL('layout-recipe.json',root),'utf8'));
