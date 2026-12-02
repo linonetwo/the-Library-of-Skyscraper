@@ -1,4 +1,4 @@
-import {loadSwRevision,supportsSwRevision} from "./swDollRevision";
+import {loadSwRevision,supportsSwRevision,readySwTextures} from "./swDollRevision";
 import {sampleMobilityPose} from "./mobilityPose";
 import expeditionConfig from "../../shared/first-expedition.json";
 import { DollRenderer, type DollTextures } from "./DollRenderer";
@@ -231,7 +231,7 @@ export class ActorView {
       frame < released
         ? 1
         : 0);
-    const textures = this.dollRenderer.update(
+    let textures = this.dollRenderer.update(
       action,
       frame,
       selection?.direction ?? pose.direction,
@@ -239,8 +239,12 @@ export class ActorView {
       cargo,
       registration,
     );
+    if(this.samplePose && window.location.pathname === "/camera-sample" && new URLSearchParams(window.location.search).get("dollRevision") === "r2") this.swTextures ??= readySwTextures;
     const wardrobe=this.dollAppearance??this.actor.appearance;
+    let renderBranch = "registered-animation";
     if(this.swTextures&&this.samplePose&&supportsSwRevision(action,selection?.direction??pose.direction,pose.moving||this.sampleWalk,wardrobe,cargo)){
+      renderBranch = 'sw-r2-static-idle';
+      textures = ['base',...(wardrobe.outfit==='scholar'?['mantle']:[]),...(wardrobe.hair==='none'?[]:[wardrobe.hair==='ivory'?'hair-bob':'hair-bun'])].map(id=>`/assets/doll-sw-r2/${id}.png`);
       this.dollRenderer.updateStaticSW(this.swTextures,wardrobe.hair==='ivory'?'bob':wardrobe.hair==='midnight'?'bun':'none',wardrobe.outfit==='scholar',136/408);
     }
     const anchor=(name:import("./registeredAnchors").DollAnchorName,anchorFrame=frame)=>registration&&this.dollRenderer.anchor(
@@ -274,6 +278,7 @@ export class ActorView {
       clipDirections: registration?.descriptor.directions,
       motionDistanceMilli: pose.motionDistanceMilli,
       textures,
+      renderBranch,
     };
   }
 }

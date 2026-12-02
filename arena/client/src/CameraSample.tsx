@@ -1,3 +1,4 @@
+import {loadSwRevision} from "./swDollRevision";
 import { useEffect, useState } from "react";
 import MapCanvas from "./MapCanvas";
 import { project } from "./isoGeometry";
@@ -40,6 +41,7 @@ export default function CameraSample() {
     let disposed = false;
     void loadSampleDefinition(variant)
       .then(async (study) => {
+        if(swRevision) await loadSwRevision();
         const appearance = { outfit, hair, weapon };
         await loadSampleLayers(study, appearance, cargo, action);
         if (!disposed) setLoaded({ variant, study, action, appearance });
@@ -102,7 +104,7 @@ export default function CameraSample() {
         key={variant}
         snapshot={snapshot}
         fixedCamera={{ center: project(0, length / 2), scale: 1 }}
-        samplePose={swRevision && moving ? undefined : direction}
+        samplePose={swRevision && (moving || actualAction !== "idle") ? undefined : direction}
         assetSet={study.set}
         dollAppearance={loaded.appearance}
         sampleWalk={actualAction === "walk" && walk && tick < totalTicks}
