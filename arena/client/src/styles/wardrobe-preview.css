@@ -1,0 +1,10 @@
+.wardrobe-preview-backdrop{position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;background:#14202499;padding:12px;box-sizing:border-box}
+.wardrobe-preview-dialog{width:min(620px,100%);max-height:calc(100dvh - 24px);overflow:auto;background:#eee9dc;color:#40382e;border-radius:12px;box-shadow:0 18px 80px #0005;padding:18px;box-sizing:border-box}
+.wardrobe-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #b9ae98;padding-bottom:12px}
+.wardrobe-preview-heading h2{font-size:21px;margin:0}.wardrobe-preview-heading p{font-size:12px;margin:6px 0 0}.wardrobe-preview-heading button{flex-shrink:0;font-size:12px}
+.wardrobe-preview-dialog .wardrobe-preview-lab{padding:6px 0!important;min-height:0!important}
+.wardrobe-preview-dialog .wardrobe-preview-lab>section{margin:6px auto 0!important}
+.wardrobe-preview-dialog .wardrobe-preview-lab h1{display:none}
+.wardrobe-preview-dialog [data-testid="sw-doll-canvas"] canvas{width:100%!important;height:auto!important;max-width:320px}
+.wardrobe-preview-dialog .wardrobe-preview-controls{flex-wrap:wrap;gap:8px 14px!important;font-size:13px!important}
+@media(max-width:420px){.wardrobe-preview-dialog{padding:12px}.wardrobe-preview-heading{align-items:flex-start}.wardrobe-preview-heading button{max-width:110px;white-space:normal}.wardrobe-preview-dialog [data-testid="sw-doll-canvas"] canvas{max-width:280px}}

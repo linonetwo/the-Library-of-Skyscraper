@@ -1,3 +1,5 @@
+import {useState} from "react";
+import WardrobePreviewDialog from "./WardrobePreviewDialog";
 import {
   Swords,
   ScrollText,
@@ -18,6 +20,7 @@ import type { Outfit } from "./types";
 import { useArena, presetNames, stateName } from "./ArenaWorkspace";
 
 export default function CharacterInspector() {
+  const [previewOpen,setPreviewOpen]=useState(false);
   const {
     snapshot,
     command,
@@ -60,6 +63,8 @@ export default function CharacterInspector() {
           <Feather size={19} />
         </div>
       </div>
+      <button onClick={()=>setPreviewOpen(true)}>试穿衣装</button>
+      {previewOpen&&<WardrobePreviewDialog onClose={()=>setPreviewOpen(false)}/>}
       <div className="character-stats">
         <div>
           <span>生命</span>
