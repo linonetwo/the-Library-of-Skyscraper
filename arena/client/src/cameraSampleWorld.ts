@@ -20,7 +20,7 @@ export function cameraSampleWorld({
   durationMs: number;
   tickMs: number;
   variant: string;
-  direction: "NE" | "SW" | "E";
+  direction: "NE" | import("./r2Directions").R2Direction;
   tick: number;
   moving: boolean;
   distance: number;

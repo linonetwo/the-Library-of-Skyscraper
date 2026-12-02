@@ -1,3 +1,4 @@
+import {isR2Direction} from "./r2Directions";
 import {loadSwRevision,supportsSwRevision,readyR2Textures,r2Layers,type R2Direction} from "./swDollRevision";
 import {sampleMobilityPose} from "./mobilityPose";
 import expeditionConfig from "../../shared/first-expedition.json";
@@ -18,7 +19,7 @@ export class ActorView {
   readonly node = new Container();
   readonly motion: ActorMotion;
   mobility?: {previous?:Actor;current:Actor;snap:boolean;tick:number};
-  samplePose?: "NE" | "SW" | "E";
+  samplePose?: "NE" | R2Direction;
   sampleWalk = false;
   assetSet?: LoadedAssetSet;
   dollAppearance?: DollAppearance;
@@ -239,7 +240,7 @@ export class ActorView {
       cargo,
       registration,
     );
-    if(this.samplePose && window.location.pathname === "/camera-sample" && new URLSearchParams(window.location.search).get("dollRevision") === "r2") this.swTextures = readyR2Textures[(this.samplePose==='E'?'E':'SW')];
+    if(this.samplePose && window.location.pathname === "/camera-sample" && new URLSearchParams(window.location.search).get("dollRevision") === "r2") this.swTextures = isR2Direction(this.samplePose)?readyR2Textures[this.samplePose]:undefined;
     const wardrobe=this.dollAppearance??this.actor.appearance;
     let renderBranch = "registered-animation";
     if(this.swTextures&&this.samplePose&&supportsSwRevision(action,this.samplePose??selection?.direction??pose.direction,pose.moving||this.sampleWalk,wardrobe,cargo)){

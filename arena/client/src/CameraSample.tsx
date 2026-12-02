@@ -1,3 +1,4 @@
+import {r2Directions,r2DirectionMetadata} from "./r2Directions";
 import {loadSwRevision} from "./swDollRevision";
 import { useEffect, useState } from "react";
 import MapCanvas from "./MapCanvas";
@@ -21,7 +22,7 @@ const speed = 1.5;
 /** Independent art prototype, sharing the real scene, doll sprites and motion resolver. */
 export default function CameraSample() {
   const [variant, setVariant] = useState<"four" | "sixteen">("sixteen");
-  const [direction, setDirection] = useState<"NE" | "SW" | "E">("SW");
+  const [direction, setDirection] = useState<"NE" | import("./r2Directions").R2Direction>("SW");
   const [outfit, setOutfit] = useState<DollAppearance["outfit"]>("none");
   const [hair, setHair] = useState<DollAppearance["hair"]>("none");
   const [weapon, setWeapon] = useState(false),
@@ -41,7 +42,7 @@ export default function CameraSample() {
     let disposed = false;
     void loadSampleDefinition(variant)
       .then(async (study) => {
-        if(swRevision) await Promise.all([loadSwRevision('SW'),loadSwRevision('E')]);
+        if(swRevision) await Promise.all(r2Directions.map(loadSwRevision));
         const appearance = { outfit, hair, weapon };
         await loadSampleLayers(study, appearance, cargo, action);
         if (!disposed) setLoaded({ variant, study, action, appearance });
@@ -119,7 +120,7 @@ export default function CameraSample() {
         className="game-top"
         style={{ zIndex: 30, flexWrap: "wrap", justifyContent: "flex-start" }}
       >
-        <label>预览方向 <select aria-label="R2预览方向" value={direction} onChange={e=>{setMoving(false);setDirection(e.target.value as typeof direction);}}><option value="SW">左前 SW</option><option value="E">右侧 E</option><option value="NE">右后 NE（旧样板）</option></select></label><strong>相机样板 · 动作候选（未批准）{swRevision&&" · R2仅SW/E静止空闲/无武器；其他姿态沿用旧样板"}</strong>
+        <label>预览方向 <select aria-label="R2预览方向" value={direction} onChange={e=>{setMoving(false);setDirection(e.target.value as typeof direction);}}>{r2Directions.map(d=><option key={d} value={d}>{r2DirectionMetadata[d].name}</option>)}<option value="NE">右后 NE（旧样板）</option></select></label><strong>相机样板 · 动作候选（未批准）{swRevision&&` · R2仅${r2Directions.join("/")}静止空闲/无武器；其他姿态沿用旧样板`}</strong>
         <label>
           步态样板{" "}
           <select
