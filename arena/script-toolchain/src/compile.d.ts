@@ -1,6 +1,7 @@
 export interface RuleSourceProject {
   files: Record<string, string>;
   entry?: string;
+  projectKind?: 'action-rule' | 'map-rule';
 }
 
 export interface RuleDiagnostic {

@@ -34,3 +34,11 @@ Dependencies come from the supplied files and official SDK.
 line. Process diagnostics go to stderr. Keep the process running for repeated
 requests so the toolchain and standard library remain loaded. Runtime execution,
 tick scheduling, memory and action settlement belong to the runner/server.
+
+Map projects set `projectKind: 'map-rule'` and import types from
+`@skyscraper/arena-map-sdk`. Their entry exports synchronous `generate(ctx)`
+returning `MapOp[]`; compilation produces the same IIFE with a `generate`
+export. The map project kind is included in its source hash. Omitted
+`projectKind` retains the original action contract and hash inputs. The current
+map SDK covers the span candidate example; authority-side stage validation,
+operation budgets, random streams and geometry baking remain runtime duties.
