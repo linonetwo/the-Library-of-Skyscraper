@@ -35,6 +35,14 @@ export function createProject(files, entry, projectKind = "action-rule") {
 import type { ${projectKind === 'map-rule' ? 'MapRuleModule' : 'ActionRuleModule'} } from '${projectKind === 'map-rule' ? '/map-sdk/index.ts' : '/sdk/index.ts'}';
 import * as rule from ${JSON.stringify(entryPath)};
 const contract: ${projectKind === 'map-rule' ? 'MapRuleModule' : 'ActionRuleModule'} = rule;
+${projectKind === 'map-rule' ? `
+import type { MapContext, MacroContext, LayoutContext, SpanContext, StockContext, MacroOp, LayoutOp, SpanOp, StockOp, MapOp } from '/map-sdk/index.ts';
+type Param = Parameters<typeof rule.generate>[0];
+type Allowed = Param extends MacroContext ? MacroOp : Param extends LayoutContext ? LayoutOp : Param extends SpanContext ? SpanOp : Param extends StockContext ? StockOp : MapOp;
+type IsAny<T> = 0 extends (1 & T) ? true : false;
+const typedContext: IsAny<Param> extends true ? never : Param extends MapContext ? true : never = true;
+const stageOperations: ReturnType<typeof rule.generate> extends Allowed[] ? true : never = true;
+` : ''}
 `);
   sources.set('/map-sdk/index.ts', readFileSync(new URL('../../script-sdk/src/map.ts', import.meta.url), 'utf8'));
   function resolve(specifier, importer) {

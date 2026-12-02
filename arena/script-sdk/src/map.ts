@@ -3,16 +3,29 @@ export type MapStage = 'macro' | 'layout' | 'span' | 'stock';
 export interface MapRandom { int(lo: number, hi: number): number }
 export interface MapCandidate { readonly id: string }
 export interface MapVolume { readonly id: string }
-export interface MapContext {
-  readonly stage: MapStage;
+interface BaseContext {
   readonly volumes: { byTag(tag: string): readonly MapVolume[] };
-  readonly candidates: { bridgeSpans(volumeId: string, options: { widthCells: number }): readonly MapCandidate[] };
   rng(streamName: string): MapRandom;
 }
-export interface SpanContext extends MapContext { readonly stage: 'span' }
-export interface MacroContext extends MapContext { readonly stage: 'macro' }
-export interface LayoutContext extends MapContext { readonly stage: 'layout' }
-export interface StockContext extends MapContext { readonly stage: 'stock' }
-export type MapOpName = 'reserveVolume' | 'placeStartSector' | 'stampRoom' | 'connectSockets' | 'cutSlab' | 'placeSpan' | 'placeLift' | 'placeSlot' | 'spawnGroup';
-export interface MapOp { op: MapOpName; key: string; candidateId: string; prefabId?: string }
-export interface MapRuleModule { generate(ctx: any): MapOp[] }
+export interface MacroContext extends BaseContext { readonly stage: 'macro' }
+export interface LayoutContext extends BaseContext { readonly stage: 'layout' }
+export interface SpanContext extends BaseContext {
+  readonly stage: 'span';
+  readonly candidates: { bridgeSpans(volumeId: string, options: { widthCells: number }): readonly MapCandidate[] };
+}
+export interface StockContext extends BaseContext { readonly stage: 'stock' }
+export type MapContext = MacroContext | LayoutContext | SpanContext | StockContext;
+interface ProposedOp { key: string; candidateId: string; prefabId?: string }
+export type MacroOp = ProposedOp & { op: 'reserveVolume' | 'placeStartSector' };
+export type LayoutOp = ProposedOp & { op: 'stampRoom' | 'connectSockets' | 'cutSlab' };
+export type SpanOp = ProposedOp & { op: 'placeSpan' | 'placeLift' };
+export type StockOp = ProposedOp & { op: 'placeSlot' | 'spawnGroup' };
+export type MapOp = MacroOp | LayoutOp | SpanOp | StockOp;
+export type MapOpName = MapOp['op'];
+/** One module handles one stage. A general rule may accept MapContext and return MapOp[]. */
+export type MapRuleModule =
+  | { generate(ctx: MacroContext): MacroOp[] }
+  | { generate(ctx: LayoutContext): LayoutOp[] }
+  | { generate(ctx: SpanContext): SpanOp[] }
+  | { generate(ctx: StockContext): StockOp[] }
+  | { generate(ctx: MapContext): MapOp[] };
