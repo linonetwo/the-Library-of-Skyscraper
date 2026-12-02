@@ -89,6 +89,9 @@ jobs:
         if: steps.scope.outputs.runtime == 'true'
         run: cargo build --locked
         working-directory: arena/server
+      - name: Isolated wardrobe HTTP and WebSocket integration
+        if: steps.scope.outputs.runtime == 'true'
+        run: ARENA_TEST_BINARY="$GITHUB_WORKSPACE/arena/server/target/debug/skyscraper-arena-server" node --test arena/tests/wardrobe-network.test.mjs
       - name: Real HTTP, WebSocket, and MCP integration
         if: steps.scope.outputs.http == 'true'
         working-directory: arena/tools
