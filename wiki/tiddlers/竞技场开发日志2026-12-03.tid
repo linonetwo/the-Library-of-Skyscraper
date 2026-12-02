@@ -1,6 +1,6 @@
 created: 20261202171103000
 creator: Codex
-modified: 20261202202000000
+modified: 20261202211800000
 modifier: Codex
 tags: 竞技场开发日志 竞技场目录：日报
 title: 竞技场开发日志2026-12-03
@@ -21,6 +21,8 @@ type: text/vnd.tiddlywiki
 ''联机装备与回放：''[[权威装备 PR244|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/244]]已合并为 3478a3d。top 与 mantle 各自存储，旧回放保留原 JSON 形状。实跑两个独立身份的 HTTP/WebSocket：房主为自己的司书换行装、单独卸披肩；来宾收到两次变化，用原身份重连可见同一外观，导出回放重演保留行装与卸披肩。此项证明权威状态同步；普通比赛角色在各动作下绘出新衣仍要接正式外观解析和后续动画图集。[[美术、试衣与 MCP PR243|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/243]]
 
 !! v0.8 · 让同一位司书转身
+
+''提交流转：''试衣 PR243 精确头 a98f28b 经 Astra 签审；Arena checks 与图集 CI 均通过。PR 已转 ready，合并步骤由 GitHub 拦下：本次含 Actions 工作流变更，当前 OAuth 凭据缺 workflow 权限。可由仓库维护者在 PR 页 Squash and merge。此为功能提交，版本仍按整版计划发布。
 
 按北京时间记。[[需求与美术基准|竞技场v0.8.0统一美术与资产管线]] · [[版本待办|竞技场v0.8.0版本计划]] · [[美术与前端 PR 243|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/243]]
 
