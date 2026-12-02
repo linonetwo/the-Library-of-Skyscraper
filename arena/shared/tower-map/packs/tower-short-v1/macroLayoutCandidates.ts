@@ -42,7 +42,7 @@ export function adjacentSocketCandidates(selected:Candidate[], openings:Candidat
   });
   if(blocked(path)&&vertical){const bypass=ax<40?2:94;path=[[left.x,left.y],[left.x,left.y+2],[bypass,left.y+2],[bypass,right.y-2],[right.x,right.y-2],[right.x,right.y]];}
   if(blocked(path))throw new Error(`Corridor intersects opening: ${a.id} to ${b.id}`);
-  result.push({id:`link/${a.id}/${b.id}`,op:'connectSockets',tags:['adjacent-link'],floorId:a.floorId,path,socketRefs:[left.id,right.id],sockets:[left,right],prefabId:'walk-corridor-2'});
+  result.push({id:`link/${a.id}/${b.id}`,op:'connectSockets',tags:['adjacent-link',`floor:${a.floorId}`,`from:${a.id.split('/').slice(0,2).join('/')}`,`to:${b.id.split('/').slice(0,2).join('/')}`],floorId:a.floorId,path,socketRefs:[left.id,right.id],sockets:[left,right],prefabId:'walk-corridor-2'});
  }
  return result;
 }
