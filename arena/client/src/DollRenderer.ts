@@ -26,13 +26,13 @@ export class DollRenderer {
     if (assets) this.cargo = new RegisteredCargo(this.node, assets);
   }
   /** Explicit single-pose SW candidate; no animation or direction fallback. */
-  updateStaticSW(textures: Record<string, Texture>, hair: "bob"|"bun"|"none", mantle: boolean) {
+  updateStaticSW(textures: Record<string, Texture>, hair: "bob"|"bun"|"none", mantle: boolean, renderScale = 1) {
     this.key = "static-sw-r2";
     const layers = [{id:"base",x:0,y:0,scale:1},
       ...(mantle?[{id:"mantle",x:0,y:0,scale:1}]:[]),
       ...(hair!=="none"?[{id:`hair-${hair}`,x:0,y:0,scale:1}]:[])];
     while(this.sprites.length<layers.length){const sprite=new Sprite();this.node.addChild(sprite);this.sprites.push(sprite);}
-    this.sprites.forEach((sprite,i)=>{const layer=layers[i];sprite.visible=!!layer;if(!layer)return;sprite.texture=textures[layer.id];sprite.anchor.set(0);sprite.position.set(layer.x-152,layer.y-408);sprite.scale.set(layer.scale);});
+    this.sprites.forEach((sprite,i)=>{const layer=layers[i];sprite.visible=!!layer;if(!layer)return;sprite.texture=textures[layer.id];sprite.anchor.set(0);sprite.position.set((layer.x-152)*renderScale,(layer.y-408)*renderScale);sprite.scale.set(layer.scale*renderScale);});
   }
   /** Query the same registered frame used by update; wardrobe never changes its canvas. */
   anchor(registered: RegisteredDollClip, direction: Direction, frame: number,
@@ -69,6 +69,7 @@ export class DollRenderer {
       this.sprites.forEach((sprite, index) => {
         sprite.visible = index < layers.length;
         if (!sprite.visible) return;
+        sprite.position.set(0);
         sprite.texture = (registered?.textures ?? this.textures[action]!)[
           `${prefix}/${layers[index]}/${suffix}`
         ];

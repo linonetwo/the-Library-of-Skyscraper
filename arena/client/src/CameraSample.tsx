@@ -8,6 +8,7 @@ import type { Clip } from "./animationCatalog";
 import { clipDuration } from "./animationTiming";
 import type { SampleStudy } from "./sampleAssets";
 const tickMs = 1;
+const swRevision = new URLSearchParams(window.location.search).get("dollRevision") === "r2";
 const labels: Partial<Record<Clip, string>> = {
   idle: "呼吸待机",
   walk: "行走",
@@ -24,8 +25,8 @@ export default function CameraSample() {
   const [hair, setHair] = useState<DollAppearance["hair"]>("none");
   const [weapon, setWeapon] = useState(false),
     [cargo, setCargo] = useState(false),
-    [walk, setWalk] = useState(true);
-  const [action, setAction] = useState<Clip>("walk");
+    [walk, setWalk] = useState(!swRevision);
+  const [action, setAction] = useState<Clip>(swRevision?"idle":"walk");
   const [tick, setTick] = useState(0),
     [moving, setMoving] = useState(false);
   const [loaded, setLoaded] = useState<{
@@ -101,7 +102,7 @@ export default function CameraSample() {
         key={variant}
         snapshot={snapshot}
         fixedCamera={{ center: project(0, length / 2), scale: 1 }}
-        samplePose={direction}
+        samplePose={swRevision && moving ? undefined : direction}
         assetSet={study.set}
         dollAppearance={loaded.appearance}
         sampleWalk={actualAction === "walk" && walk && tick < totalTicks}
@@ -116,7 +117,7 @@ export default function CameraSample() {
         className="game-top"
         style={{ zIndex: 30, flexWrap: "wrap", justifyContent: "flex-start" }}
       >
-        <strong>相机样板 · 动作候选（未批准）</strong>
+        <strong>相机样板 · 动作候选（未批准）{swRevision&&" · R2仅SW静止空闲/无武器；其他姿态沿用旧样板"}</strong>
         <label>
           步态样板{" "}
           <select

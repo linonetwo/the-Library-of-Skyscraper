@@ -1,3 +1,4 @@
+import {loadSwRevision,supportsSwRevision} from "./swDollRevision";
 import {sampleMobilityPose} from "./mobilityPose";
 import expeditionConfig from "../../shared/first-expedition.json";
 import { DollRenderer, type DollTextures } from "./DollRenderer";
@@ -21,6 +22,7 @@ export class ActorView {
   sampleWalk = false;
   assetSet?: LoadedAssetSet;
   dollAppearance?: DollAppearance;
+  private swTextures?: Record<string,import("pixi.js").Texture>;
   private dollRenderer: DollRenderer;
   private doll: Container;
   private shadow = new Graphics()
@@ -57,6 +59,7 @@ export class ActorView {
     assets?: WorldAssets,
   ) {
     this.actor = actor;
+    if (window.location.pathname === "/camera-sample" && new URLSearchParams(window.location.search).get("dollRevision") === "r2") void loadSwRevision().then(textures=>{this.swTextures=textures;}).catch(()=>{});
     this.motion = new ActorMotion(position);
     this.dollRenderer = new DollRenderer(textures, assets);
     this.doll = this.dollRenderer.node;
@@ -236,6 +239,10 @@ export class ActorView {
       cargo,
       registration,
     );
+    const wardrobe=this.dollAppearance??this.actor.appearance;
+    if(this.swTextures&&this.samplePose&&supportsSwRevision(action,selection?.direction??pose.direction,pose.moving||this.sampleWalk,wardrobe,cargo)){
+      this.dollRenderer.updateStaticSW(this.swTextures,wardrobe.hair==='ivory'?'bob':wardrobe.hair==='midnight'?'bun':'none',wardrobe.outfit==='scholar',136/408);
+    }
     const anchor=(name:import("./registeredAnchors").DollAnchorName,anchorFrame=frame)=>registration&&this.dollRenderer.anchor(
       registration,selection?.direction??pose.direction,anchorFrame,name,pose,!!(this.dollAppearance??this.actor.appearance).weapon);
     const staffTip=anchor("staffTip");
