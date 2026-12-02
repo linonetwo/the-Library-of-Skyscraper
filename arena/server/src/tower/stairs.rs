@@ -85,7 +85,10 @@ impl StairStrip {
 }
 
 impl BakedStair {
-    pub fn bake(map: &TowerMap, proposal: StairProposal) -> Result<Self, String> {
+    fn bake(map: &TowerMap, proposal: StairProposal, limits: BakeLimits) -> Result<Self, String> {
+        if !(1..=1000).contains(&limits.max_grade_permille) {
+            return Err("invalid approved stair grade".into());
+        }
         let validate_landing = |l: &Landing| {
             map.floors.iter().any(|f| f.id == l.floor_id)
                 && map
@@ -140,6 +143,13 @@ impl BakedStair {
                 || ((i == 0 || i == proposal.supports.len() - 1) && a.z != b.z)
             {
                 return Err(format!("invalid stair strip {}", strip.id));
+            }
+            let horizontal = (b.x - a.x).abs() + (b.y - a.y).abs();
+            if (b.z - a.z) * 1000 > horizontal * i64::from(limits.max_grade_permille) {
+                return Err(format!(
+                    "stair grade exceeds approved limit on {}",
+                    strip.id
+                ));
             }
             // axis-aligned strips with square ends meet at the shared center
             // line. The body stays inside at a turn only with a shared pad.
@@ -273,8 +283,8 @@ fn clear(map: &TowerMap, strip: &StairStrip, height: i64) -> bool {
 pub fn bake_generated_stair(
     map: &TowerMap,
     generated: GeneratedStair,
-    from_surface: String,
-    to_surface: String,
+    sockets: &[RegisteredSocket],
+    limits: BakeLimits,
 ) -> Result<BakedStair, String> {
     if generated.kind != "always-open-walk"
         || generated.mode != "ramp-stair-proposal"
@@ -292,23 +302,78 @@ pub fn bake_generated_stair(
     {
         return Err("invalid generated stair proposal".into());
     }
-    let bind = |s: GeneratedSocket, surface_id| Landing {
-        socket_id: s.socket_id,
-        floor_id: s.floor_id,
-        room_id: s.room_id,
-        surface_id,
-        point: s.position_milli,
+    let bind = |author: GeneratedSocket, tangent, from| {
+        let socket = sockets
+            .iter()
+            .find(|s| s.landing.socket_id == author.socket_id)
+            .ok_or("unregistered stair socket")?;
+        let l = &socket.landing;
+        if sockets
+            .iter()
+            .filter(|s| s.landing.socket_id == author.socket_id)
+            .count()
+            != 1
+            || l.floor_id != author.floor_id
+            || l.room_id != author.room_id
+            || xyz(&l.point) != xyz(&author.position_milli)
+            || socket.facing != author.facing
+        {
+            return Err("stair socket does not match registered room opening");
+        }
+        let (dx, dy) = match socket.facing {
+            Facing::North => (0, -1),
+            Facing::South => (0, 1),
+            Facing::West => (-1, 0),
+            Facing::East => (1, 0),
+        };
+        let direction = if from { (dx, dy) } else { (-dx, -dy) };
+        if direction != tangent {
+            return Err("stair must depart and arrive along registered opening normals");
+        }
+        Ok(l.clone())
     };
+    if generated.supports.len() < 3 {
+        return Err("stair requires flat landings".into());
+    }
+    let tangent = |s: &StairStrip| (s.to.x.cmp(&s.from.x) as i64, s.to.y.cmp(&s.from.y) as i64);
+    let from = bind(generated.from, tangent(&generated.supports[0]), true)?;
+    let to = bind(
+        generated.to,
+        tangent(generated.supports.last().unwrap()),
+        false,
+    )?;
     BakedStair::bake(
         map,
         StairProposal {
             id: generated.id,
-            from: bind(generated.from, from_surface),
-            to: bind(generated.to, to_surface),
+            from,
+            to,
             supports: generated.supports,
             headroom_milli: generated.headroom_milli,
         },
+        limits,
     )
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct BakeLimits {
+    /// Value from the selected server movement profile, never the proposal.
+    pub max_grade_permille: u16,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Facing {
+    North,
+    South,
+    East,
+    West,
+}
+
+#[derive(Clone, Debug)]
+pub struct RegisteredSocket {
+    pub landing: Landing,
+    pub facing: Facing,
 }
 
 #[derive(Deserialize)]
@@ -333,4 +398,5 @@ struct GeneratedSocket {
     floor_id: String,
     socket_id: String,
     position_milli: Point,
+    facing: Facing,
 }

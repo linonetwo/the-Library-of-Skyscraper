@@ -1,7 +1,7 @@
 use serde_json::Value;
 use skyscraper_arena_server::tower::{
     asset::{Solid, TowerMap},
-    stairs::{BakedStair, bake_generated_stair},
+    stairs::{BakeLimits, BakedStair, Facing, Landing, RegisteredSocket, bake_generated_stair},
 };
 const SOURCE: &str = include_str!("fixtures/generated-north-stair.json");
 
@@ -47,12 +47,43 @@ fn geometries() -> (TowerMap, Value) {
     (map, generated["stair"].clone())
 }
 
+// Trusted records are derived from selected room sockets, independently
+// of the connection proposal. Only the support surface ID is baked here.
+fn sockets() -> Vec<RegisteredSocket> {
+    let generated: Value = serde_json::from_str(SOURCE).unwrap();
+    generated["rooms"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|room| {
+            let socket = &room["socket"];
+            let room_id = room["id"].as_str().unwrap();
+            let num = |axis: &str| socket[axis].as_i64().unwrap();
+            RegisteredSocket {
+                facing: serde_json::from_value::<Facing>(socket["facing"].clone()).unwrap(),
+                landing: Landing {
+                    socket_id: socket["id"].as_str().unwrap().into(),
+                    floor_id: room["floorId"].as_str().unwrap().into(),
+                    room_id: room_id.into(),
+                    surface_id: format!("{room_id}/slab"),
+                    point: skyscraper_arena_server::tower::asset::Point {
+                        x: num("x") * 1000,
+                        y: num("y") * 1000,
+                        z: num("z"),
+                    },
+                },
+            }
+        })
+        .collect()
+}
 fn bake(map: &TowerMap, stair: Value) -> Result<BakedStair, String> {
     bake_generated_stair(
         map,
         serde_json::from_value(stair).unwrap(),
-        format!("{}/slab", map.rooms[0].id),
-        format!("{}/slab", map.rooms[1].id),
+        &sockets(),
+        BakeLimits {
+            max_grade_permille: 250,
+        },
     )
 }
 
@@ -95,4 +126,35 @@ fn refuses_a_blocked_sweep_or_an_unsupported_landing() {
     map.solids.clear();
     map.surfaces[1].cells_or_strip.retain(|r| r.v != 4);
     assert!(bake(&map, stair).unwrap_err().contains("legal landings"));
+}
+
+#[test]
+fn only_registered_socket_normals_and_approved_grades_can_bake() {
+    let (map, stair) = geometries();
+    let mut invalid = stair.clone();
+    invalid["from"]["socketId"] = serde_json::json!("not-a-socket");
+    assert!(bake(&map, invalid).unwrap_err().contains("unregistered"));
+    let mut invalid = stair.clone();
+    invalid["from"]["facing"] = serde_json::json!("south");
+    assert!(
+        bake(&map, invalid)
+            .unwrap_err()
+            .contains("registered room opening")
+    );
+
+    let mut invalid = stair.clone();
+    invalid["centerlineMilli"][1]["y"] = serde_json::json!(6000);
+    invalid["supports"][0]["to"]["y"] = serde_json::json!(6000);
+    invalid["supports"][1]["from"]["y"] = serde_json::json!(6000);
+    assert!(bake(&map, invalid).unwrap_err().contains("opening normals"));
+
+    let result = bake_generated_stair(
+        &map,
+        serde_json::from_value(stair).unwrap(),
+        &sockets(),
+        BakeLimits {
+            max_grade_permille: 199,
+        },
+    );
+    assert!(result.unwrap_err().contains("grade exceeds"));
 }
