@@ -1,3 +1,5 @@
+import {isR2Direction} from "./r2Directions";
+import {loadSwRevision,supportsSwRevision,readyR2Textures,r2Layers,type R2Direction} from "./swDollRevision";
 import {sampleMobilityPose} from "./mobilityPose";
 import expeditionConfig from "../../shared/first-expedition.json";
 import { DollRenderer, type DollTextures } from "./DollRenderer";
@@ -17,10 +19,11 @@ export class ActorView {
   readonly node = new Container();
   readonly motion: ActorMotion;
   mobility?: {previous?:Actor;current:Actor;snap:boolean;tick:number};
-  samplePose?: "NE" | "SW";
+  samplePose?: "NE" | R2Direction;
   sampleWalk = false;
   assetSet?: LoadedAssetSet;
   dollAppearance?: DollAppearance;
+  private swTextures?: Record<string,import("pixi.js").Texture>;
   private dollRenderer: DollRenderer;
   private doll: Container;
   private shadow = new Graphics()
@@ -57,6 +60,7 @@ export class ActorView {
     assets?: WorldAssets,
   ) {
     this.actor = actor;
+    if (window.location.pathname === "/camera-sample" && new URLSearchParams(window.location.search).get("dollRevision") === "r2") void loadSwRevision().then(textures=>{this.swTextures=textures;}).catch(()=>{});
     this.motion = new ActorMotion(position);
     this.dollRenderer = new DollRenderer(textures, assets);
     this.doll = this.dollRenderer.node;
@@ -228,7 +232,7 @@ export class ActorView {
       frame < released
         ? 1
         : 0);
-    const textures = this.dollRenderer.update(
+    let textures = this.dollRenderer.update(
       action,
       frame,
       selection?.direction ?? pose.direction,
@@ -236,6 +240,14 @@ export class ActorView {
       cargo,
       registration,
     );
+    if(this.samplePose && window.location.pathname === "/camera-sample" && new URLSearchParams(window.location.search).get("dollRevision") === "r2") this.swTextures = isR2Direction(this.samplePose)?readyR2Textures[this.samplePose]:undefined;
+    const wardrobe=this.dollAppearance??this.actor.appearance;
+    let renderBranch = "registered-animation";
+    if(this.swTextures&&this.samplePose&&supportsSwRevision(action,this.samplePose??selection?.direction??pose.direction,pose.moving||this.sampleWalk,wardrobe,cargo)){
+      renderBranch = `${this.samplePose!.toLowerCase()}-r2-static-idle`;
+      textures = r2Layers(this.samplePose as R2Direction,wardrobe.hair==='ivory'?'bob':wardrobe.hair==='midnight'?'bun':'none',wardrobe.outfit==='scholar',this.dollAppearance?.r2Coat);
+      this.dollRenderer.updateStaticSW(this.swTextures,wardrobe.hair==='ivory'?'bob':wardrobe.hair==='midnight'?'bun':'none',wardrobe.outfit==='scholar',136/408,this.dollAppearance?.r2Coat);
+    }
     const anchor=(name:import("./registeredAnchors").DollAnchorName,anchorFrame=frame)=>registration&&this.dollRenderer.anchor(
       registration,selection?.direction??pose.direction,anchorFrame,name,pose,!!(this.dollAppearance??this.actor.appearance).weapon);
     const staffTip=anchor("staffTip");
@@ -267,6 +279,8 @@ export class ActorView {
       clipDirections: registration?.descriptor.directions,
       motionDistanceMilli: pose.motionDistanceMilli,
       textures,
+      renderBranch,
+      renderedFacing:renderBranch.endsWith("r2-static-idle")?this.samplePose:selection?.direction??pose.direction,
     };
   }
 }

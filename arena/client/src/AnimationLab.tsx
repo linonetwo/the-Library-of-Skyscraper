@@ -1,3 +1,4 @@
+import SwDollLab from "./SwDollLab";
 import { useEffect, useRef, useState } from "react";
 import { AnimationLabCanvas } from "./AnimationLabCanvas";
 import { labDirections } from "./AnimationLabScene";
@@ -12,6 +13,7 @@ import type { Outfit } from "./types";
 import "./styles/animation-lab.css";
 const directionNames: Record<Direction, string> = { S:"正面",SW:"左前",W:"左侧",NW:"左后",N:"背面",NE:"右后",E:"右侧",SE:"右前" };
 export default function AnimationLab() {
+  if (["sw-r2","r2"].includes(new URLSearchParams(window.location.search).get("doll") ?? "")) return <SwDollLab />;
   const [definition, setDefinition] = useState<LoadedAssetSet>();
   const [clip, setClip] = useState<RegisteredDollClip>();
   const [action, setAction] = useState<Clip>("idle");
@@ -83,7 +85,7 @@ export default function AnimationLab() {
   const active = definition?.clips[action];
   const count = active?.timing.frameCount ?? 0;
   return <main className="lab">
-    <a href="/">← 返回竞技场</a>
+    <a href="/">← 返回竞技场</a> <a href="/doll-candidate">查看正面试衣候选 →</a>
     <header className="lab-heading"><small>THE ARCHIVE · CHARACTER ATELIER</small><h1>纸娃娃工坊</h1><p>与远征角色共用图集，逐帧查看方向与换装。</p></header>
     <div className="lab-workbench"><section className="lab-stage" aria-label="角色重点预览">
       <div className="lab-stage-caption">{labActionLabels[action]} · {directionNames[direction]}</div>

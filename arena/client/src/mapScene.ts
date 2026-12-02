@@ -13,7 +13,7 @@ export type MapProps = {
   /** Local viewer pause only; the recorded authority snapshot stays unchanged. */
   presentationPaused?: boolean;
   fixedCamera?: { center: { x: number; y: number }; scale: number };
-  samplePose?: "NE" | "SW";
+  samplePose?: "NE" | import("./r2Directions").R2Direction;
   assetSet?: import("./assetSetLoader").LoadedAssetSet;
   dollAppearance?: import("./walkLayers").DollAppearance;
   sampleWalk?: boolean;

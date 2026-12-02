@@ -1,0 +1,356 @@
+{
+  "version": 1,
+  "action": "idle",
+  "image": "atlas.png",
+  "size": {
+    "w": 650,
+    "h": 1443
+  },
+  "frames": {
+    "E/base": {
+      "source": "doll-e-r2/base.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 97,
+        "y": 25,
+        "w": 99,
+        "h": 414
+      },
+      "frame": {
+        "x": 2,
+        "y": 2,
+        "w": 99,
+        "h": 414
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "E/hair-bob": {
+      "source": "doll-e-r2/hair-bob.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 87,
+        "y": 16,
+        "w": 119,
+        "h": 109
+      },
+      "frame": {
+        "x": 105,
+        "y": 2,
+        "w": 119,
+        "h": 109
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "E/hair-bun": {
+      "source": "doll-e-r2/hair-bun.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 64,
+        "y": 18,
+        "w": 134,
+        "h": 115
+      },
+      "frame": {
+        "x": 228,
+        "y": 2,
+        "w": 134,
+        "h": 115
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "E/mantle": {
+      "source": "doll-e-r2/mantle.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 93,
+        "y": 113,
+        "w": 110,
+        "h": 107
+      },
+      "frame": {
+        "x": 366,
+        "y": 2,
+        "w": 110,
+        "h": 107
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "SE/base": {
+      "source": "doll-se-r2/base.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 72,
+        "y": 20,
+        "w": 145,
+        "h": 425
+      },
+      "frame": {
+        "x": 480,
+        "y": 2,
+        "w": 145,
+        "h": 425
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "SE/hair-bob": {
+      "source": "doll-se-r2/hair-bob.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 78,
+        "y": 12,
+        "w": 145,
+        "h": 125
+      },
+      "frame": {
+        "x": 2,
+        "y": 431,
+        "w": 145,
+        "h": 125
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "SE/hair-bun": {
+      "source": "doll-se-r2/hair-bun.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 66,
+        "y": 13,
+        "w": 153,
+        "h": 122
+      },
+      "frame": {
+        "x": 151,
+        "y": 431,
+        "w": 153,
+        "h": 122
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "SE/mantle": {
+      "source": "doll-se-r2/mantle.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 80,
+        "y": 102,
+        "w": 137,
+        "h": 116
+      },
+      "frame": {
+        "x": 308,
+        "y": 431,
+        "w": 137,
+        "h": 116
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "SW/base": {
+      "source": "doll-sw-r2/base.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 105,
+        "y": 23,
+        "w": 141,
+        "h": 421
+      },
+      "frame": {
+        "x": 449,
+        "y": 431,
+        "w": 141,
+        "h": 421
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "SW/hair-bob": {
+      "source": "doll-sw-r2/hair-bob.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 82,
+        "y": 15,
+        "w": 150,
+        "h": 118
+      },
+      "frame": {
+        "x": 2,
+        "y": 856,
+        "w": 150,
+        "h": 118
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "SW/hair-bun": {
+      "source": "doll-sw-r2/hair-bun.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 102,
+        "y": 16,
+        "w": 155,
+        "h": 104
+      },
+      "frame": {
+        "x": 156,
+        "y": 856,
+        "w": 155,
+        "h": 104
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "SW/mantle": {
+      "source": "doll-sw-r2/mantle.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 114,
+        "y": 107,
+        "w": 133,
+        "h": 103
+      },
+      "frame": {
+        "x": 315,
+        "y": 856,
+        "w": 133,
+        "h": 103
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "SW/body": {
+      "source": "doll-sw-r2/body.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 105,
+        "y": 23,
+        "w": 132,
+        "h": 421
+      },
+      "frame": {
+        "x": 452,
+        "y": 856,
+        "w": 132,
+        "h": 421
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "SW/coat-ink": {
+      "source": "doll-sw-r2/coat-ink.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 116,
+        "y": 103,
+        "w": 130,
+        "h": 156
+      },
+      "frame": {
+        "x": 2,
+        "y": 1281,
+        "w": 130,
+        "h": 156
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "SW/coat-field": {
+      "source": "doll-sw-r2/coat-field.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 99,
+        "y": 103,
+        "w": 148,
+        "h": 160
+      },
+      "frame": {
+        "x": 136,
+        "y": 1281,
+        "w": 148,
+        "h": 160
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    }
+  }
+}

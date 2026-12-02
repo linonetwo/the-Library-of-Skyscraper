@@ -1,0 +1,10 @@
+const fs=require('node:fs'),path=require('node:path');
+const {createRequire}=require('node:module');
+const {chromium}=createRequire(path.resolve(__dirname,'../../../e2e/package.json'))('playwright-core');
+(async()=>{let dir=__dirname,out=path.join(dir,'registered');fs.mkdirSync(out,{recursive:true});const names=['base','hair-bob','hair-bun','mantle'];const src=names.map(n=>'data:image/png;base64,'+fs.readFileSync(path.join(dir,n+'.png')).toString('base64'));const browser=await chromium.launch({args:['--no-sandbox']});const page=await browser.newPage();
+const imgs=await page.evaluate(async(src)=>{const inputs=await Promise.all(src.map(s=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.src=s})));const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+const layers=inputs.map((im,k)=>{let a=canvas(360,480),c=a.getContext('2d');c.imageSmoothingQuality='high';
+c.translate(96,23);c.scale(.51,.502);const placements=[[0,0,197,828],[-19,-14,235,204],[-64,-12,264,217],[-6,162,217,220]];c.drawImage(im,...placements[k]);
+if(k===3){c.globalCompositeOperation='destination-out';c.beginPath();c.moveTo(-20,-20);c.lineTo(240,-20);c.lineTo(240,185);c.lineTo(147,185);c.lineTo(118,181);c.lineTo(79,165);c.lineTo(57,162);c.lineTo(-20,150);c.closePath();c.fill()}let b=canvas(360,480),v=b.getContext('2d');v.imageSmoothingQuality='high';v.drawImage(a,0,0,360,116,0,0,360,123);v.drawImage(a,0,116,360,364,0,123,360,357);return b});
+let s=canvas(720,960),g=s.getContext('2d');for(let j=0;j<4;j++){let x=j%2*360,y=(j>>1)*480;g.fillStyle=j%2?'#c8bba5':'#d4c9b7';g.fillRect(x,y,360,480);g.drawImage(layers[0],x,y);if(j>=2)g.drawImage(layers[3],x,y);g.drawImage(layers[1+j%2],x,y)}return [...layers,s].map(c=>c.toDataURL().split(',')[1])},src);
+[...names,'contact'].forEach((n,k)=>fs.writeFileSync(path.join(out,n+'.png'),Buffer.from(imgs[k],'base64')));await browser.close()})().catch(e=>{console.error(e);process.exit(1)});

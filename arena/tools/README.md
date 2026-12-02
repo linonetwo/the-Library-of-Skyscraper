@@ -95,6 +95,13 @@ operation indexes, so resets with repeated ticks remain unambiguous.
 `setWorkshopHair {hair: ivory|midnight}`、`setWorkshopLayer {layer: outfit|hair|weapon, visible: boolean}`。
 所有操作驱动可见控件；播放和暂停可重复调用。`Page.getState.workshop` 返回动作、方向、
 从0开始的帧号、帧数、速度、播放状态、外观与图层显隐、加载状态和错误；离开工坊后为 null。
+
+四头身试衣通过同一个 `Input.action` 进入。依次调用
+`{"type":"openFitting","direction":"SW"}`、`{"type":"dressFitting","hair":"bun","mantle":false}`。
+`Page.getState.workshop` 此时返回 `study: "fitting"`、已交付的 `directions`、实际绘出的衣发/披肩和 `coatAvailable`。
+有上衣槽时，`{"type":"dressFitting","coat":"field"}` 单独换装（`ink` 为原制服）。
+`Page.captureScreenshot` 取当前画面，`returnToArena` 回到赛局首页。
+已开局时用 `openCharacterFitting` 从角色详情进入同页试衣；`dressFitting` 和读取状态的方式相同，`closeCharacterFitting` 回到同一局。
 `Page.captureScreenshot` 可直接捕获当前工坊。原竞技场换装动作保持原用途。
 
 真实 stdio 浏览器验证：`ARENA_BROWSER=1 node --test ../tests/workshop-browser.test.mjs`。

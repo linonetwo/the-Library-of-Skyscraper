@@ -1,3 +1,5 @@
+import {r2Directions,r2DirectionMetadata,initialR2Direction,initialR2Coat,supportsR2Coats} from "./r2Directions";
+import {loadSwRevision} from "./swDollRevision";
 import { useEffect, useState } from "react";
 import MapCanvas from "./MapCanvas";
 import { project } from "./isoGeometry";
@@ -8,6 +10,7 @@ import type { Clip } from "./animationCatalog";
 import { clipDuration } from "./animationTiming";
 import type { SampleStudy } from "./sampleAssets";
 const tickMs = 1;
+const swRevision = new URLSearchParams(window.location.search).get("dollRevision") === "r2";
 const labels: Partial<Record<Clip, string>> = {
   idle: "呼吸待机",
   walk: "行走",
@@ -18,14 +21,15 @@ const labels: Partial<Record<Clip, string>> = {
 const speed = 1.5;
 /** Independent art prototype, sharing the real scene, doll sprites and motion resolver. */
 export default function CameraSample() {
+  const [coat,setCoat]=useState<"ink"|"field">(()=>initialR2Coat(window.location.search));
   const [variant, setVariant] = useState<"four" | "sixteen">("sixteen");
-  const [direction, setDirection] = useState<"NE" | "SW">("SW");
-  const [outfit, setOutfit] = useState<DollAppearance["outfit"]>("none");
-  const [hair, setHair] = useState<DollAppearance["hair"]>("none");
+  const [direction, setDirection] = useState<"NE" | import("./r2Directions").R2Direction>(()=>initialR2Direction(window.location.search));
+  const [outfit, setOutfit] = useState<DollAppearance["outfit"]>(swRevision?"scholar":"none");
+  const [hair, setHair] = useState<DollAppearance["hair"]>(swRevision?"ivory":"none");
   const [weapon, setWeapon] = useState(false),
     [cargo, setCargo] = useState(false),
-    [walk, setWalk] = useState(true);
-  const [action, setAction] = useState<Clip>("walk");
+    [walk, setWalk] = useState(!swRevision);
+  const [action, setAction] = useState<Clip>(swRevision?"idle":"walk");
   const [tick, setTick] = useState(0),
     [moving, setMoving] = useState(false);
   const [loaded, setLoaded] = useState<{
@@ -39,6 +43,7 @@ export default function CameraSample() {
     let disposed = false;
     void loadSampleDefinition(variant)
       .then(async (study) => {
+        if(swRevision) await Promise.all(r2Directions.map(loadSwRevision));
         const appearance = { outfit, hair, weapon };
         await loadSampleLayers(study, appearance, cargo, action);
         if (!disposed) setLoaded({ variant, study, action, appearance });
@@ -101,9 +106,9 @@ export default function CameraSample() {
         key={variant}
         snapshot={snapshot}
         fixedCamera={{ center: project(0, length / 2), scale: 1 }}
-        samplePose={direction}
+        samplePose={swRevision && (moving || actualAction !== "idle") ? undefined : direction}
         assetSet={study.set}
-        dollAppearance={loaded.appearance}
+        dollAppearance={{...loaded.appearance,r2Coat:coat}}
         sampleWalk={actualAction === "walk" && walk && tick < totalTicks}
         selected="camera-pose"
         selectedRoom={null}
@@ -116,7 +121,7 @@ export default function CameraSample() {
         className="game-top"
         style={{ zIndex: 30, flexWrap: "wrap", justifyContent: "flex-start" }}
       >
-        <strong>相机样板 · 动作候选（未批准）</strong>
+        <label>上衣 <select aria-label="R2样板上衣" disabled={!swRevision||!supportsR2Coats(direction)} value={supportsR2Coats(direction)?coat:"legacy"} onChange={e=>setCoat(e.target.value as typeof coat)}>{!supportsR2Coats(direction)&&<option value="legacy">旧款上衣</option>}<option value="ink">墨衣</option><option value="field">行装</option></select></label><label>预览方向 <select aria-label="R2预览方向" value={direction} onChange={e=>{setMoving(false);setDirection(e.target.value as typeof direction);}}>{r2Directions.map(d=><option key={d} value={d}>{r2DirectionMetadata[d].name}</option>)}<option value="NE">右后 NE（旧样板）</option></select></label><strong>相机样板 · 动作候选（未批准）{swRevision&&` · R2仅${r2Directions.join("/")}静止空闲/无武器；其他姿态沿用旧样板`}</strong>
         <label>
           步态样板{" "}
           <select
