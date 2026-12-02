@@ -18,3 +18,12 @@ test('BFS returns actual edges and shortest room chain', async()=>{
  assert.deepEqual(result.rooms,['F0/room-0','F0/room-2','F0/room-3']);
  assert.equal(result.links.length,2);assert.equal(route(p,'F1','F1/room-0','F1/room-3'),null);
 });
+
+test('generated browser script parses and initializes floor controls', async()=>{
+ const vm=await import('node:vm');
+ const p=proposal([]);p.rooms=[{id:'F0/room-0/w12',floorId:'F0',bounds:[0,0,1,1]}];
+ const html=render(p,p);const script=html.match(/<script>([\s\S]*)<\/script>/)[1];
+ const elements=new Map();function element(id){if(!elements.has(id))elements.set(id,{children:[],append(x){this.children.push(x)},setAttribute(){},innerHTML:'',value:'',textContent:''});return elements.get(id)}
+ const document={getElementById:element,querySelectorAll:()=>element('floors').children,createElement:()=>({setAttribute(){}})};
+ new vm.Script(script).runInNewContext({document});assert.equal(element('floors').children.length,6);
+});
