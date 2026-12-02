@@ -11,10 +11,10 @@ use std::{
 #[serde(untagged)]
 enum SavedSession {
     Current {
-        checkpoint: SessionCheckpoint,
+        checkpoint: Box<SessionCheckpoint>,
     },
     Legacy {
-        replay: Replay,
+        replay: Box<Replay>,
         tokens: BTreeMap<String, String>,
     },
 }
@@ -22,7 +22,7 @@ enum SavedSession {
 impl SavedSession {
     fn restore(self) -> Result<Session, String> {
         match self {
-            Self::Current { checkpoint } => Session::from_checkpoint(checkpoint),
+            Self::Current { checkpoint } => Session::from_checkpoint(*checkpoint),
             Self::Legacy { replay, tokens } => {
                 let mut session = Session::from_replay(&replay)?;
                 session.tokens = tokens;
@@ -67,7 +67,7 @@ impl Persistence {
 
     pub fn save(&self, session: &mut Session) -> io::Result<()> {
         let saved = SavedSession::Current {
-            checkpoint: session.checkpoint(),
+            checkpoint: Box::new(session.checkpoint()),
         };
         let bytes = serde_json::to_vec(&saved)?;
         let path = self.directory.join(format!("{}.json", session.id));
