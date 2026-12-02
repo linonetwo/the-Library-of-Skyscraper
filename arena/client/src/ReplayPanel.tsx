@@ -36,6 +36,7 @@ export default function ReplayPanel({ session, onClose, target, operationTarget 
           {target && <p role="status">{replay.eventLocated
             ? `已定位事件 #${target.event.id} · T${target.event.tick} · ${target.event.message}`
             : `录制中未找到事件 #${target.event.id} · T${target.event.tick}；可用录制范围：操作 ${replay.timeline.frames[0]?.operationIndex}–${replay.timeline.frames.at(-1)?.operationIndex}，T${replay.timeline.frames[0]?.tick}–T${replay.timeline.frames.at(-1)?.tick}（按操作顺序，可能含重置）。可继续正常播放。`}</p>}
+          <p>初始视角：全图总览 · 选择本人单位后跟随</p>
           <div style={{display:"flex", gap:8, flexWrap:"wrap", margin:"12px 0"}}>
             <label>本帧本人单位 <select aria-label="回放本人单位" value={ownSelected ?? ""} onChange={event => focusActor(event.target.value)}>
               <option value="" disabled>选择单位跟随</option>
@@ -55,6 +56,7 @@ export default function ReplayPanel({ session, onClose, target, operationTarget 
               setSelectedRoom(id);
               if (frame.snapshot.rooms.some(room => room.id === id)) setFocusIntent(old => ({kind:"room",id,revision:(old?.revision??0)+1}));
             }}>操作 {claim.operationIndex} · T{claim.event.tick} · {replay.timeline!.frames[claim.index].snapshot.rooms.find(room => room.id === claim.event.tactical!.targetId)?.name ?? "历史房间缺失"} · {({applied:"争夺指令已接受",started:"开始争夺",contested:"争夺中",captured:"占领完成",progress:"占领推进",rejected:"争夺被拒绝",approaching:"接近争点",reset:"争夺进度重置",interrupted:"争夺中断"} as Record<string,string>)[claim.event.tactical!.phase] ?? "争夺记录"}</button>)}
+            {!showAllClaims && claims.length > 0 && claims.every(claim => claim.event.tactical?.phase === "progress") && <p>此录制只有推进记录；勾选“显示全部录制进度”查看。</p>}
             {!claims.length && <p>录制中没有 claim 争点事件</p>}
           </details>
           {selectedRoom && !snapshot?.rooms.some(room => room.id === selectedRoom) && <p role="status">目标房间在本帧缺失：{selectedRoom}</p>}
