@@ -1,5 +1,5 @@
 # R2 静态图层图集
 
-在本目录执行 `npm ci && npm test && npm run build`（Node.js，依赖锁定的 pngjs 7.0.0）。输入为客户端 `doll-e-r2` 与 `doll-sw-r2` 的 idle 四个透明图层。输出 `arena/client/public/assets/doll-r2-atlas/atlas.png` 和 `atlas.json`；顺序固定，逐层按非零 alpha 裁剪并竖排。
+在本目录执行 `npm ci && npm test && npm run build`（Node.js，依赖锁定的 pngjs 7.0.0）。输入为客户端 `doll-e-r2` 与 `doll-sw-r2` 的 idle 四个透明图层。输出 `arena/client/public/assets/doll-r2-atlas/atlas.png` 和 `atlas.json`；顺序固定，逐层按非零 alpha 裁剪并确定性 shelf 排列，每帧外扩一像素边缘颜色，外侧再留一像素透明间隔。
 
-JSON 的 `frames` 按 `方向/图层` 索引；`sourceSize` 是原始画布，`trim` 是原画布内裁剪矩形，`frame` 是图集中矩形，`pivot` 是原画布坐标的公共脚点。复原时把图集 frame 拷贝到透明 sourceSize 画布的 trim 左上角。测试对八层逐字节比对重建结果，并检查重复打包一致。该图集只覆盖现有 E/SW idle，不表示其他方向或动画已制作。
+JSON 的 `frames` 按 `方向/图层` 索引；`sourceSize` 是原始画布，`trim` 是原画布内裁剪矩形，`frame` 是图集中矩形，`pivot` 是原画布坐标的公共脚点。复原时把图集 frame 拷贝到透明 sourceSize 画布的 trim 左上角。测试对八层逐字节比对重建结果，并检查挤色、透明间隔及重复打包一致。该图集只覆盖现有 E/SW idle，不表示其他方向或动画已制作。

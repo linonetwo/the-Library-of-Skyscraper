@@ -10,8 +10,17 @@ export async function build(){
   if(maxX<0)throw Error(`Empty layer: ${source}`);
   items.push({direction,layer,source,image,trim:{x:minX,y:minY,w:maxX-minX+1,h:maxY-minY+1}});
  }
- const width=Math.max(...items.map(i=>i.trim.w)),height=items.reduce((sum,i)=>sum+i.trim.h,0),atlas=new PNG({width,height});let y=0;
- const frames={};for(const i of items){const t=i.trim;PNG.bitblt(i.image,atlas,t.x,t.y,t.w,t.h,0,y);frames[`${i.direction}/${i.layer}`]={source:i.source,sourceSize:{w:i.image.width,h:i.image.height},trim:t,frame:{x:0,y,w:t.w,h:t.h},pivot:{x:152,y:408}};y+=t.h;}
+ // Stable shelf packing: one extruded pixel and one transparent gutter on all sides.
+ const area=items.reduce((sum,i)=>sum+(i.trim.w+4)*(i.trim.h+4),0);
+ const width=Math.max(Math.max(...items.map(i=>i.trim.w+4)),Math.ceil(Math.sqrt(area)));
+ let x=0,y=0,rowHeight=0;
+ for(const i of items){const w=i.trim.w+4,h=i.trim.h+4;if(x+w>width){x=0;y+=rowHeight;rowHeight=0}i.placement={x:x+2,y:y+2};x+=w;rowHeight=Math.max(rowHeight,h)}
+ const height=y+rowHeight,atlas=new PNG({width,height});
+ const frames={};for(const i of items){const t=i.trim,p=i.placement;PNG.bitblt(i.image,atlas,t.x,t.y,t.w,t.h,p.x,p.y);
+  for(let dy=-1;dy<=t.h;dy++)for(let dx=-1;dx<=t.w;dx++){if(dx>=0&&dx<t.w&&dy>=0&&dy<t.h)continue;const sx=t.x+Math.max(0,Math.min(t.w-1,dx)),sy=t.y+Math.max(0,Math.min(t.h-1,dy));const from=(sy*i.image.width+sx)*4,to=((p.y+dy)*width+p.x+dx)*4;i.image.data.copy(atlas.data,to,from,from+4)}
+  frames[`${i.direction}/${i.layer}`]={source:i.source,sourceSize:{w:i.image.width,h:i.image.height},trim:t,frame:{x:p.x,y:p.y,w:t.w,h:t.h},pivot:{x:152,y:408}};
+ }
+
  return {png:PNG.sync.write(atlas,{colorType:6,inputColorType:6}),metadata:{version:1,action:'idle',image:'atlas.png',size:{w:width,h:height},frames}};
 }
 export async function write(){const {png,metadata}=await build(),dir=new URL('doll-r2-atlas/',root);await mkdir(dir,{recursive:true});await writeFile(new URL('atlas.png',dir),png);await writeFile(new URL('atlas.json',dir),JSON.stringify(metadata,null,2)+'\n');}
