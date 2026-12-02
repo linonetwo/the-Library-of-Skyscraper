@@ -14,12 +14,14 @@ const field=make(),src=read('field-original.png');const [u,v,w]=[[75,965],[989,1
 const cross=(x,y,U,V)=>x*V-y*U,det=cross(b[0]-a[0],b[1]-a[1],c[0]-a[0],c[1]-a[1]);
 for(let y=0;y<480;y++)for(let x=0;x<360;x++){let acc=[0,0,0,0];for(let yy=0;yy<4;yy++)for(let xx=0;xx<4;xx++){
 const X=x+(xx+.5)/4,Y=y+(yy+.5)/4;if(inside(X,Y,head)&&base.data[4*(x+y*360)+3]>16)continue;
-const s=cross(X-a[0],Y-a[1],c[0]-a[0],c[1]-a[1])/det,t=cross(b[0]-a[0],b[1]-a[1],X-a[0],Y-a[1])/det;
+const cuffLock=1-Math.exp(-((X-117)**2)/320-((Y-211)**2)/190);
+const widthFactor=1+.19*Math.exp(-((Y-197)**2)/1250)*cuffLock,fitX=168+(X-168)/widthFactor;
+const s=cross(fitX-a[0],Y-a[1],c[0]-a[0],c[1]-a[1])/det,t=cross(b[0]-a[0],b[1]-a[1],fitX-a[0],Y-a[1])/det;
 const sx=Math.floor(u[0]+s*(v[0]-u[0])+t*(w[0]-u[0])),sy=Math.floor(u[1]+s*(v[1]-u[1])+t*(w[1]-u[1]));if(sx<0||sy<0||sx>=src.width||sy>=src.height)continue;let j=4*(sx+sy*src.width),alpha=src.data[j+3]/255;for(let k=0;k<3;k++)acc[k]+=src.data[j+k]*alpha;acc[3]+=alpha}
 if(acc[3]){let j=4*(x+y*360);for(let k=0;k<3;k++)field.data[j+k]=Math.round(acc[k]/acc[3]);field.data[j+3]=Math.round(acc[3]/16*255)}}
-// Newly exposed trouser waist behind the shorter field hem: borrow opaque trouser pixels
-// from directly below it; store only newly exposed geometry in the field garment.
-const waist=[[127,223],[135,212],[183,212],[201,222],[197,242],[176,252],[151,258],[124,246]];
-for(let y=211;y<260;y++)for(let x=122;x<203;x++){let j=4*(x+y*360);if(!inside(x+.5,y+.5,waist)||!ink.data[j+3]||body.data[j+3])continue;let donor=4*(Math.max(128,Math.min(194,x))+(265+Math.floor((y-211)/5))*360),f=field.data[j+3]/255;for(let k=0;k<3;k++)field.data[j+k]=Math.round(field.data[j+k]*f+body.data[donor+k]*(1-f));field.data[j+3]=255}
+// Full fitted teal underjacket, continuous from throat to both wrists and to the hips.
+// Its opaque coverage follows the original cut, not rectangular samples of trousers.
+for(let j=0;j<field.data.length;j+=4){let under=ink.data[j+3]/255;if(!under)continue;let f=field.data[j+3]/255,out=f+under*(1-f),v=.22*ink.data[j]+.55*ink.data[j+1]+.23*ink.data[j+2];
+let cloth=[13+.32*v,22+.44*v,25+.43*v];for(let k=0;k<3;k++)field.data[j+k]=Math.round((field.data[j+k]*f+cloth[k]*under*(1-f))/out);field.data[j+3]=Math.round(out*255)}
 write('registered/coat-field.png',field);
 const sheet=new PNG({width:720,height:480}),hair=read('../../sw-idle/registered/hair-bob.png');for(let y=0;y<480;y++)for(let x=0;x<720;x++){let j=4*((x%360)+y*360),i=4*(x+720*y),p=[211,202,186];for(let layer of [body,x<360?ink:field,hair]){let f=layer.data[j+3]/255;p=p.map((v,k)=>v*(1-f)+layer.data[j+k]*f)}for(let k=0;k<3;k++)sheet.data[i+k]=Math.round(p[k]);sheet.data[i+3]=255}write('contact.png',sheet);
