@@ -1,6 +1,6 @@
 import atlas from '../public/assets/doll-r2-atlas/atlas.json';
 /** Names may precede delivery; availability comes only from actual atlas frames. */
-export const r2DirectionMetadata={SW:{name:'左前 SW'},E:{name:'右侧 E'},N:{name:'背面 N'}} as const;
+export const r2DirectionMetadata={SW:{name:'左前 SW'},E:{name:'右侧 E'},SE:{name:'右前 SE'},N:{name:'背面 N'}} as const;
 export type R2Direction=keyof typeof r2DirectionMetadata;
 const frames:Record<string,unknown>=atlas.frames;
 export const r2Directions=(Object.keys(r2DirectionMetadata) as R2Direction[]).filter(direction=>['base','mantle','hair-bob','hair-bun'].every(layer=>`${direction}/${layer}` in frames));
