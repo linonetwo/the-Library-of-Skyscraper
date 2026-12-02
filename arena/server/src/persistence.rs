@@ -120,7 +120,7 @@ impl Persistence {
         let mut file = options.open(&pending)?;
         file.write_all(&bytes)?;
         file.sync_all()?;
-        fs::rename(pending, path)?;
+        fs::rename(pending, &path)?;
         #[cfg(unix)]
         if session.tower_map().is_some() {
             fs::File::open(&self.directory)?.sync_all()?;
@@ -178,7 +178,7 @@ impl Persistence {
         let value = serde_json::to_value(map)?;
         file.write_all(&canonical_bytes(&value).map_err(io::Error::other)?)?;
         file.sync_all()?;
-        fs::rename(pending, path)?;
+        fs::rename(pending, &path)?;
         #[cfg(unix)]
         fs::File::open(parent)?.sync_all()?;
         Ok(())
