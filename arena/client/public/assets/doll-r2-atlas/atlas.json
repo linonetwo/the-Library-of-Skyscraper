@@ -1,0 +1,195 @@
+{
+  "version": 1,
+  "action": "idle",
+  "image": "atlas.png",
+  "size": {
+    "w": 155,
+    "h": 1491
+  },
+  "frames": {
+    "E/base": {
+      "source": "doll-e-r2/base.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 97,
+        "y": 25,
+        "w": 99,
+        "h": 414
+      },
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 99,
+        "h": 414
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "E/hair-bob": {
+      "source": "doll-e-r2/hair-bob.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 87,
+        "y": 16,
+        "w": 119,
+        "h": 109
+      },
+      "frame": {
+        "x": 0,
+        "y": 414,
+        "w": 119,
+        "h": 109
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "E/hair-bun": {
+      "source": "doll-e-r2/hair-bun.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 64,
+        "y": 18,
+        "w": 134,
+        "h": 115
+      },
+      "frame": {
+        "x": 0,
+        "y": 523,
+        "w": 134,
+        "h": 115
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "E/mantle": {
+      "source": "doll-e-r2/mantle.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 93,
+        "y": 113,
+        "w": 110,
+        "h": 107
+      },
+      "frame": {
+        "x": 0,
+        "y": 638,
+        "w": 110,
+        "h": 107
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "SW/base": {
+      "source": "doll-sw-r2/base.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 105,
+        "y": 23,
+        "w": 141,
+        "h": 421
+      },
+      "frame": {
+        "x": 0,
+        "y": 745,
+        "w": 141,
+        "h": 421
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "SW/hair-bob": {
+      "source": "doll-sw-r2/hair-bob.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 82,
+        "y": 15,
+        "w": 150,
+        "h": 118
+      },
+      "frame": {
+        "x": 0,
+        "y": 1166,
+        "w": 150,
+        "h": 118
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "SW/hair-bun": {
+      "source": "doll-sw-r2/hair-bun.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 102,
+        "y": 16,
+        "w": 155,
+        "h": 104
+      },
+      "frame": {
+        "x": 0,
+        "y": 1284,
+        "w": 155,
+        "h": 104
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    },
+    "SW/mantle": {
+      "source": "doll-sw-r2/mantle.png",
+      "sourceSize": {
+        "w": 360,
+        "h": 480
+      },
+      "trim": {
+        "x": 114,
+        "y": 107,
+        "w": 133,
+        "h": 103
+      },
+      "frame": {
+        "x": 0,
+        "y": 1388,
+        "w": 133,
+        "h": 103
+      },
+      "pivot": {
+        "x": 152,
+        "y": 408
+      }
+    }
+  }
+}
