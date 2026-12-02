@@ -1,10 +1,16 @@
-import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {PNG} from 'pngjs';
 const root=new URL('../../../client/public/assets/',import.meta.url);
-export async function build(){
- const items=[];for(const direction of ['E','SW'])for(const layer of ['base','hair-bob','hair-bun','mantle']){
-  const source=`doll-${direction.toLowerCase()}-r2/${layer}.png`, image=PNG.sync.read(await readFile(new URL(source,root)));
+export const directionOrder=['E','SE','S','SW','W','NW','N','NE'];
+export const layers=['base','hair-bob','hair-bun','mantle'];
+export async function build(assetRoot=root){
+ const entries=await readdir(assetRoot,{withFileTypes:true});
+ const names=new Set(entries.filter(e=>e.isDirectory()).map(e=>e.name));
+ const directions=directionOrder.filter(d=>names.has(`doll-${d.toLowerCase()}-r2`));
+ if(!directions.length)throw Error('No R2 direction directories');
+ const items=[];for(const direction of directions)for(const layer of layers){
+  const source=`doll-${direction.toLowerCase()}-r2/${layer}.png`, image=PNG.sync.read(await readFile(new URL(source,assetRoot)));
   let minX=image.width,minY=image.height,maxX=-1,maxY=-1;
   for(let y=0;y<image.height;y++)for(let x=0;x<image.width;x++)if(image.data[(y*image.width+x)*4+3]){minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y)}
   if(maxX<0)throw Error(`Empty layer: ${source}`);

@@ -5,15 +5,13 @@ on:
     paths:
       - '.github/workflows/arena-r2-atlas.yml'
       - 'arena/art/tools/r2-atlas/**'
-      - 'arena/client/public/assets/doll-e-r2/**'
-      - 'arena/client/public/assets/doll-sw-r2/**'
+      - 'arena/client/public/assets/doll-*-r2/**'
       - 'arena/client/public/assets/doll-r2-atlas/**'
   push:
     paths:
       - '.github/workflows/arena-r2-atlas.yml'
       - 'arena/art/tools/r2-atlas/**'
-      - 'arena/client/public/assets/doll-e-r2/**'
-      - 'arena/client/public/assets/doll-sw-r2/**'
+      - 'arena/client/public/assets/doll-*-r2/**'
       - 'arena/client/public/assets/doll-r2-atlas/**'
 
 permissions:
