@@ -11,11 +11,12 @@ export default function ReplayPanel({ session, onClose, target, operationTarget 
   const dialog = useDialog(onClose);
   const replay = useReplay(session, target, operationTarget);
   const [selected, setSelected] = useState<string | null>(null);
+  const [ownSelected, setOwnSelected] = useState<string | null>(null);
   const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
   const [focusIntent,setFocusIntent]=useState<import("./cameraController").FocusIntent>();
   const snapshot = replay.frame?.snapshot ?? null;
   const ownActors = snapshot?.actors.filter(actor => actor.owner === session.playerId) ?? [];
-  const focusActor = (id: string) => { setSelected(id); setSelectedRoom(null); setFocusIntent(old => ({kind:"actor", id, revision:(old?.revision ?? 0)+1})); };
+  const focusActor = (id: string) => { setOwnSelected(id); setSelected(id); setSelectedRoom(null); setFocusIntent(old => ({kind:"actor", id, revision:(old?.revision ?? 0)+1})); };
   const claims = useMemo(() => {
     return replayClaims(replay.timeline);
   }, [replay.timeline]);
@@ -35,12 +36,12 @@ export default function ReplayPanel({ session, onClose, target, operationTarget 
             ? `已定位事件 #${target.event.id} · T${target.event.tick} · ${target.event.message}`
             : `录制中未找到事件 #${target.event.id} · T${target.event.tick}；可用录制范围：操作 ${replay.timeline.frames[0]?.operationIndex}–${replay.timeline.frames.at(-1)?.operationIndex}，T${replay.timeline.frames[0]?.tick}–T${replay.timeline.frames.at(-1)?.tick}（按操作顺序，可能含重置）。可继续正常播放。`}</p>}
           <div style={{display:"flex", gap:8, flexWrap:"wrap", margin:"12px 0"}}>
-            <label>本帧本人单位 <select aria-label="回放本人单位" value={selected ?? ""} onChange={event => focusActor(event.target.value)}>
+            <label>本帧本人单位 <select aria-label="回放本人单位" value={ownSelected ?? ""} onChange={event => focusActor(event.target.value)}>
               <option value="" disabled>选择单位跟随</option>
-              {selected && !ownActors.some(actor => actor.id === selected) && <option value={selected}>{selected}（本帧不可用）</option>}
-              {ownActors.map(actor => <option key={actor.id} value={actor.id}>{actor.id} · {actor.role} · HP {actor.hp}</option>)}
+              {ownSelected && !ownActors.some(actor => actor.id === ownSelected) && <option value={ownSelected}>{ownSelected}（本帧不可用）</option>}
+              {ownActors.map(actor => <option key={actor.id} value={actor.id}>{actor.id} · {{scout:"探路员",gatherer:"采集员",guard:"守卫"}[actor.role]} · HP {actor.hp}</option>)}
             </select></label>
-            <button disabled={!selected || !snapshot?.actors.some(actor => actor.id === selected)} onClick={() => selected && focusActor(selected)}>恢复跟随所选单位</button>
+            <button disabled={!ownSelected || !ownActors.some(actor => actor.id === ownSelected)} onClick={() => ownSelected && focusActor(ownSelected)}>恢复跟随所选单位</button>
             {!ownActors.length && <span role="status">本帧没有本人单位</span>}
             {selected && !snapshot?.actors.some(actor => actor.id === selected) && <span role="status">所选单位在本帧缺失</span>}
           </div>
