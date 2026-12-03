@@ -33,10 +33,10 @@ export function useBehaviorWorkbench() {
     localStorage.setItem(historyKey, JSON.stringify(next));
     setHistory(next);
   };
-  const replaceProject = (project: RuleSourceProject, activeFile?: string) => {
+  const replaceProject = (project: RuleSourceProject, activeFile?: string, baseVersion?: string) => {
     saveHistory([...history, workbench.draft]);
-    if (activeFile) workbench.restoreDraft({ ...projectDraft(project), activeFile });
-    else workbench.loadProject(project);
+    if (activeFile) workbench.restoreDraft({ ...projectDraft(project, baseVersion), activeFile });
+    else workbench.loadProject(project, baseVersion);
   };
   const createPlan = (template: "expedition" | "logistics" = "expedition") =>
     replaceProject(

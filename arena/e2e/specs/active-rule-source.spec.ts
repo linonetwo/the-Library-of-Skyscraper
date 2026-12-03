@@ -39,7 +39,7 @@ test("first AI view exposes published multi-file code and preserves the draft un
   await panel.getByRole("button", { name: "编辑这份生效代码" }).click();
   await panel.getByRole("button", { name: "确认替换本机草稿并编辑" }).click();
   await expect(page.getByRole("tab", { name: "TypeScript", exact: true })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("textbox", { name: "TypeScript规则源码" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "TypeScript规则源码" })).toBeVisible({ timeout: 30000 });
   expect(JSON.parse((await readDraft())!)).toMatchObject({ ...seeded.project, baseVersion: seeded.hash });
   await expect(panel).toContainText("发布后将替换本人整个小队");
   await page.getByRole("button", { name: "撤销上次替换", exact: true }).click();

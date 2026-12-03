@@ -150,8 +150,7 @@ export default function BehaviorWorkbench({
     >
       {creationActions}
       <ActiveRuleSource busy={w.busy} onEdit={source => {
-        w.replaceProject(source.project);
-        w.loadProject(source.project, source.version.sourceHash);
+        w.replaceProject(source.project, undefined, source.version.sourceHash);
         setTab("source");
       }} />
       {tab !== "graph" && (
