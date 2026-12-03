@@ -1,4 +1,5 @@
 import SwDollLab from "./SwDollLab";
+import R3DollLab from "./R3DollLab";
 import { useEffect, useRef, useState } from "react";
 import { AnimationLabCanvas } from "./AnimationLabCanvas";
 import { labDirections } from "./AnimationLabScene";
@@ -13,6 +14,7 @@ import type { Outfit } from "./types";
 import "./styles/animation-lab.css";
 const directionNames: Record<Direction, string> = { S:"正面",SW:"左前",W:"左侧",NW:"左后",N:"背面",NE:"右后",E:"右侧",SE:"右前" };
 export default function AnimationLab() {
+  if (new URLSearchParams(window.location.search).get("doll") === "r3") return <R3DollLab />;
   if (["sw-r2","r2"].includes(new URLSearchParams(window.location.search).get("doll") ?? "")) return <SwDollLab />;
   const [definition, setDefinition] = useState<LoadedAssetSet>();
   const [clip, setClip] = useState<RegisteredDollClip>();

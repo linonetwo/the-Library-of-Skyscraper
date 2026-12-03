@@ -1,4 +1,5 @@
 import {isR2Direction} from "./r2Directions";
+import {readyR3Preview} from "./r3Preview";
 import {loadSwRevision,supportsSwRevision,readyR2Textures,r2Layers,type R2Direction} from "./swDollRevision";
 import {sampleMobilityPose} from "./mobilityPose";
 import expeditionConfig from "../../shared/first-expedition.json";
@@ -247,6 +248,17 @@ export class ActorView {
       renderBranch = `${this.samplePose!.toLowerCase()}-r2-static-idle`;
       textures = r2Layers(this.samplePose as R2Direction,wardrobe.hair==='ivory'?'bob':wardrobe.hair==='midnight'?'bun':'none',wardrobe.outfit==='scholar',this.dollAppearance?.r2Coat);
       this.dollRenderer.updateStaticSW(this.swTextures,wardrobe.hair==='ivory'?'bob':wardrobe.hair==='midnight'?'bun':'none',wardrobe.outfit==='scholar',136/408,this.dollAppearance?.r2Coat);
+    }
+    // Isolated camera art review only; never substitute a direction or live match pose.
+    if(window.location.pathname === "/camera-sample" && new URLSearchParams(window.location.search).get("dollRevision") === "r3" && readyR3Preview && action === "idle" && !pose.moving && !this.sampleWalk && !wardrobe.weapon && !cargo) {
+      const {manifest,textures: registered}=readyR3Preview;
+      const query=new URLSearchParams(window.location.search);
+      const hair=manifest.hair[Number(query.get("hair"))] ?? manifest.hair[0];
+      const top=manifest.tops[Number(query.get("top"))] ?? manifest.tops[0];
+      const ids=[manifest.base,top.id,hair.id];
+      this.dollRenderer.updateR3Preview(registered,ids,manifest.pivot,136/manifest.pivot[1]);
+      textures=ids.map(id=>`r3-preview:${id}`);
+      renderBranch="r3-front-static-review";
     }
     const anchor=(name:import("./registeredAnchors").DollAnchorName,anchorFrame=frame)=>registration&&this.dollRenderer.anchor(
       registration,selection?.direction??pose.direction,anchorFrame,name,pose,!!(this.dollAppearance??this.actor.appearance).weapon);
