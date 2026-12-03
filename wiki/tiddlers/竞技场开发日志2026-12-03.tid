@@ -1,10 +1,22 @@
 created: 20261202171103000
 creator: Codex
-modified: 20261203033500000
+modified: 20261203081100000
 modifier: Codex
 tags: 竞技场开发日志 竞技场目录：日报
 title: 竞技场开发日志2026-12-03
 type: text/vnd.tiddlywiki
+
+!! v0.8 · R3 四头身左前纸娃娃已在地图画出
+
+[img[竞技场2026-12-03四头身交领近察.jpg]]
+
+同一位巡书使站在世界坐标 (0,6)，左前静止。图为地图相机样板的两倍近察；[[正常游玩比例实拍|竞技场2026-12-03四头身交领游玩比例.jpg]]为同站位一倍镜头。[[亲自换装|http://localhost:5218/animation-lab?doll=r3]] · [[地图机位|http://localhost:5218/camera-sample?dollRevision=r3&hair=1&top=1]] · [[源件、图集和相机 PR248|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/248]]
+
+主美保留朝左前的笑眼，重新分配躯干与腿长；独立 Astra 复看组装估为约 3.8 头身。第一版绿衣露出底衫袖、短发压住远眼；肩袖遮挡和刘海修过后，又给短发补了太阳穴的覆盖。源画、配准脚本和导出层均已随 PR 保存。最终图集 460d3721。工坊实操四次：两种发型 × 两件衣服；地图读回同一身体、青绿交领和侧马尾的三个纹理键。近察此前仍按一倍绘制，修正固定相机后实际读回 scale=2。此项交付范围为 SW 静止；其余七向、跑跳攀爬、持物施法与装备遮挡按动作逐套接入。
+
+!! 编程玩法 · 找到当前正在指挥小队的源码
+
+[[AI 工作台 PR247|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/247]] 已合入主分支 4c25cc6。训练 → AI 模块编辑 →「战场正在运行什么？」可以逐个文件打开已发布的 TS，将其载入本机草稿，撤销替换或编辑后重新发布。Sol 实跑了两文件发布、修改、重发与推进赛局；独立 Astra 复跑看到小队按新规则移动。[[评审记录|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/247#issuecomment-7368330697]]
 
 !! v0.8 · R3 首轮：先改人物视线，再校四头身
 
@@ -14,7 +26,7 @@ type: text/vnd.tiddlywiki
 
 !! v0.8 · R2 联机实机基线
 
-[img[竞技场2026-12-03来宾实机行装.jpg]]
+[[来宾实机行装图|竞技场2026-12-03来宾实机行装.jpg]]
 
 上图来自第二个浏览器的来宾视角：正式地图中，房主控制的司书站定后穿青绿行装。[[联机绘制与回放 PR246|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/246]]连接权威上衣槽与可用的左前静止外观。这是先前 R2 的实机记录；R3 另列评审。[[R2 背向候选 PR245|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/245]]保留作历史对照。
 
