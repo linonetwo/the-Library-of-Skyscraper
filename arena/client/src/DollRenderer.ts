@@ -25,6 +25,17 @@ export class DollRenderer {
   ) {
     if (assets) this.cargo = new RegisteredCargo(this.node, assets);
   }
+  /** Preview-only registered layers: identical source canvas and ground pivot. */
+  updateR3Preview(textures:Record<string,Texture>, layers:string[], pivot:[number,number], scale=1) {
+    this.key = "r3-preview/" + layers.join("/");
+    while (this.sprites.length < layers.length) { const sprite = new Sprite(); this.node.addChild(sprite); this.sprites.push(sprite); }
+    this.sprites.forEach((sprite,i) => {
+      const id = layers[i]; sprite.visible = !!id;
+      if (!id) return;
+      sprite.texture = textures[id]; sprite.anchor.set(0);
+      sprite.position.set(-pivot[0]*scale,-pivot[1]*scale); sprite.scale.set(scale);
+    });
+  }
   /** Explicit single-pose SW candidate; no animation or direction fallback. */
   updateStaticSW(textures: Record<string, Texture>, hair: "bob"|"bun"|"none", mantle: boolean, renderScale = 1, coat: "ink"|"field" = "ink") {
     this.key = "static-sw-r2";
