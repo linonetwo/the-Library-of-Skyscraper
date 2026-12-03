@@ -7,7 +7,7 @@ import "./styles/active-rule-source.css";
 
 export function ActiveRuleSource({ busy, onEdit }: {
   busy: boolean;
-  onEdit: (source: RuleVersionSource) => void;
+  onEdit: (source: RuleVersionSource, file: string) => void;
 }) {
   const { session, player, actor } = useArena();
   const hash = player?.script?.sourceHash;
@@ -42,7 +42,7 @@ export function ActiveRuleSource({ busy, onEdit }: {
           <pre aria-label="当前生效 TypeScript"><code>{source.project.files[file]}</code></pre>
           <button disabled={busy} onClick={() => {
             if (!confirm) setConfirm(true);
-            else { onEdit(source); setConfirm(false); }
+            else { onEdit(source, file); setConfirm(false); }
           }}>{confirm ? "确认替换本机草稿并编辑" : "编辑这份生效代码"}</button>
           {confirm && <><span>将替换本机草稿，可通过「撤销上次替换」恢复；战场仍运行当前版本。</span>
             <button onClick={() => setConfirm(false)}>保留草稿</button></>}
