@@ -149,8 +149,8 @@ export default function BehaviorWorkbench({
       className={`script-workbench behavior-workbench ${tab === "graph" ? "graph-workbench" : ""}`}
     >
       {creationActions}
-      <ActiveRuleSource busy={w.busy} onEdit={source => {
-        w.replaceProject(source.project, undefined, source.version.sourceHash);
+      <ActiveRuleSource busy={w.busy} onEdit={(source, file) => {
+        w.replaceProject(source.project, file, source.version.sourceHash);
         setTab("source");
       }} />
       {tab !== "graph" && (
