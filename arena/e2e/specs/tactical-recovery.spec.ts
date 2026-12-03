@@ -117,13 +117,18 @@ test('paid heavy interruption, living recovery and continuous recorded poses', a
     observed.push({ index, operationIndex: timeline.frames[index].operationIndex, ...frame });
     if (!captured.has(frame.actor.animation)) {
       captured.add(frame.actor.animation);
-      await dialog.screenshot({ path: info.outputPath(`playing-${frame.actor.animation}-T${frame.authority.tick}.png`) });
+      // Playback continues while the screenshot is encoded; its visible HUD is the capture tick.
+      await dialog.screenshot({ path: info.outputPath(`playing-${frame.actor.animation}.png`) });
     }
     return index >= last;
   }, { timeout: 15000, intervals: [45] }).toBe(true);
   for (const animation of ['cast', 'down', 'recover']) expect(captured.has(animation), `Actually played ${animation}`).toBe(true);
-  expect(observed.find(f => f.actor.animation === 'down').authority.tick).toBe(recovery.startedTick);
-  expect(observed.find(f => f.actor.animation === 'recover').authority.tick).toBe(recovery.risingTick);
+  const downTick = observed.find(f => f.actor.animation === 'down').authority.tick;
+  const risingTick = observed.find(f => f.actor.animation === 'recover').authority.tick;
+  expect(downTick).toBeGreaterThanOrEqual(recovery.startedTick);
+  expect(downTick).toBeLessThan(recovery.risingTick);
+  expect(risingTick).toBeGreaterThanOrEqual(recovery.risingTick);
+  expect(risingTick).toBeLessThan(recovery.endsTick);
   expect(replayCommands).toEqual([]);
   expect((await state(page)).tick).toBe(departed.tick);
   await info.attach('heavy-recovery', { body: JSON.stringify({
