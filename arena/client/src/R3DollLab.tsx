@@ -7,7 +7,8 @@ import {loadR3Preview, type R3Preview} from "./r3Preview";
 export default function R3DollLab() {
   const host=useRef<HTMLDivElement>(null);
   const [preview,setPreview]=useState<R3Preview>();
-  const [hair,setHair]=useState(0), [top,setTop]=useState(0), [error,setError]=useState("");
+  const query=new URLSearchParams(window.location.search);
+  const [hair,setHair]=useState(query.get("hair")==="1"?1:0), [top,setTop]=useState(query.get("top")==="1"?1:0), [error,setError]=useState("");
   const app=useRef<Application | undefined>(undefined), doll=useRef<DollRenderer | undefined>(undefined);
   useEffect(()=>{let active=true; const a=new Application();
     void (async()=>{await a.init({width:540,height:620,resolution:Math.min(devicePixelRatio||1,2),autoDensity:true,backgroundAlpha:0,antialias:true,autoStart:false});
@@ -25,7 +26,7 @@ export default function R3DollLab() {
   const map=`/camera-sample?dollRevision=r3&hair=${hair}&top=${top}`;
   return <main style={{background:'#eee9df',color:'#40382e',minHeight:'100vh',padding:'24px',textAlign:'center',fontFamily:'serif'}}>
     <p><a href="/animation-lab">← 动作工坊</a>　·　R3 独立美术审查</p><h1>角色分层试衣</h1>
-    <p>正面静止候选 · 未批准 · 不代表比赛角色、其他方向或动作</p>
+    <p>左前 SW 静止候选 · 未批准 · 不代表比赛角色、其他方向或动作</p>
     <div ref={host} data-testid="r3-doll" data-ready="false" aria-label="R3 纸娃娃画布" />
     {error&&<p role="alert">{error}</p>}
     {preview&&<p><label>发型 <select aria-label="R3发型" value={hair} onChange={e=>setHair(+e.target.value)}>{preview.manifest.hair.map((x,i)=><option key={x.id} value={i}>{x.label}</option>)}</select></label>　<label>上衣 <select aria-label="R3上衣" value={top} onChange={e=>setTop(+e.target.value)}>{preview.manifest.tops.map((x,i)=><option key={x.id} value={i}>{x.label}</option>)}</select></label>　<a href={map}>地图相机样板 →</a></p>}

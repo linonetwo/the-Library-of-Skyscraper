@@ -1,0 +1,65 @@
+{
+  "direction": "SW",
+  "action": "idle",
+  "canvas": [
+    360,
+    480
+  ],
+  "anchor": [
+    152,
+    408
+  ],
+  "atlas": "atlas.png",
+  "drawOrder": [
+    "body",
+    "top",
+    "hair"
+  ],
+  "layers": {
+    "body": {
+      "path": "registered/body.png",
+      "rect": [
+        0,
+        0,
+        360,
+        480
+      ]
+    },
+    "hair-bob": {
+      "path": "registered/hair-bob.png",
+      "rect": [
+        360,
+        0,
+        360,
+        480
+      ]
+    },
+    "hair-tail": {
+      "path": "registered/hair-tail.png",
+      "rect": [
+        720,
+        0,
+        360,
+        480
+      ]
+    },
+    "top-sailor": {
+      "path": "registered/top-sailor.png",
+      "rect": [
+        1080,
+        0,
+        360,
+        480
+      ]
+    },
+    "top-wrap": {
+      "path": "registered/top-wrap.png",
+      "rect": [
+        1440,
+        0,
+        360,
+        480
+      ]
+    }
+  }
+}

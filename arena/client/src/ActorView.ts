@@ -250,7 +250,7 @@ export class ActorView {
       this.dollRenderer.updateStaticSW(this.swTextures,wardrobe.hair==='ivory'?'bob':wardrobe.hair==='midnight'?'bun':'none',wardrobe.outfit==='scholar',136/408,this.dollAppearance?.r2Coat);
     }
     // Isolated camera art review only; never substitute a direction or live match pose.
-    if(window.location.pathname === "/camera-sample" && new URLSearchParams(window.location.search).get("dollRevision") === "r3" && readyR3Preview && action === "idle" && !pose.moving && !this.sampleWalk && !wardrobe.weapon && !cargo) {
+    if(window.location.pathname === "/camera-sample" && new URLSearchParams(window.location.search).get("dollRevision") === "r3" && readyR3Preview && this.samplePose === "SW" && action === "idle" && !pose.moving && !this.sampleWalk && !wardrobe.weapon && !cargo) {
       const {manifest,textures: registered}=readyR3Preview;
       const query=new URLSearchParams(window.location.search);
       const hair=manifest.hair[Number(query.get("hair"))] ?? manifest.hair[0];
@@ -258,7 +258,7 @@ export class ActorView {
       const ids=[manifest.base,top.id,hair.id];
       this.dollRenderer.updateR3Preview(registered,ids,manifest.pivot,136/manifest.pivot[1]);
       textures=ids.map(id=>`r3-preview:${id}`);
-      renderBranch="r3-front-static-review";
+      renderBranch="r3-sw-static-review";
     }
     const anchor=(name:import("./registeredAnchors").DollAnchorName,anchorFrame=frame)=>registration&&this.dollRenderer.anchor(
       registration,selection?.direction??pose.direction,anchorFrame,name,pose,!!(this.dollAppearance??this.actor.appearance).weapon);
