@@ -18,7 +18,8 @@ async function shot(page:Page,name:string){
  await page.screenshot({path:join(process.env.FITTING_CAPTURE_DIR,name+'.jpg'),quality:91});
 }
 test('guest sees the host field coat on the battlefield, after reconnect, and in replay',async({pairedContexts:[one,two]})=>{
- test.setTimeout(120000);
+ // Two live Pixi maps plus reconnect and replay also run on software-rendered CI.
+ test.setTimeout(240000);
  const host=await one.newPage(),guest=await two.newPage();
  const errors:string[]=[];for(const page of [host,guest])page.on('pageerror',error=>errors.push(error.message));
  await enter(host);await host.getByRole('button',{name:/创建联机/}).click();
@@ -52,13 +53,19 @@ test('guest sees the host field coat on the battlefield, after reconnect, and in
  await guest.reload();await expect.poll(()=>drawn(guest.locator('.pixi-map').first(),id),{timeout:15000}).toContain(layer);
  await performMapAction(guest,{type:'selectRoom',room:'room-2'});
  await guest.getByRole('button',{name:'关闭房间详情',exact:true}).click();
- for(let i=0;i<8;i++)await guest.getByLabel('放大地图').click();
+ // Zoom is screenshot preparation, not part of the wardrobe/reconnect contract.
+ if(process.env.FITTING_CAPTURE_DIR)for(let i=0;i<8;i++)await guest.getByLabel('放大地图').click();
  await shot(guest,'guest-field-coat');
  await host.getByRole('button',{name:'角色详情',exact:true}).click();
  for(const coat of ['ink','field']){
   await tryOn.click();
   await fitting.getByLabel('R2试装上衣').selectOption(coat);
+  const acknowledgement=host.waitForResponse(response=>response.url().endsWith('/commands')&&response.request().postDataJSON()?.type==='equip');
   await fitting.getByRole('button',{name:'装备到角色'}).click();
+  const response=await acknowledgement;
+  expect(response.status()).toBe(200);
+  const equipped=await response.json();
+  expect(equipped.actors.find((actor:any)=>actor.id===id).appearance).toMatchObject({top:coat,mantle:false,weapon:false});
   await expect(fitting).toHaveCount(0);
   await expect.poll(()=>drawn(guest.locator('.pixi-map').first(),id)).toContain(`r2-atlas:SW/coat-${coat}`);
   await shot(guest,`guest-${coat}-still`);
