@@ -1,3 +1,5 @@
+import {loadSwRevision} from "./swDollRevision";
+import {r2Directions,supportsR2Coats} from "./r2Directions";
 import {GroundInkEffects,loadGroundInk} from "./GroundInkEffects";
 import { paintMobilitySelection } from "./mapMobility";
 import { paintMobilityFacilities } from "./mobilityFacilities";
@@ -304,7 +306,7 @@ export default function MapCanvas(props: MapProps) {
                     set.startRemaining(paint, isCurrent, neededMainActions(snapshot));
                   };
                 });
-          void Promise.all([prepare, p.snapshot ? dynamics.prepare(p.snapshot) : Promise.resolve()]).then(() => {
+          void Promise.all([prepare, p.snapshot ? dynamics.prepare(p.snapshot) : Promise.resolve(), !p.assetSet && p.snapshot?.actors.some(actor=>actor.appearance.top === 'ink' || actor.appearance.top === 'field') ? Promise.all(r2Directions.filter(supportsR2Coats).map(loadSwRevision)) : Promise.resolve()]).then(() => {
             if (isCurrent()) {
               if (preparedMain) mainSet = preparedMain;
               readyAppearance = appearanceKey;

@@ -102,6 +102,7 @@ operation indexes, so resets with repeated ticks remain unambiguous.
 有上衣槽时，`{"type":"dressFitting","coat":"field"}` 单独换装（`ink` 为原制服）。
 `Page.captureScreenshot` 取当前画面，`returnToArena` 回到赛局首页。
 已开局时用 `openCharacterFitting` 从角色详情进入同页试衣；`dressFitting` 和读取状态的方式相同，`closeCharacterFitting` 回到同一局。
+如需把当前试穿正式装备给本人选中的角色，调用 `equipCharacterFitting`；它点击确认并等待赛局响应。单用 `dressFitting` 或关闭窗口仍只改预览。
 `Page.captureScreenshot` 可直接捕获当前工坊。原竞技场换装动作保持原用途。
 
 真实 stdio 浏览器验证：`ARENA_BROWSER=1 node --test ../tests/workshop-browser.test.mjs`。

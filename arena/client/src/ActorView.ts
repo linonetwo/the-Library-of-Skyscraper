@@ -1,3 +1,5 @@
+import {resolveLiveWardrobe} from "./liveWardrobe";
+import {supportsR2Coats} from "./r2Directions";
 import {isR2Direction} from "./r2Directions";
 import {loadSwRevision,supportsSwRevision,readyR2Textures,r2Layers,type R2Direction} from "./swDollRevision";
 import {sampleMobilityPose} from "./mobilityPose";
@@ -248,6 +250,13 @@ export class ActorView {
       textures = r2Layers(this.samplePose as R2Direction,wardrobe.hair==='ivory'?'bob':wardrobe.hair==='midnight'?'bun':'none',wardrobe.outfit==='scholar',this.dollAppearance?.r2Coat);
       this.dollRenderer.updateStaticSW(this.swTextures,wardrobe.hair==='ivory'?'bob':wardrobe.hair==='midnight'?'bun':'none',wardrobe.outfit==='scholar',136/408,this.dollAppearance?.r2Coat);
     }
+    const liveFacing=selection?.direction??pose.direction;
+    const liveAppearance=this.actor.appearance;
+    const live=!this.samplePose && isR2Direction(liveFacing) ? resolveLiveWardrobe({direction:liveFacing,...liveAppearance,action,requestedAction:selection?.requestedClip,moving:pose.moving||!!this.actor.travel||this.actor.task?.stage==='approaching',cargo,hasCoats:supportsR2Coats(liveFacing)}) : undefined;
+    if(live && readyR2Textures[live.direction]){
+      this.dollRenderer.updateStaticSW(readyR2Textures[live.direction]!,live.hair,live.mantle,136/408,live.coat);
+      textures=r2Layers(live.direction,live.hair,live.mantle,live.coat);renderBranch=`${live.direction.toLowerCase()}-r2-static-idle`;
+    }
     const anchor=(name:import("./registeredAnchors").DollAnchorName,anchorFrame=frame)=>registration&&this.dollRenderer.anchor(
       registration,selection?.direction??pose.direction,anchorFrame,name,pose,!!(this.dollAppearance??this.actor.appearance).weapon);
     const staffTip=anchor("staffTip");
@@ -280,7 +289,7 @@ export class ActorView {
       motionDistanceMilli: pose.motionDistanceMilli,
       textures,
       renderBranch,
-      renderedFacing:renderBranch.endsWith("r2-static-idle")?this.samplePose:selection?.direction??pose.direction,
+      renderedFacing:renderBranch.endsWith("r2-static-idle")?(this.samplePose??liveFacing):selection?.direction??pose.direction,
     };
   }
 }

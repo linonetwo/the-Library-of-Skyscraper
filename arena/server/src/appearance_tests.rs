@@ -13,6 +13,8 @@ fn outfit() -> Appearance {
         outfit: Outfit::Warden,
         hair: Hair::Midnight,
         weapon: false,
+        top: None,
+        mantle: None,
     }
 }
 
@@ -100,4 +102,67 @@ fn appearance_protocol_and_replay_preserve_full_outfit() {
         serde_json::to_value(&replay.timeline().unwrap().frames.last().unwrap().snapshot).unwrap(),
         serde_json::to_value(restored.snapshot()).unwrap()
     );
+}
+
+#[test]
+fn optional_slots_preserve_legacy_json_and_false() {
+    let old = serde_json::json!({"outfit":"warden","hair":"midnight","weapon":false});
+    let parsed: Appearance = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(parsed.top, None);
+    assert_eq!(parsed.mantle, None);
+    assert_eq!(serde_json::to_value(parsed).unwrap(), old);
+    let changed = Appearance {
+        top: Some(Top::Field),
+        mantle: Some(false),
+        ..parsed
+    };
+    let json = serde_json::to_value(changed).unwrap();
+    assert_eq!(json["mantle"], false);
+    assert_eq!(json["top"], "field");
+    assert_eq!(serde_json::from_value::<Appearance>(json).unwrap(), changed);
+}
+#[test]
+fn optional_slots_owner_replay_and_checkpoint() {
+    let mut session = session();
+    for (top, mantle) in [(Top::Ink, true), (Top::Field, false)] {
+        let appearance = Appearance {
+            top: Some(top),
+            mantle: Some(mantle),
+            ..outfit()
+        };
+        let command = Command::Equip {
+            actor_id: "p2-scout".into(),
+            appearance,
+        };
+        assert!(session.command("p1", command.clone()).is_err());
+        session.command("p2", command).unwrap();
+        assert_eq!(actor(&mut session, "p2-scout").appearance, appearance);
+        assert_eq!(
+            actor(&mut session, "p1-scout").appearance,
+            Appearance::for_role("scout")
+        );
+        let replay = session.export_replay().unwrap();
+        let mut restored = Session::from_replay(&replay).unwrap();
+        assert_eq!(actor(&mut restored, "p2-scout").appearance, appearance);
+        assert_eq!(
+            replay
+                .timeline()
+                .unwrap()
+                .frames
+                .last()
+                .unwrap()
+                .snapshot
+                .actors
+                .iter()
+                .find(|a| a.id == "p2-scout")
+                .unwrap()
+                .appearance,
+            appearance
+        );
+        let checkpoint = serde_json::to_vec(&session.checkpoint()).unwrap();
+        let mut restored =
+            Session::from_checkpoint(serde_json::from_slice(&checkpoint).unwrap()).unwrap();
+        assert_eq!(actor(&mut restored, "p2-scout").appearance, appearance);
+        assert_eq!(restored.tokens, session.tokens);
+    }
 }

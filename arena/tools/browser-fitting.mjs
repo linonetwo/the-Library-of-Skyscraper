@@ -2,7 +2,7 @@ import {z} from 'zod';
 
 const direction=z.enum(['N','NE','E','SE','S','SW','W','NW']);
 export const fittingSchemas=[
- ...['openCharacterFitting','closeCharacterFitting'].map(type=>z.object({type:z.literal(type)}).strict()),
+ ...['openCharacterFitting','closeCharacterFitting','equipCharacterFitting'].map(type=>z.object({type:z.literal(type)}).strict()),
  z.object({type:z.literal('openFitting'),direction:direction.optional()}).strict(),
  z.object({type:z.literal('dressFitting'),direction:direction.optional(),coat:z.enum(['ink','field']).optional(),
   hair:z.enum(['bob','bun','none']).optional(),mantle:z.boolean().optional()}).strict(),
@@ -19,6 +19,11 @@ export async function performFittingAction(page,action){
  }
  if(action.type==='closeCharacterFitting'){
   await page.getByRole('button',{name:'关闭试穿衣装',exact:true}).click();return true;
+ }
+ if(action.type==='equipCharacterFitting'){
+  const dialog=page.getByRole('dialog',{name:'试穿衣装',exact:true});
+  await dialog.getByRole('button',{name:'装备到角色',exact:true}).click();
+  await dialog.waitFor({state:'hidden'});return true;
  }
  if(action.type==='returnToArena'&&isFittingPage(new URL(page.url()))){
   await page.goto(new URL('/',page.url()).href);return true;

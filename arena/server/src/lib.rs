@@ -15,7 +15,7 @@ mod types;
 
 pub mod replay;
 mod replay_rule_history;
-pub use appearance::{Appearance, Hair, Outfit};
+pub use appearance::{Appearance, Hair, Outfit, Top};
 pub use checkpoint::SessionCheckpoint;
 pub use replay::{Replay, ReplayOperation};
 pub use script_types::*;

@@ -1,3 +1,5 @@
+import EquippedWardrobePortrait from "./EquippedWardrobePortrait";
+import {r2Directions,supportsR2Coats} from "./r2Directions";
 import {useState} from "react";
 import WardrobePreviewDialog from "./WardrobePreviewDialog";
 import {
@@ -53,18 +55,18 @@ export default function CharacterInspector() {
       </div>
       <div className="portrait-frame">
         <div className="portrait-rings" />
-        <PaperDoll
+        {actor?.appearance.top&&r2Directions.some(supportsR2Coats)?<EquippedWardrobePortrait appearance={actor.appearance}/>:<PaperDoll
           outfit={outfit}
           hair={actor?.appearance.hair ?? "ivory"}
           weapon={actor?.appearance.weapon ?? true}
-        />
+        />}
         <span className="portrait-caption">旅人装备</span>
         <div className="portrait-seal">
           <Feather size={19} />
         </div>
       </div>
       <button onClick={()=>setPreviewOpen(true)}>试穿衣装</button>
-      {previewOpen&&<WardrobePreviewDialog onClose={()=>setPreviewOpen(false)}/>}
+      {previewOpen&&<WardrobePreviewDialog key={actor?.id} appearance={actor?.appearance} canEquip={!!actor&&isOwner&&ready} onEquip={equip} onClose={()=>setPreviewOpen(false)}/>}
       <div className="character-stats">
         <div>
           <span>生命</span>
