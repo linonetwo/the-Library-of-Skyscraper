@@ -1,5 +1,6 @@
 import {r2Directions,r2DirectionMetadata,initialR2Direction,initialR2Coat,supportsR2Coats} from "./r2Directions";
 import {loadSwRevision} from "./swDollRevision";
+import {loadR3Preview} from "./r3Preview";
 import { useEffect, useState } from "react";
 import MapCanvas from "./MapCanvas";
 import { project } from "./isoGeometry";
@@ -11,6 +12,7 @@ import { clipDuration } from "./animationTiming";
 import type { SampleStudy } from "./sampleAssets";
 const tickMs = 1;
 const swRevision = new URLSearchParams(window.location.search).get("dollRevision") === "r2";
+const r3Revision = new URLSearchParams(window.location.search).get("dollRevision") === "r3";
 const labels: Partial<Record<Clip, string>> = {
   idle: "呼吸待机",
   walk: "行走",
@@ -21,6 +23,10 @@ const labels: Partial<Record<Clip, string>> = {
 const speed = 1.5;
 /** Independent art prototype, sharing the real scene, doll sprites and motion resolver. */
 export default function CameraSample() {
+  const [r3Hair,setR3Hair]=useState(()=>new URLSearchParams(location.search).get("hair")==="1"?1:0);
+  const [r3Top,setR3Top]=useState(()=>new URLSearchParams(location.search).get("top")==="1"?1:0);
+  const [r3Zoom,setR3Zoom]=useState(1);
+  const setR3Choice=(kind:"hair"|"top",value:number)=>{const url=new URL(location.href);url.searchParams.set(kind,String(value));history.replaceState(null,"",url);if(kind==="hair")setR3Hair(value);else setR3Top(value);};
   const [coat,setCoat]=useState<"ink"|"field">(()=>initialR2Coat(window.location.search));
   const [variant, setVariant] = useState<"four" | "sixteen">("sixteen");
   const [direction, setDirection] = useState<"NE" | import("./r2Directions").R2Direction>(()=>initialR2Direction(window.location.search));
@@ -28,8 +34,8 @@ export default function CameraSample() {
   const [hair, setHair] = useState<DollAppearance["hair"]>(swRevision?"ivory":"none");
   const [weapon, setWeapon] = useState(false),
     [cargo, setCargo] = useState(false),
-    [walk, setWalk] = useState(!swRevision);
-  const [action, setAction] = useState<Clip>(swRevision?"idle":"walk");
+    [walk, setWalk] = useState(!(swRevision || r3Revision));
+  const [action, setAction] = useState<Clip>(swRevision || r3Revision?"idle":"walk");
   const [tick, setTick] = useState(0),
     [moving, setMoving] = useState(false);
   const [loaded, setLoaded] = useState<{
@@ -44,6 +50,7 @@ export default function CameraSample() {
     void loadSampleDefinition(variant)
       .then(async (study) => {
         if(swRevision) await Promise.all(r2Directions.map(loadSwRevision));
+        if(r3Revision) await loadR3Preview();
         const appearance = { outfit, hair, weapon };
         await loadSampleLayers(study, appearance, cargo, action);
         if (!disposed) setLoaded({ variant, study, action, appearance });
@@ -105,14 +112,14 @@ export default function CameraSample() {
       <MapCanvas
         key={variant}
         snapshot={snapshot}
-        fixedCamera={{ center: project(0, length / 2), scale: 1 }}
+        fixedCamera={{ center: project(0, length / 2), scale: r3Revision ? r3Zoom : 1 }}
         samplePose={swRevision && (moving || actualAction !== "idle") ? undefined : direction}
         assetSet={study.set}
         dollAppearance={{...loaded.appearance,r2Coat:coat}}
         sampleWalk={actualAction === "walk" && walk && tick < totalTicks}
         selected="camera-pose"
         selectedRoom={null}
-        zoom={1}
+        zoom={r3Revision?r3Zoom:1}
         showRoutes
         onSelect={() => {}}
         onRoom={() => {}}
@@ -121,6 +128,7 @@ export default function CameraSample() {
         className="game-top"
         style={{ zIndex: 30, flexWrap: "wrap", justifyContent: "flex-start" }}
       >
+        {r3Revision ? <><strong>R3 左前 SW 静止候选 · 非正式对局</strong><label>发型 <select aria-label="R3地图发型" value={r3Hair} onChange={e=>setR3Choice("hair",+e.target.value)}><option value={0}>短发</option><option value={1}>侧马尾</option></select></label><label>上衣 <select aria-label="R3地图上衣" value={r3Top} onChange={e=>setR3Choice("top",+e.target.value)}><option value={0}>水手上衣</option><option value={1}>青绿交领</option></select></label><label>机位 <select aria-label="R3地图机位" value={r3Zoom} onChange={e=>setR3Zoom(+e.target.value)}><option value={1}>正常</option><option value={2}>近察</option></select></label><a href={`/animation-lab?doll=r3&hair=${r3Hair}&top=${r3Top}`}>返回试衣</a></> : <>
         <label>上衣 <select aria-label="R2样板上衣" disabled={!swRevision||!supportsR2Coats(direction)} value={supportsR2Coats(direction)?coat:"legacy"} onChange={e=>setCoat(e.target.value as typeof coat)}>{!supportsR2Coats(direction)&&<option value="legacy">旧款上衣</option>}<option value="ink">墨衣</option><option value="field">行装</option></select></label><label>预览方向 <select aria-label="R2预览方向" value={direction} onChange={e=>{setMoving(false);setDirection(e.target.value as typeof direction);}}>{r2Directions.map(d=><option key={d} value={d}>{r2DirectionMetadata[d].name}</option>)}<option value="NE">右后 NE（旧样板）</option></select></label><strong>相机样板 · 动作候选（未批准）{swRevision&&` · R2仅${r2Directions.join("/")}静止空闲/无武器；其他姿态沿用旧样板`}</strong>
         <label>
           步态样板{" "}
@@ -267,6 +275,7 @@ export default function CameraSample() {
           {tick}ms
         </label>
         <a href="/">返回游戏</a>
+      </>}
       </div>
     </div>
   );

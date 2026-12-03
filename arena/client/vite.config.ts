@@ -7,6 +7,7 @@ const proxy = { "/api": { target }, "/ws": { target, ws: true } };
 
 return {
   plugins: [react()],
+  cacheDir: process.env.ARENA_VITE_CACHE_DIR,
   optimizeDeps: {
     include: [
       "monaco-editor/esm/vs/editor/editor.api",
