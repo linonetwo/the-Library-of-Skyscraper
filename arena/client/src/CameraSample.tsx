@@ -112,7 +112,7 @@ export default function CameraSample() {
       <MapCanvas
         key={variant}
         snapshot={snapshot}
-        fixedCamera={{ center: project(0, length / 2), scale: 1 }}
+        fixedCamera={{ center: project(0, length / 2), scale: r3Revision ? r3Zoom : 1 }}
         samplePose={swRevision && (moving || actualAction !== "idle") ? undefined : direction}
         assetSet={study.set}
         dollAppearance={{...loaded.appearance,r2Coat:coat}}
