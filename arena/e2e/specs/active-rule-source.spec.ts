@@ -44,5 +44,35 @@ test("first AI view exposes published multi-file code and preserves the draft un
   await expect(panel).toContainText("发布后将替换本人整个小队");
   await page.getByRole("button", { name: "撤销上次替换", exact: true }).click();
   expect(await readDraft()).toBe(seeded.draft);
+  await panel.getByRole("button", { name: "编辑这份生效代码" }).click();
+  await panel.getByRole("button", { name: "确认替换本机草稿并编辑" }).click();
+  const edited = `import type { RuleContext } from "@skyscraper/arena-script-sdk";
+export function decide(ctx: RuleContext) {
+  return { intents: ctx.squad.actors.filter(actor => actor.roomId === "room-0").map(actor => ({
+    type: "move" as const, actorId: actor.id, roomId: "room-1", priority: 50
+  })) };
+}`;
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.evaluate(text => navigator.clipboard.writeText(text), edited);
+  await page.getByRole("textbox", { name: "TypeScript规则源码" }).focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect.poll(async () => JSON.parse((await readDraft())!).files["main.ts"]).toBe(edited);
+  await expect(panel).toContainText(seeded.hash.slice(0, 12));
+  const published = page.waitForResponse(response => response.url().endsWith("/scripts/publish"));
+  await page.getByRole("button", { name: "发布到战场", exact: true }).click();
+  const result = await (await published).json();
+  expect(result.compilation.diagnostics).toEqual([]);
+  expect(result.compilation.bundle.sourceHash).not.toBe(seeded.hash);
+  await expect(panel).toContainText(result.compilation.bundle.sourceHash.slice(0, 12));
+  const moved = await page.evaluate(async () => {
+    const s = JSON.parse(sessionStorage.getItem("arena-session")!);
+    return fetch(`/api/sessions/${s.sessionId}/commands`, {
+      method: "POST", headers: { Authorization: `Bearer ${s.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "step", ticks: 20 }),
+    }).then(response => response.json());
+  });
+  expect(moved.actors.length).toBeGreaterThan(0);
+  expect(moved.actors.every((actor: { roomId: string }) => actor.roomId === "room-1")).toBe(true);
   expect(errors).toEqual([]);
 });
