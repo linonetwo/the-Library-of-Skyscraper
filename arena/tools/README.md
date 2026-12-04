@@ -306,7 +306,7 @@ accepts `attack {actorId,targetId?}`, `repair {actorId,buildingId}`,
 `claim {actorId,roomId}` and `cast {actorId,skillId:"ink-strike",targetId}`.
 The authority applies scenario, ownership and skill rules.
 
-For the sim8 tactical UI, use `chooseTacticalAction {kind: attack|repair|claim|cast}`,
+For the sim8 tactical UI, `openTacticalControls` and `closeTacticalControls` toggle the visible panel. Tactical actions open it through its visible button when needed; only `confirmTacticalAction` issues a world command. `Page.getState.tactical.expanded` reports the panel state. Use `chooseTacticalAction {kind: attack|repair|claim|cast}`,
 `selectTacticalTarget {targetId}` and `confirmTacticalAction` to operate the
 visible list and confirmation. `openTacticalDetails` expands its actual details;
 `openTacticalAI` opens the active AI rules when that entry is shown.

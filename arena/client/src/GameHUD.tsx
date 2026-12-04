@@ -51,7 +51,7 @@ export default function GameHUD() {
   const activity = actor ? actorActivity(actor, snapshot) : undefined;
   return (
     <div className="game-hud">
-      {view === "map" && <TacticalActionBar />}
+      {view === "map" && <TacticalActionBar key={snapshot.sessionId} />}
       <header className="game-top">
         <div className="hud-objective">
         <button
