@@ -1,0 +1,59 @@
+{
+  "canvas": [
+    360,
+    480
+  ],
+  "groundAnchor": [
+    152,
+    408
+  ],
+  "source": [
+    1774,
+    887
+  ],
+  "settings": [
+    {
+      "name": "far",
+      "ctr": [
+        323,
+        140
+      ],
+      "wrist": [
+        105,
+        256
+      ],
+      "sx": 0.078,
+      "sy": 0.044,
+      "range": [
+        200,
+        470
+      ]
+    },
+    {
+      "name": "near",
+      "ctr": [
+        1364,
+        143
+      ],
+      "wrist": [
+        198,
+        254
+      ],
+      "sx": 0.052,
+      "sy": 0.048,
+      "range": [
+        1100,
+        1570
+      ]
+    }
+  ],
+  "order": [
+    "lower",
+    "far",
+    "near",
+    "coat",
+    "face",
+    "hair"
+  ],
+  "mirror": false
+}
