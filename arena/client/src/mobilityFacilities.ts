@@ -75,7 +75,7 @@ export function paintMobilityFacilities(layer: Container, edgePickLayer: Contain
     for(const support of edge.supports??[]) {
       for(const end of [support.from,support.to]) {
         const foot=mobilityPoint({...end,z:0}),top=mobilityPoint(end);
-        depthPart(structure,end,-.1).addChild(new Graphics().ellipse(foot.x,foot.y,15,6).fill({color:0x102321,alpha:.25}));
+        if (!textures["library-limestone-0"]) depthPart(structure,end,-.1).addChild(new Graphics().ellipse(foot.x,foot.y,15,6).fill({color:0x102321,alpha:.25}));
         beam(depthPart(structure,end,-.05),foot,top,9,wood,0xb88f66);
         const brace=mobilityPoint(offset(end,0,350,-350));beam(depthPart(structure,end,-.05),brace,top,6,wood,0xb88f66);
       }
@@ -124,7 +124,7 @@ export function paintMobilityFacilities(layer: Container, edgePickLayer: Contain
     for(const [index,p] of [first,last].entries()) {
       const screen=mobilityPoint(p);const room=index===0?edge.fromRoomId:edge.toRoomId;
       depthPart(structure,p,-.02).addChild(new Graphics().ellipse(screen.x,screen.y,edge.landingRadiusMilli/1000*64,edge.landingRadiusMilli/1000*32).stroke({color:gold,width:1,alpha:.65}));
-      label(depthPart(structure,p,.1),`${edge.kind==="jump"?"断桥踏板":"高廊梯脚"} · ${snapshot.rooms.find(r=>r.id===room)?.name??room}`,screen);
+      if (!textures["library-limestone-0"]) label(depthPart(structure,p,.1),`${edge.kind==="jump"?"断桥踏板":"高廊梯脚"} · ${snapshot.rooms.find(r=>r.id===room)?.name??room}`,screen);
     }
     selectable(edgePickLayer,edge.segments.flatMap(s=>[mobilityPoint(s.from),mobilityPoint(s.to)]),edge.edgeId,onSelect);
   }
