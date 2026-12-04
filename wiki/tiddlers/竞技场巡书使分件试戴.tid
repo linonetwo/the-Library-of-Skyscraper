@@ -1,5 +1,5 @@
 created: 20261204122000000
-modified: 20261204173100000
+modified: 20261204182400000
 creator: Codex
 modifier: Codex
 tags: 竞技场开发计划 竞技场目录：美术
@@ -10,7 +10,8 @@ type: text/vnd.tiddlywiki
 
 <$button set="$:/temp/arena-courier-fitting/hair" setTo="show">戴上短发</$button>
 <$button set="$:/temp/arena-courier-fitting/hair" setTo="hide">卸下短发</$button>
-<$button set="$:/temp/arena-courier-fitting/coat" setTo="show">穿上外套</$button>
+<$button set="$:/temp/arena-courier-fitting/coat" setTo="show">纸页领短外套</$button>
+<$button set="$:/temp/arena-courier-fitting/coat" setTo="field">墨绿短披外勤服</$button>
 <$button set="$:/temp/arena-courier-fitting/coat" setTo="hide">脱下外套</$button>
 <$button set="$:/temp/arena-courier-fitting/lower" setTo="show">穿上下装与靴</$button>
 <$button set="$:/temp/arena-courier-fitting/lower" setTo="hide">卸下下装与靴</$button>
@@ -23,7 +24,7 @@ type: text/vnd.tiddlywiki
 <div style="position:absolute;left:-27%;top:0;width:180%"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/lower" text="hide"><$image source="竞技场巡书使墨青下装与靴.png" width="100%" alt="独立下装与短靴"/></$reveal></div>
 <div style="position:absolute;left:-27%;top:0;width:180%"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/hands" text="hide"><$image source="竞技场巡书使左前远手.png" width="100%" alt="左前站姿远手"/></$reveal></div>
 <div style="position:absolute;left:-27%;top:0;width:180%"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/hands" text="hide"><$image source="竞技场巡书使左前近手.png" width="100%" alt="左前站姿近手"/></$reveal></div>
-<div style="position:absolute;left:-27%;top:0;width:180%"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/coat" text="hide"><$image source="竞技场巡书使纸页领外套配准.png" width="100%" alt="独立纸页领外套"/></$reveal></div>
+<div style="position:absolute;left:-27%;top:0;width:180%"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/coat" text="hide"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/coat" text="field"><$image source="竞技场巡书使纸页领外套配准.png" width="100%" alt="独立纸页领外套"/></$reveal></$reveal><$reveal type="match" state="$:/temp/arena-courier-fitting/coat" text="field"><$image source="竞技场巡书使墨绿外勤服.png" width="100%" alt="墨绿外勤服独立衣件"/></$reveal></div>
 <div style="position:absolute;left:-27%;top:0;width:180%"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/face" text="hide"><$image source="竞技场巡书使上身脸部配准.png" width="100%" alt="透明裸脸"/></$reveal></div>
 <div style="position:absolute;left:-27%;top:0;width:180%"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/hair" text="hide"><$image source="竞技场巡书使上身短发配准.png" width="100%" alt="可卸红书签短发"/></$reveal></div>
 </div>
