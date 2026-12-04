@@ -17,6 +17,7 @@ export class ActorView {
   readonly node = new Container();
   readonly motion: ActorMotion;
   mobility?: {previous?:Actor;current:Actor;snap:boolean;tick:number};
+  fitting?: readonly import("pixi.js").Texture[];
   samplePose?: "NE" | "SW";
   sampleWalk = false;
   assetSet?: LoadedAssetSet;
@@ -235,6 +236,7 @@ export class ActorView {
       this.dollAppearance ?? this.actor.appearance,
       cargo,
       registration,
+      this.fitting,
     );
     const anchor=(name:import("./registeredAnchors").DollAnchorName,anchorFrame=frame)=>registration&&this.dollRenderer.anchor(
       registration,selection?.direction??pose.direction,anchorFrame,name,pose,!!(this.dollAppearance??this.actor.appearance).weapon);

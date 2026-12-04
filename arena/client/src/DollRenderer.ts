@@ -25,6 +25,18 @@ export class DollRenderer {
   ) {
     if (assets) this.cargo = new RegisteredCargo(this.node, assets);
   }
+  private updateSprites(count: number, update: (sprite: Sprite, index: number) => void) {
+    while (this.sprites.length < count) {
+      const sprite = new Sprite();
+      this.node.addChild(sprite);
+      this.sprites.push(sprite);
+    }
+    this.sprites.forEach((sprite, index) => {
+      sprite.visible = index < count;
+      if (sprite.visible) update(sprite, index);
+    });
+  }
+
   /** Query the same registered frame used by update; wardrobe never changes its canvas. */
   anchor(registered: RegisteredDollClip, direction: Direction, frame: number,
     name: DollAnchorName, foot: {x:number;y:number}, weapon: boolean) {
@@ -39,7 +51,20 @@ export class DollRenderer {
     appearance: DollAppearance,
     cargo: number,
     registered?: RegisteredDollClip,
+    fitting?: readonly Texture[],
   ) {
+    if (fitting && action === "idle" && direction === "SW") {
+      if (this.key !== "qa/r4/sw-idle") {
+        this.key = "qa/r4/sw-idle";
+        this.updateSprites(fitting.length, (sprite, index) => {
+          sprite.texture = fitting[index];
+          sprite.anchor.set(152 / 360, 408 / 480);
+          sprite.scale.set(136 / 480);
+        });
+      }
+      this.cargo?.update(undefined, undefined, frame, false, undefined);
+      return this.sprites.filter(sprite => sprite.visible).map(sprite => sprite.texture.label);
+    }
     const layers = animationLayers(
       "walk",
       appearance,
@@ -52,14 +77,7 @@ export class DollRenderer {
     const key = `${registered?.assetSetId ?? "legacy"}/${registered?.root ?? ""}/${prefix}/${suffix}/${layers.join("/")}`;
     if (key !== this.key) {
       this.key = key;
-      while (this.sprites.length < layers.length) {
-        const sprite = new Sprite();
-        this.node.addChild(sprite);
-        this.sprites.push(sprite);
-      }
-      this.sprites.forEach((sprite, index) => {
-        sprite.visible = index < layers.length;
-        if (!sprite.visible) return;
+      this.updateSprites(layers.length, (sprite, index) => {
         sprite.texture = (registered?.textures ?? this.textures[action]!)[
           `${prefix}/${layers[index]}/${suffix}`
         ];
