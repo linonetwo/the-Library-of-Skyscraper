@@ -1,3 +1,4 @@
+import {useEffect,useRef,useState} from "react";
 import {useTacticalActions} from './useTacticalActions';
 import {tacticalLabels,type TacticalActionKind} from './tacticalTargets';
 import './styles/tactical-actions.css';
@@ -38,10 +39,29 @@ const reasons:Record<string,string>={
 const reason=(code:string)=>reasons[code]??code;
 export default function TacticalActionBar(){
  const t=useTacticalActions(),s=t.snapshot;
+ const [open,setOpen]=useState(()=>s?.scenarioId==="seal-contest");
+ const toggle=useRef<HTMLButtonElement>(null);
+ const region=useRef<HTMLElement>(null);
+ useEffect(()=>{
+  if(!open)return;
+  const onKey=(event:KeyboardEvent)=>{
+   if(event.key!=="Escape"||event.defaultPrevented)return;
+   const focused=document.activeElement;
+   if(document.querySelector("dialog[open]") || (focused instanceof Element&&focused.closest("[role=dialog]")&&!region.current?.contains(focused)))return;
+   event.preventDefault();
+   t.setTacticalPicking(false);
+   setOpen(false);
+   toggle.current?.focus();
+  };
+  window.addEventListener("keydown",onKey);
+  return()=>window.removeEventListener("keydown",onKey);
+ },[open,t.setTacticalPicking]);
  if(!s||(s.simulationVersion??0)<8)return null;
  const config=s.scenarioConfig,range=t.action==='repair'?config?.repair?.rangeMilli:t.action==='cast'?config?.inkStrike?.rangeMilli:t.action==='claim'?config?.controlPoints?.find(p=>p.roomId===t.target?.id)?.radiusMilli:config?.attack?.rangeMilli;
  const cost=t.action==='repair'&&config?.repair?`每次 ${config.repair.materialCost} 建材 · 修复 ${config.repair.healHp} 耐久`:t.action==='cast'&&config?.inkStrike?`消耗 ${config.inkStrike.energyCost} 能量`:'无建材消耗';
- return <section className="tactical-bar" aria-label="战术行动">
+ return <section ref={region} className={`tactical-bar${open?"":" tactical-bar-collapsed"}`} aria-label="战术行动">
+  <button ref={toggle} type="button" aria-expanded={open} aria-controls="tactical-controls" onClick={()=>{if(open)t.setTacticalPicking(false);setOpen(!open);}}>战术指挥</button>
+  {open&&<div id="tactical-controls" className="tactical-controls">
   <strong>战术</strong><label>行动<select aria-label="战术行动" value={t.action} onChange={e=>t.setAction(e.target.value as TacticalActionKind)}>{Object.entries(tacticalLabels).map(([key,name])=><option key={key} value={key} disabled={key==='cast'&&!t.actor?.appearance.weapon}>{name}</option>)}</select></label>
   <label className="tactical-target">目标<select aria-label="战术目标" value={t.target?.id??''} onChange={e=>t.choose(e.target.value)}><option value="">选择真实目标</option>{t.targets.map(target=><option key={target.id} value={target.id}>{target.title} · {target.detail}</option>)}</select></label>
   {t.player?.script&&<p>AI规则已接管指挥 · 目标仍可预览 <button onClick={()=>void t.openAiEditor()}>查看当前 AI 规则</button></p>}
@@ -57,5 +77,6 @@ export default function TacticalActionBar(){
    {t.action==='cast'&&!t.actor?.appearance.weapon&&<p>携带法杖后才可施放。</p>}
   </details>
   {t.error&&<p role="alert">{t.error}</p>}
+  </div>}
  </section>;
 }
