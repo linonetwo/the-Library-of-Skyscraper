@@ -12,6 +12,7 @@ export async function performTacticalAction(page,action){
  if(action.type==='selectSessionScenario')await page.getByLabel('创建赛局场景',{exact:true}).selectOption(action.scenarioId);
  else {
   const panel=page.getByRole('region',{name:'战术行动',exact:true});
+  if(!await panel.isVisible())throw new Error("Tactical controls are not visible; close the current dialog first");
   const toggle=panel.getByRole('button',{name:'战术指挥',exact:true});
   const expanded=await toggle.getAttribute('aria-expanded')==='true';
   if(action.type==='closeTacticalControls'){if(expanded)await toggle.click();return true;}

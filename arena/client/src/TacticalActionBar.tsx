@@ -47,7 +47,7 @@ export default function TacticalActionBar(){
   const onKey=(event:KeyboardEvent)=>{
    if(event.key!=="Escape"||event.defaultPrevented)return;
    const focused=document.activeElement;
-   if(focused instanceof Element&&focused.closest("[role=dialog]")&&!region.current?.contains(focused))return;
+   if(document.querySelector("dialog[open]") || (focused instanceof Element&&focused.closest("[role=dialog]")&&!region.current?.contains(focused)))return;
    event.preventDefault();
    t.setTacticalPicking(false);
    setOpen(false);

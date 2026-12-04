@@ -40,3 +40,35 @@ test('tactical drill retains the existing open controls', async ({page}) => {
   await expect(region.getByRole('button', {name: '战术指挥'})).toHaveAttribute('aria-expanded', 'true');
   await expect(region.getByLabel('战术目标', {exact: true})).toBeVisible();
 });
+
+test('native character dialog takes Escape and blocks tactical MCP until closed', async ({page}) => {
+  const commands: string[] = [];
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/commands')) commands.push(request.postData() ?? '');
+  });
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/');
+  await page.getByRole('button', {name: '开启训练远征', exact: true}).click();
+  const region = page.getByRole('region', {name: '战术行动', exact: true});
+  const toggle = region.getByRole('button', {name: '战术指挥', exact: true});
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const trigger = page.getByRole('button', {name: '角色详情', exact: true});
+  await trigger.click();
+  const dialog = page.getByRole('dialog', {name: '角色详情', exact: true});
+  await expect(dialog).toBeVisible();
+  expect((await readTacticalState(page)).visible).toBe(false);
+  await expect(performTacticalAction(page, {type: 'chooseTacticalAction', kind: 'attack'}))
+    .rejects.toThrow('Tactical controls are not visible');
+  await expect(performTacticalAction(page, {type: 'confirmTacticalAction'}))
+    .rejects.toThrow('Tactical controls are not visible');
+  expect(commands).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeFocused();
+  expect(commands).toEqual([]);
+});
