@@ -93,7 +93,7 @@ export class ActorScene {
       view.gatherInterval =
         (snapshot.scenarioConfig?.gatherIntervalTicks ?? 4) * view.tickDuration;
       view.samplePose = props.fitting?.actorId === actor.id ? "SW" : props.samplePose;
-      view.fitting = props.fitting?.actorId === actor.id ? props.fitting.textures : undefined;
+      view.fitting = props.fitting?.actorId === actor.id ? props.fitting : undefined;
       view.sampleWalk = props.sampleWalk ?? false;
       view.assetSet = props.assetSet;
       view.dollAppearance = props.dollAppearance;

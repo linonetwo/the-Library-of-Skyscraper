@@ -14,7 +14,7 @@ export type MapProps = {
   presentationPaused?: boolean;
   fixedCamera?: { center: { x: number; y: number }; scale: number };
   hideFacilityNames?: boolean;
-  fitting?: { actorId: string; textures: readonly Texture[] };
+  fitting?: { actorId: string; textures: readonly Texture[]; scale: number };
   samplePose?: "NE" | "SW";
   assetSet?: import("./assetSetLoader").LoadedAssetSet;
   dollAppearance?: import("./walkLayers").DollAppearance;

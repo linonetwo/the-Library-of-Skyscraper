@@ -51,15 +51,15 @@ export class DollRenderer {
     appearance: DollAppearance,
     cargo: number,
     registered?: RegisteredDollClip,
-    fitting?: readonly Texture[],
+    fitting?: { textures: readonly Texture[]; scale: number },
   ) {
     if (fitting && action === "idle" && direction === "SW") {
-      if (this.key !== "qa/r4/sw-idle") {
-        this.key = "qa/r4/sw-idle";
-        this.updateSprites(fitting.length, (sprite, index) => {
-          sprite.texture = fitting[index];
+      if (this.key !== `qa/r4/sw-idle/${fitting.scale}`) {
+        this.key = `qa/r4/sw-idle/${fitting.scale}`;
+        this.updateSprites(fitting.textures.length, (sprite, index) => {
+          sprite.texture = fitting.textures[index];
           sprite.anchor.set(152 / 360, 408 / 480);
-          sprite.scale.set(136 / 480);
+          sprite.scale.set(136 / 480 * fitting.scale);
         });
       }
       this.cargo?.update(undefined, undefined, frame, false, undefined);

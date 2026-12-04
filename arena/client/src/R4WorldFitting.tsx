@@ -11,6 +11,7 @@ export default function R4WorldFitting() {
   const [study, setStudy] = useState<{ snapshot: Snapshot; textures: Texture[] }>();
   const [status, setStatus] = useState("");
   const [zoom, setZoom] = useState(1);
+  const [fittingScale, setFittingScale] = useState(1);
   const [hideFacilityNames, setHideFacilityNames] = useState(false);
   const [byShelf, setByShelf] = useState(false);
 
@@ -60,7 +61,7 @@ export default function R4WorldFitting() {
         hideFacilityNames={hideFacilityNames}
         snapshot={snapshot}
         presentationPaused
-        fitting={{ actorId: target.id, textures: study.textures }}
+        fitting={{ actorId: target.id, textures: study.textures, scale: fittingScale }}
         fixedCamera={{ center: project(foot.x, foot.y - 0.6), scale: zoom }}
         selected={null}
         selectedRoom={null}
@@ -75,6 +76,7 @@ export default function R4WorldFitting() {
       {study ? <>
         <button onClick={() => setZoom(1.85)} aria-pressed={zoom === 1.85}>近景</button>
         <button onClick={() => setZoom(1)} aria-pressed={zoom === 1}>远景</button>
+        <button onClick={() => setFittingScale(fittingScale === 1 ? 1.12 : 1)} aria-pressed={fittingScale === 1.12}>站姿 +12%</button>
         <button onClick={() => setHideFacilityNames(!hideFacilityNames)} aria-pressed={hideFacilityNames}>隐藏设施名称</button>
         {shelf && <button onClick={() => setByShelf(!byShelf)} aria-pressed={byShelf}>书架遮挡</button>}
       </> : <button onClick={() => void start()} disabled={status === "正在载入训练书库…"}>开启试穿</button>}

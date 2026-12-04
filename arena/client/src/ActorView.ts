@@ -17,7 +17,7 @@ export class ActorView {
   readonly node = new Container();
   readonly motion: ActorMotion;
   mobility?: {previous?:Actor;current:Actor;snap:boolean;tick:number};
-  fitting?: readonly import("pixi.js").Texture[];
+  fitting?: { textures: readonly import("pixi.js").Texture[]; scale: number };
   samplePose?: "NE" | "SW";
   sampleWalk = false;
   assetSet?: LoadedAssetSet;
@@ -269,6 +269,7 @@ export class ActorView {
       clipDirections: registration?.descriptor.directions,
       motionDistanceMilli: pose.motionDistanceMilli,
       textures,
+      fittingScale: textures?.[0] === "qa/r4/lower" ? this.fitting?.scale : undefined,
     };
   }
 }
