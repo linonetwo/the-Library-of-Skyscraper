@@ -5,12 +5,13 @@ import { project } from "./isoGeometry";
 import MapCanvas from "./MapCanvas";
 import type { Snapshot } from "./types";
 
-const layerNames = ["lower", "coat", "face", "hair"] as const;
+const layerNames = ["lower", "hand-far", "hand-near", "coat", "face", "hair"] as const;
 
 export default function R4WorldFitting() {
   const [study, setStudy] = useState<{ snapshot: Snapshot; textures: Texture[] }>();
   const [status, setStatus] = useState("");
   const [zoom, setZoom] = useState(1);
+  const [hideFacilityNames, setHideFacilityNames] = useState(false);
   const [byShelf, setByShelf] = useState(false);
 
   async function start() {
@@ -55,7 +56,8 @@ export default function R4WorldFitting() {
   return <div className="map-shell">
     {snapshot && target && foot && study && (
       <MapCanvas
-        key={`${zoom}-${byShelf}`}
+        key={`${zoom}-${byShelf}-${hideFacilityNames}`}
+        hideFacilityNames={hideFacilityNames}
         snapshot={snapshot}
         presentationPaused
         fitting={{ actorId: target.id, textures: study.textures }}
@@ -69,10 +71,11 @@ export default function R4WorldFitting() {
       />
     )}
     <div className="game-top" style={{ zIndex: 30, flexWrap: "wrap", justifyContent: "flex-start" }}>
-      <strong>R4 实景试穿 · 左前站姿 · 手部待补</strong>
+      <strong>R4 实景试穿 · 左前站姿 · 六层候选</strong>
       {study ? <>
         <button onClick={() => setZoom(1.85)} aria-pressed={zoom === 1.85}>近景</button>
         <button onClick={() => setZoom(1)} aria-pressed={zoom === 1}>远景</button>
+        <button onClick={() => setHideFacilityNames(!hideFacilityNames)} aria-pressed={hideFacilityNames}>隐藏设施名称</button>
         {shelf && <button onClick={() => setByShelf(!byShelf)} aria-pressed={byShelf}>书架遮挡</button>}
       </> : <button onClick={() => void start()} disabled={status === "正在载入训练书库…"}>开启试穿</button>}
       {status && <span role="status">{status}</span>}
