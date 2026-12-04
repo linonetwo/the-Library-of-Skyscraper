@@ -5,7 +5,7 @@
 <title>纸娃娃局部试戴 · 通天书苑</title>
 <link rel="stylesheet" href="./preview.css">
 <style>.large{flex-basis:542px}</style>
-<header><div><small>通天书苑 / ART WORKSHOP / R4</small><h1>局部试戴</h1><p>独立脸部与发件，在同一注册画布上拆装。</p></div><span class="badge">开发者预览 · 左前朝向</span></header>
+<header><div><small>通天书苑 / ART WORKSHOP / R4</small><h1>上半身试穿</h1><p>衣、脸、发独立拆装，共用注册画布。</p></div><span class="badge">开发者预览 · 左前朝向</span></header>
 <main>
   <section class="workspace">
     <div class="stage-heading"><h2>共同锚点，三个观看距离</h2><label><input id="guides" type="checkbox" checked> 显示脚锚 / 头长</label></div>
@@ -14,17 +14,17 @@
       <div class="distances">
         <figure><canvas id="actual" aria-label="实机一倍参考纸娃娃画布"></canvas><figcaption><b>实机 1× 参考</b><span>全身参考高 130px · 头长 32.5px</span></figcaption></figure>
         <figure><canvas id="far" aria-label="远景纸娃娃画布"></canvas><figcaption><b>远景参考</b><span>全身参考高 80px · 头长 20px</span></figcaption></figure>
-        <p class="note">当前展示真实局部部件。留白是尚待制作的身体区域；完整人物由后续衣装与身体层组成。</p>
+        <p class="note">当前是衣、脸、发的上半身接口试穿；身体、手、腿尚未交付，留白不代表已完成全身。</p>
       </div>
     </div>
   </section>
   <aside>
     <h2>部件插槽</h2><p class="note">各层独立显隐、替换与配准。完整 360×480 PNG 使用原点 (0, 0)。</p>
     <div id="slots"></div>
-    <fieldset><legend>当前部件配准</legend><label>部件<select id="active"><option value="face">脸部</option><option value="hairBack">后发</option><option value="hairFront">前发</option></select></label><div id="registration"></div><button id="frame">按完整画布配准</button></fieldset>
+    <fieldset><legend>当前部件配准</legend><label>部件<select id="active"><option value="face">脸部</option><option value="coat">衣装</option><option value="hairFront">前发</option></select></label><div id="registration"></div><button id="frame">按完整画布配准</button></fieldset>
     <div class="actions"><button id="export">导出配准 JSON</button><label class="button">载入配准 JSON<input id="import" type="file" accept="application/json" hidden></label></div>
-    <p id="status" role="status">载入修订脸 C1-B…</p>
-    <details><summary>本轮素材与比例说明</summary><p>脸部：2026-12-04 C1-B 修订稿。真脸与主美配准发件共用 1312×1199 源画布；头顶 y=85、下颌 y=905，以 100/820 比例放入注册画布。全身参考 400px，沿用 PR251 注册稿。</p><p>脚锚 (152,408)，头顶 y=16，下颌 y=116。辅助线表示绘制坐标，而非身体贴图。前后层排序：后发 → 脸 → 前发。</p><p>“实机 1×”为 130px 全身参考高的 CSS 像素比较视图；页面未接管游戏渲染。</p></details>
+    <p id="status" role="status">载入独立衣、脸、发注册图…</p>
+    <details><summary>本轮素材与比例说明</summary><p>直接读取 coat-paper 下三张真实独立 registered PNG，均为 360×480，零偏移、等缩放。下一件同画布衣装可在“载入衣装 PNG”替换，不改脸与发；局部图仍可使用既有配准输入。</p><p>脚锚 (152,408)，头顶 y=16，下颌 y=116。辅助线表示绘制坐标，而非身体贴图。图层排序：衣装 → 脸 → 前发。</p><p>“实机 1×”为 130px 全身参考高的 CSS 像素比较视图；页面未接管游戏渲染，未交付身体、手、腿。</p></details>
   </aside>
 </main>
 <footer>360 × 480 注册画布 · 各距离共享同一套部件数据 · <a href="./README.md">接入说明</a></footer>

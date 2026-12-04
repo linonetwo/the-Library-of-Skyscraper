@@ -1,8 +1,8 @@
 import {draw} from './render.mjs';
 const layers = [
-  {id:'hairBack',label:'后发',name:'空槽 · 等待独立发件',visible:true,x:0,y:0,width:360,height:480},
-  {id:'face',label:'脸部',name:'C1-B · 修订脸',visible:true,x:72,y:5.634146,width:160,height:146.219512},
-  {id:'hairFront',label:'前发',name:'独立真发 · 主美配准',visible:true,x:72,y:5.634146,width:160,height:146.219512},
+  {id:'coat',label:'衣装',name:'纸页领巡书短外套',visible:true,x:0,y:0,width:360,height:480},
+  {id:'face',label:'脸部',name:'C1-B · 注册脸',visible:true,x:0,y:0,width:360,height:480},
+  {id:'hairFront',label:'前发',name:'书签短发 · 注册发件',visible:true,x:0,y:0,width:360,height:480},
 ];
 const views=[['large',1.5],['actual',.325],['far',.2]];
 const status=document.querySelector('#status');
@@ -48,5 +48,12 @@ document.querySelector('#import').onchange=async(event)=>{
     document.querySelector(`[aria-label="显示${layer.label}"]`).checked=layer.visible;}
     registration();render();status.textContent='配准已载入；素材沿用当前 PNG'}catch(error){status.textContent=`配准载入：${error.message}`}
 };
-registration();await load(layers[1],'./assets/face-c1b.png','C1-B · 修订脸');
-await load(layers[2],'./assets/hair-registered.png','独立真发 · 主美配准');
+registration();
+const source='../concept/face-c1/coat-paper';
+await Promise.all([
+  load(layers[0],`${source}/coat-registered.png`,layers[0].name),
+  load(layers[1],`${source}/face-registered.png`,layers[1].name),
+  load(layers[2],`${source}/hair-registered.png`,layers[2].name),
+]);
+document.querySelector('.workspace').dataset.ready='true';
+status.textContent='衣装、脸部、前发三层已就绪 · 共用 360×480 注册画布';
