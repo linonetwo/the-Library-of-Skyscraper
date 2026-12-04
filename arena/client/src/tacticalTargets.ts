@@ -16,5 +16,5 @@ export function tacticalCommand(action:TacticalActionKind,actorId:string,targetI
 }
 
 /** View-only pick bridge: IDs always come from the same live list as the select. */
-export type MapTacticalPick={kind:'enemy'|'building';ids:readonly string[];onPick:(id:string)=>void};
+export type MapTacticalPick={kind:'enemy'|'building';ids:readonly string[];selectedId?:string;onPick:(id:string)=>void};
 export const tacticalSelectionKey=(sessionId:string,actorId:string,action:TacticalActionKind,id:string)=>JSON.stringify([sessionId,actorId,action,id]);
