@@ -63,12 +63,13 @@ export function build(manifestPath, outputDir) {
   if (sources.some(source=>source===out || source.startsWith(out+path.sep))) throw Error('output directory contains an input source');
   fs.mkdirSync(out,{recursive:true});
   const preview=new PNG({width:m.canvas[0],height:m.canvas[1]}); preview.data.fill(0);
+  fs.mkdirSync(path.join(out,'layers'),{recursive:true});
   const records=[];
   for(const [index,layer] of m.layers.entries()) {
     const bytes=fs.readFileSync(sources[index]), source=PNG.sync.read(bytes);
     if(layer.expectedSourceSha256 && layer.expectedSourceSha256 !== sha(bytes)) throw Error(`source SHA-256 mismatch: ${layer.id}`);
     const registered=register(source,layer.crop,layer.dest,...m.canvas);
-    const filename=`${layer.id}.png`, encoded=PNG.sync.write(registered);
+    const filename=`layers/${layer.id}.png`, encoded=PNG.sync.write(registered);
     fs.writeFileSync(path.join(out,filename),encoded); over(preview,registered);
     records.push({...layer,sourceSize:[source.width,source.height],sourceSha256:sha(bytes),output:filename,outputSha256:sha(encoded)});
   }

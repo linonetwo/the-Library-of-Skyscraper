@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import pngjs from 'pngjs';
 import {build} from './register.mjs';
@@ -40,4 +41,18 @@ test('refuses a source whose fixed lineage hash does not match',t=>{
   f.m.layers[0].expectedSourceSha256='0'.repeat(64);
   fs.writeFileSync(f.input,JSON.stringify(f.m));
   assert.throws(()=>build(f.input,f.out),/source SHA-256 mismatch/);
+});
+test('layer named preview cannot overwrite composite and all recorded hashes match',t=>{
+  const f=fixture(t);
+  f.m.layers[0].id='preview';
+  fs.writeFileSync(f.input,JSON.stringify(f.m));
+  const result=build(f.input,f.out);
+  const digest=file=>createHash('sha256').update(fs.readFileSync(path.join(f.out,file))).digest('hex');
+  assert.equal(result.layers[0].output,'layers/preview.png');
+  assert.equal(result.preview.path,'preview.png');
+  for(const layer of result.layers) assert.equal(digest(layer.output),layer.outputSha256);
+  assert.equal(digest(result.preview.path),result.preview.sha256);
+  const composite=PNG.sync.read(fs.readFileSync(path.join(f.out,result.preview.path)));
+  const layer=PNG.sync.read(fs.readFileSync(path.join(f.out,result.layers[0].output)));
+  assert.notDeepEqual(composite.data,layer.data);
 });
