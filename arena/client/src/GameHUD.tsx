@@ -244,6 +244,7 @@ export default function GameHUD() {
               {tasks ? "收起任务" : "安排任务"}
             </button>
             <button
+              data-character-inspector-trigger
               onClick={() => {
                 setInspecting(true);
                 setSelectedRoom(null);
