@@ -5,6 +5,7 @@ import App from "./App";
 import AnimationLab from "./AnimationLab";
 import "./style.css";
 import "./styles/game-hud.css";
+import "./styles/character-dialog.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

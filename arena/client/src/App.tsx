@@ -6,12 +6,12 @@ import Battlefield from "./Battlefield";
 import CharacterInspector from "./CharacterInspector";
 import LobbyDialog from "./LobbyDialog";
 import HelpDialog from "./HelpDialog";
+import CharacterDialog from "./CharacterDialog";
 
 export default function App() {
   const workspace = useArenaWorkspace();
   const { lobby, help, error, setError, notice, inspecting, setInspecting } =
     workspace;
-  usePanelFocus(inspecting, () => setInspecting(false));
   usePanelFocus(
     workspace.view !== "map",
     () => workspace.setView("map"),
@@ -23,18 +23,13 @@ export default function App() {
         <div className="main-shell" inert={lobby || help}>
           <GameHUD />
           <main className="workspace">
-            <Battlefield />
+            <div className="battlefield-background" inert={inspecting}>
+              <Battlefield />
+            </div>
             {inspecting && (
-              <div className="character-drawer">
-                <button
-                  className="drawer-close"
-                  aria-label="关闭角色面板"
-                  onClick={() => setInspecting(false)}
-                >
-                  关闭 ×
-                </button>
+              <CharacterDialog onClose={() => setInspecting(false)}>
                 <CharacterInspector />
-              </div>
+              </CharacterDialog>
             )}
           </main>
         </div>
