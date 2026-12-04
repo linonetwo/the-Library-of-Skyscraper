@@ -1,5 +1,5 @@
 created: 20261203172500000
-modified: 20261204134500000
+modified: 20261204142000000
 creator: Codex
 modifier: Codex
 tags: 竞技场开发日志 竞技场目录：日报
@@ -16,7 +16,7 @@ type: text/vnd.tiddlywiki
 
 !! 修复：打开哪份生效代码，就编辑哪份
 
-例如在生效代码区看 route.ts 后选择「编辑这份生效代码」，旧版会跳到 main.ts。[[修复 PR249|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/249]]把当前文件名随完整项目交给编辑器。Sol 在真实浏览器只改辅助文件，入口代码保持原样；显式发布后，全队才按修改后的目的地移动。[[修复预览|http://localhost:5222/]]。版本仍按整版计划发布。
+例如在生效代码区看 route.ts 后选择「编辑这份生效代码」，旧版会跳到 main.ts。[[修复 PR249|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/249]]把当前文件名随完整项目交给编辑器。Sol 在真实浏览器只改辅助文件，入口代码保持原样；显式发布后，全队才按修改后的目的地移动。版本仍按整版计划发布。
 
 该修复已合入 master 48b5e40。[[独立复跑评语|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/249#issuecomment-7386927204]]及[[构建与实玩 CI|https://github.com/linonetwo/the-Library-of-Skyscraper/actions/runs/47163850036]]对应同一头 fc260494。[[浏览器 MCP 接入 PR252|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/252]]随后合入 5c6c181：测试代理也能通过 Page.getState 和 Input.action 查看同一份已发布的 route.ts，从可见界面确认编辑或撤销；这条路径还实际核对了草稿改动没有立即改变战场版本。
 
@@ -68,5 +68,9 @@ type: text/vnd.tiddlywiki
 !! 390 像素宽：键盘指挥守卷人占领据点
 
 [[T22 据点转为己方的实机图|竞技场2026-12-04窄屏键盘占领.jpg]]。固定包 00684f0，在训练场用键盘选择守卷人、前往争夺书印、下达占领；T15 已发令，T22 据点属于 p1。暂停在 T22 时换上学者装、午夜发型并卸下法杖，按 Esc 回到同一拍的地图，渲染层随装束变化。此轮也暴露了一处挡脸：390px 打开角色详情时，战术面板和队员栏仍盖在上面。占领与换装功能已实玩，窄屏详情的遮挡另开修复。
+
+[img[竞技场2026-12-04窄屏角色详情修复.jpg]]
+
+同一机位的[[修复 PR254|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/254]]候选：打开角色详情时收起底层指挥面板，守卷人的脸、衣装与法杖开关一屏可见；关闭后恢复地图。图中是现役守卷人，展示交互修复。新巡书使的透明脸和红书签短发在[[独立试戴页|竞技场巡书使分件试戴]]。
 
 [[美术需求与已退稿的 R3|竞技场v0.8.0统一美术与资产管线]] · [[版本待办|竞技场v0.8.0版本计划]] · [[上一日报与参考检索记录|竞技场开发日志2026-12-03]]
