@@ -66,6 +66,7 @@ export function build(manifestPath, outputDir) {
   const records=[];
   for(const [index,layer] of m.layers.entries()) {
     const bytes=fs.readFileSync(sources[index]), source=PNG.sync.read(bytes);
+    if(layer.expectedSourceSha256 && layer.expectedSourceSha256 !== sha(bytes)) throw Error(`source SHA-256 mismatch: ${layer.id}`);
     const registered=register(source,layer.crop,layer.dest,...m.canvas);
     const filename=`${layer.id}.png`, encoded=PNG.sync.write(registered);
     fs.writeFileSync(path.join(out,filename),encoded); over(preview,registered);

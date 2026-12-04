@@ -35,3 +35,9 @@ test('reject invalid geometry and output containing source',t=>{
   f.m.anchors.chin=[4,7];fs.writeFileSync(f.input,JSON.stringify(f.m));
   assert.throws(()=>build(f.input,f.out),/four head/);
 });
+test('refuses a source whose fixed lineage hash does not match',t=>{
+  const f=fixture(t);
+  f.m.layers[0].expectedSourceSha256='0'.repeat(64);
+  fs.writeFileSync(f.input,JSON.stringify(f.m));
+  assert.throws(()=>build(f.input,f.out),/source SHA-256 mismatch/);
+});
