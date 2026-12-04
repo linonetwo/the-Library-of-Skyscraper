@@ -1,3 +1,4 @@
+import { activeSourceActionSchemas, performActiveSourceAction, readActiveSourceState } from "./browser-active-source.mjs";
 import {tacticalActionSchemas,performTacticalAction,readTacticalState} from './browser-tactical.mjs';
 import {customModuleActionSchemas,performCustomModuleAction,readCustomModuleState} from './browser-custom-modules.mjs';
 import {recordingActionSchemas,performRecordingAction,readRecordingState,readRuleComparisonState} from './browser-recording.mjs';
@@ -23,7 +24,7 @@ export function registerBrowserTools(server) {
     ...expeditionActionSchemas,
     ...workshopActionSchemas,
     ...mapActionSchemas, ...mobilityActionSchemas,
-    ...behaviorActionSchemas,
+    ...behaviorActionSchemas, ...activeSourceActionSchemas,
     ...['openReplay', 'closeReplay', 'playReplay', 'pauseReplay', 'locateReplayTaskSource', 'startTraining', 'resetTraining', 'resumeLatest', 'openLobby', 'openRules', 'openScripts', 'compileScript', 'previewScript', 'publishScript', 'disableScript', 'openScriptHistory', 'loadScriptVersion', 'restoreScriptVersion', 'closeLobby', 'gather', 'deliver', 'attack', 'capture'].map(type => z.object({ type: z.literal(type) }).strict()),
     z.object({ type: z.literal('seekReplay'), operationIndex: z.number().int().min(0) }).strict(),
     z.object({ type: z.literal('selectReplayTask'), index: z.number().int().min(0) }).strict(),
@@ -103,7 +104,7 @@ export function registerBrowserTools(server) {
       memory: await active.getByLabel('回放规则记忆').count() ? await active.getByLabel('回放规则记忆').innerText() : null,
       tasks: await active.getByLabel('回放任务队列').getByRole('listitem').allTextContents(),
     } : null;
-    return { url: active.url(), customModules: await readCustomModuleState(active), tactical: await readTacticalState(active), mobility: await readMobilityState(active), mobilityAuthority: await readMobilityAuthority(active), graph: await readGraphState(active), fragments: await readFragmentState(active), composition: await readCompositionState(active), recording: await readRecordingState(active), comparison: await readRuleComparisonState(active), goals: await readGoalState(active), behavior: await readBehaviorState(active), expedition: await readExpeditionState(active), maps, workshop: await readWorkshopState(active), replay, text: (await active.locator('body').innerText()).slice(0, 20000), buttons, battlefields, scriptVersions };
+    return { url: active.url(), customModules: await readCustomModuleState(active), tactical: await readTacticalState(active), mobility: await readMobilityState(active), mobilityAuthority: await readMobilityAuthority(active), graph: await readGraphState(active), fragments: await readFragmentState(active), composition: await readCompositionState(active), recording: await readRecordingState(active), comparison: await readRuleComparisonState(active), goals: await readGoalState(active), behavior: await readBehaviorState(active), activeSource: await readActiveSourceState(active), expedition: await readExpeditionState(active), maps, workshop: await readWorkshopState(active), replay, text: (await active.locator('body').innerText()).slice(0, 20000), buttons, battlefields, scriptVersions };
   }, true);
   const perform = async ({ action }) => {
     const active = current();
@@ -114,6 +115,7 @@ export function registerBrowserTools(server) {
     if (await performCompositionAction(active, action)) return { performed: action.type };
     if (await performFragmentAction(active, action)) return { performed: action.type };
     if (await performGoalAction(active, action)) return { performed: action.type };
+    if (await performActiveSourceAction(active, action)) return { performed: action.type };
     if (await performBehaviorAction(active, action)) return { performed: action.type };
     if (await performExpeditionAction(active, action)) return { performed: action.type };
     if (await performMobilityAction(active, action)) return { performed: action.type };
