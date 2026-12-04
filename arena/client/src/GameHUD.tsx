@@ -29,6 +29,7 @@ export default function GameHUD() {
     setLobby,
     setHelp,
     setInspecting,
+    inspecting,
     setSelectedRoom,
     command,
     ready,
@@ -50,7 +51,7 @@ export default function GameHUD() {
   const cargo = ownActors.reduce((sum, a) => sum + a.cargo, 0);
   const activity = actor ? actorActivity(actor, snapshot) : undefined;
   return (
-    <div className="game-hud">
+    <div className="game-hud" hidden={inspecting} inert={inspecting}>
       {view === "map" && <TacticalActionBar />}
       <header className="game-top">
         <div className="hud-objective">
