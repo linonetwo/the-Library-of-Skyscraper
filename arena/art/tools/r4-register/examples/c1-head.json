@@ -10,7 +10,7 @@
     "shoulders": [[117, 139], [193, 131]], "hips": [[131, 235], [174, 242]]
   },
   "layers": [{
-    "id": "head", "source": "../../../doll-r4/concept/registration-study/c1-original.png",
+    "id": "head", "source": "../../../doll-r4/concept/face-c1/original.png",
     "expectedSourceSha256": "826867f84c0e2fd4a8c9b759c51978712ebd56c6ed027683400f0b9bf4b6ae08",
     "crop": [267, 79, 780, 1025], "dest": [110, 15, 82, 108],
     "sourceLandmarks": {"crownY": 85, "chinY": 1038},
