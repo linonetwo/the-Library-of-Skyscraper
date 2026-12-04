@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { usePanelFocus } from "./usePanelFocus";
 import { Check, X } from "lucide-react";
 import { ArenaContext, useArenaWorkspace } from "./ArenaWorkspace";
@@ -12,6 +13,11 @@ export default function App() {
   const workspace = useArenaWorkspace();
   const { lobby, help, error, setError, notice, inspecting, setInspecting } =
     workspace;
+  const settled = Boolean(workspace.snapshot?.result);
+  const characterOpen = inspecting && !settled;
+  useEffect(() => {
+    if (settled && inspecting) setInspecting(false);
+  }, [settled, inspecting, setInspecting]);
   usePanelFocus(
     workspace.view !== "map",
     () => workspace.setView("map"),
@@ -23,10 +29,10 @@ export default function App() {
         <div className="main-shell" inert={lobby || help}>
           <GameHUD />
           <main className="workspace">
-            <div className="battlefield-background" inert={inspecting}>
+            <div className="battlefield-background" inert={characterOpen}>
               <Battlefield />
             </div>
-            {inspecting && (
+            {characterOpen && (
               <CharacterDialog onClose={() => setInspecting(false)}>
                 <CharacterInspector />
               </CharacterDialog>
