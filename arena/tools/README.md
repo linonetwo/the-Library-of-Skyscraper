@@ -61,6 +61,19 @@ with `{file}`. `openScriptHistory` exposes version controls;
 `toggleScriptDiff({enabled})` and `selectScriptDiffFile({file})` control the source
 comparison. `Page.getState.scriptVersions` includes selectable version hashes.
 
+To inspect the running version through the player UI, use `openBehavior` or
+`openScripts`, then read `Page.getState.activeSource`. It shows the published hash
+prefix, available files, selected file, and its source text. `draftFile` is the
+selected file in the visible TypeScript editor. Use
+`selectActiveSourceFile({file: "route.ts"})` to view a published helper, then
+`requestActiveSourceEdit` to open the confirmation. Use `keepActiveSourceDraft`
+to cancel, or `confirmActiveSourceEdit` to replace the local draft and open
+that helper in Monaco. `undoBehaviorReplacement` restores the previous draft.
+The battle keeps running its published version until you publish again.
+These actions use the browser UI; the direct `Script.*` tools are separate.
+To exercise the flow through MCP stdio and Chromium against running services:
+`ARENA_UI_URL=http://127.0.0.1:5173 node run-active-source-smoke.mjs`.
+
 ```sh
 npm test                     # official SDK initialize/list/call with mock HTTP authority
 npm run test:integration     # plus real HTTP/WS; run Rust server first
