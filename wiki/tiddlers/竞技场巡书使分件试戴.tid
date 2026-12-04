@@ -1,0 +1,23 @@
+created: 20261204122000000
+modified: 20261204122000000
+creator: Codex
+modifier: Codex
+tags: 竞技场开发计划 竞技场目录：美术
+title: 竞技场巡书使分件试戴
+type: text/vnd.tiddlywiki
+
+''巡书使 · 红书签短发''　左前平视，头部试装。
+
+<$button set="$:/temp/arena-courier-fitting/hair" setTo="show">戴上短发</$button>
+<$button set="$:/temp/arena-courier-fitting/hair" setTo="hide">卸下短发</$button>
+<$button set="$:/temp/arena-courier-fitting/face" setTo="hide">只看发件</$button>
+<$button set="$:/temp/arena-courier-fitting/face" setTo="show">显示脸件</$button>
+
+<div style="position:relative;width:260px;max-width:100%;aspect-ratio:1312/1199;background:#e2d9cc;border-radius:8px;overflow:hidden">
+<div style="position:absolute;inset:0"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/face" text="hide"><$image source="竞技场巡书使C1b裸脸.png" width="100%" alt="透明裸脸"/></$reveal></div>
+<div style="position:absolute;inset:0"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/hair" text="hide"><$image source="竞技场巡书使书签短发.png" width="100%" alt="可卸红书签短发"/></$reveal></div>
+</div>
+
+两张原件共用同一画布。先点「卸下短发」看脸，再点「戴上短发」「只看发件」看眉眼位置的透明开口。此页展示发型的装配关系；正式地图仍沿用现役角色。
+
+[[今日实机与试戴进展|竞技场开发日志2026-12-04]] · [[统一美术需求|竞技场v0.8.0统一美术与资产管线]]
