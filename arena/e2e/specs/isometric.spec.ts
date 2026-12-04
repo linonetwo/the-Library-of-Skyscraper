@@ -1,3 +1,4 @@
+import { performMapAction } from "../../tools/browser-map.mjs";
 import { actorSlot } from '../../client/src/mapLayout';
 import {test,expect} from '../twoClientFixture';
 import {project,inverse,containsTile} from '../../client/src/isoGeometry';
@@ -30,11 +31,15 @@ test('real tile stage preserves camera picking and movement',async({page})=>{
  await page.addInitScript(a=>sessionStorage.setItem('arena-session',JSON.stringify(a)),session);await page.goto('/');
  const map=page.locator('.pixi-map').first();await expect(map.locator('canvas')).toBeVisible();await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('arena-session'))).not.toBeNull();await expect.poll(()=>map.getAttribute('data-actors')).toBeTruthy();
  const data=await page.evaluate(async()=>{const a=JSON.parse(sessionStorage.getItem('arena-session')!);const headers={Authorization:'Bearer '+a.token,'Content-Type':'application/json'};await fetch(`/api/sessions/${a.sessionId}/commands`,{method:'POST',headers,body:JSON.stringify({type:'reset'})});const state=await fetch(`/api/sessions/${a.sessionId}/state`,{headers}).then(r=>r.json());return {a,state};});
- await page.getByRole('button',{name:'全图总览',exact:true}).click();
- const initialCamera=JSON.parse((await map.getAttribute('data-camera'))!);await page.getByRole('button',{name:'放大地图',exact:true}).click();await expect.poll(async()=>JSON.parse((await map.getAttribute('data-camera'))!).scale).toBeGreaterThan(initialCamera.scale);
+ await page.getByRole('button',{name:'交战',exact:true}).click();
+ const initialCamera=JSON.parse((await map.getAttribute('data-camera'))!);await page.getByRole('button',{name:'近察',exact:true}).click();await expect.poll(async()=>JSON.parse((await map.getAttribute('data-camera'))!).scale).toBeGreaterThan(initialCamera.scale);
  const destination=data.state.rooms.find((r:{q:number;r:number})=>r.q===1&&r.r===0);const point=project(8,0);
+ await performMapAction(page,{type:'selectRoom',room:destination.id});
+ await expect(page.locator('.room-popup')).toBeVisible();
+ await page.getByRole('button',{name:'关闭房间详情',exact:true}).click();
+ await expect(page.locator('.room-popup')).toHaveCount(0);
  const clickRoom=async()=>{const box=await map.boundingBox();const camera=JSON.parse((await map.getAttribute('data-camera'))!);await page.mouse.click(box!.x+camera.x+point.x*camera.scale,box!.y+camera.y+point.y*camera.scale);};
- await clickRoom();await expect(page.locator('body')).toContainText(destination.name);
+ await clickRoom();await expect(page.locator('.room-popup')).toBeVisible();await expect(page.locator('.room-popup')).toContainText(destination.id);await expect(page.locator('.room-popup').getByRole('heading')).toHaveText(destination.name);
  await page.evaluate(async({a,destination})=>{const response=await fetch(`/api/sessions/${a.sessionId}/commands`,{method:'POST',headers:{Authorization:'Bearer '+a.token,'Content-Type':'application/json'},body:JSON.stringify({type:'move',actorId:'p1-scout',roomId:destination.id})});if(!response.ok)throw new Error(await response.text());},{a:data.a,destination});
  await page.getByRole('button',{name:'开始远征',exact:true}).click();
  await expect.poll(async()=>JSON.parse((await map.getAttribute('data-actors'))!).find((a:{id:string})=>a.id==='p1-scout')?.moving,{intervals:[10,20]}).toBe(true);
@@ -55,7 +60,7 @@ test('two clients share authoritative positions and select actors through the ca
  await expect(guest.locator(".pixi-map").first()).toHaveAttribute("aria-busy","false",{timeout:15000});
  await expect.poll(async()=>Boolean(await pose(guest))).toBe(true);
  await expect.poll(async()=>{const a=await pose(host),b=await pose(guest);return !!a&&!!b&&a.x===b.x&&a.y===b.y;}).toBe(true);
- await host.getByRole('button',{name:'全图总览',exact:true}).click();
+ await host.getByRole('button',{name:'交战',exact:true}).click();
  await host.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
  const map=host.locator('.pixi-map').first(),box=await map.boundingBox(),camera=JSON.parse((await map.getAttribute('data-camera'))!),actor=await pose(host);
  await host.mouse.click(box!.x+camera.x+actor.x*camera.scale,box!.y+camera.y+(actor.y-70)*camera.scale);

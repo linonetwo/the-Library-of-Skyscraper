@@ -65,6 +65,7 @@ export default function MapCanvas(props: MapProps) {
     const applyCamera = () => {
       const p = latest.current;
       controller.focus(p.focusIntent);
+      controller.anchorZoom(p.zoomAnchor);
       const camera = controller.apply(
         bounds,
         host.clientWidth,
@@ -402,7 +403,7 @@ export default function MapCanvas(props: MapProps) {
           controller.overview();
           applyCamera();
         };
-        if (!latest.current.fixedCamera) host.appendChild(overviewButton);
+        if (!latest.current.fixedCamera && !latest.current.hideOverviewControl) host.appendChild(overviewButton);
         app.stage.addChild(world);
         resize = new ResizeObserver(() => {
           app.renderer.resize(host.clientWidth, host.clientHeight);
@@ -460,6 +461,7 @@ export default function MapCanvas(props: MapProps) {
     props.tacticalPick,
     props.mobilityChoice,
     props.zoom,
+    props.zoomAnchor,
     props.showRoutes,
     props.assetSet,
     props.dollAppearance,

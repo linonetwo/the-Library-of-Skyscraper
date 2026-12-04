@@ -4,6 +4,9 @@ import type { Snapshot } from "./types";
 import { project, diamond } from "./isoGeometry";
 import { mapLayout, mapRoomCenter } from "./mapLayout";
 export type MapProps = {
+  /** Standalone canvases may expose their own overview control. */
+  hideOverviewControl?: boolean;
+  zoomAnchor?: {x: number; y: number; revision: number};
   tacticalPick?: import("./tacticalTargets").MapTacticalPick;
   mobilityChoice?: import("./mobilityChoices").MobilityChoice;
   onMobilityEdge?: (edgeId: string) => void;
