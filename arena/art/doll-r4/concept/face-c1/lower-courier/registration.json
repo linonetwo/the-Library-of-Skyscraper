@@ -1,0 +1,87 @@
+{
+  "canvas": [
+    360,
+    480
+  ],
+  "sourceDimensions": [
+    1024,
+    1536
+  ],
+  "station": [
+    [
+      385,
+      48,
+      630,
+      48,
+      132,
+      215,
+      172,
+      217
+    ],
+    [
+      373,
+      305,
+      627,
+      310,
+      131,
+      235,
+      174,
+      242
+    ],
+    [
+      339,
+      792,
+      610,
+      900,
+      129,
+      326,
+      181,
+      318
+    ],
+    [
+      385,
+      1149,
+      587,
+      1265,
+      143,
+      379,
+      187,
+      369
+    ],
+    [
+      291,
+      1390,
+      464,
+      1501,
+      143,
+      416,
+      186,
+      404
+    ]
+  ],
+  "groundAnchor": [
+    152,
+    408
+  ],
+  "leftSoleMeasured": [
+    139,
+    415
+  ],
+  "rightSoleMeasured": [
+    173,
+    410
+  ],
+  "measurementAlphaThreshold": 128,
+  "skullCrownMeasured": 16,
+  "anatomicalChinRegistered": 116,
+  "headToWeightRatio": 3.99,
+  "missing": [
+    "hands"
+  ],
+  "layers": [
+    "lower-registered.png",
+    "../coat-paper/coat-registered.png",
+    "../coat-paper/face-registered.png",
+    "../coat-paper/hair-registered.png"
+  ]
+}
