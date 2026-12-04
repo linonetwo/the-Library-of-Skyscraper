@@ -1,0 +1,49 @@
+{
+  "canvas": [
+    360,
+    480
+  ],
+  "groundAnchor": [
+    152,
+    408
+  ],
+  "sourcePins": [
+    [
+      630,
+      110
+    ],
+    [
+      143,
+      1015
+    ],
+    [
+      1070,
+      1000
+    ]
+  ],
+  "registeredPins": [
+    [
+      165,
+      119
+    ],
+    [
+      105,
+      256
+    ],
+    [
+      198,
+      254
+    ]
+  ],
+  "sourceDimensions": [
+    1312,
+    1199
+  ],
+  "draw": [
+    "coat",
+    "face",
+    "hair"
+  ],
+  "faceScale": 0.12195121951219513,
+  "view": "upper fitting only; no underlying body, hands or legs"
+}

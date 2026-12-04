@@ -1,0 +1,14 @@
+const fs=require('node:fs'),path=require('node:path'),{PNG}=require(process.env.PNG_LIB||'pngjs'),dir=__dirname,load=f=>PNG.sync.read(fs.readFileSync(path.join(dir,f))),save=(f,p)=>fs.writeFileSync(path.join(dir,f),PNG.sync.write(p));
+const f=load('../revision-b/c1b.png'),h=load('../hair-bookmark/hair-registered.png'),c=load('original.png'),make=()=>new PNG({width:360,height:480});
+// The jacket is one continuous source island. Flood at alpha>=16, keep its two-pixel
+// antialias fringe only; detached chromatic specks cannot propagate into the output.
+const N=c.width*c.height,marks=new Int32Array(N),queue=new Int32Array(N);let id=0,best=0,largest=0;
+for(let i=0;i<N;i++){if(marks[i]||c.data[i*4+3]<16)continue;let start=0,end=1;queue[0]=i;marks[i]=++id;while(start<end){let t=queue[start++],x=t%c.width;for(let v of [x?t-1:-1,x<c.width-1?t+1:-1,t-c.width,t+c.width])if(v>=0&&v<N&&!marks[v]&&c.data[4*v+3]>=16){marks[v]=id;queue[end++]=v}}if(end>largest){largest=end;best=id}}
+for(let i=0;i<N;i++){if(marks[i]===best||!c.data[4*i+3])continue;let keep=false;for(let dy=-2;dy<=2&&!keep;dy++)for(let dx=-2;dx<=2;dx++)if(marks[i+dx+dy*c.width]===best){keep=true;break}if(!keep)c.data.fill(0,i*4,i*4+4)}
+const cr=[[630,110],[143,1015],[1070,1000]],rig=[[165,119],[105,256],[198,254]],det=(a,b,c,d)=>a*d-b*c;
+function coat(x,y){let [[ax,ay],[bx,by],[cx,cy]]=rig,D=det(bx-ax,by-ay,cx-ax,cy-ay),s=det(x-ax,y-ay,cx-ax,cy-ay)/D,t=det(bx-ax,by-ay,x-ax,y-ay)/D;return cr[0].map((v,i)=>v+s*(cr[1][i]-v)+t*(cr[2][i]-v))}
+function mapped(p,fn){const q=make();for(let y=0;y<480;y++)for(let x=0;x<360;x++){let acc=[0,0,0,0];for(let a=0;a<5;a++)for(let b=0;b<5;b++){let [s,t]=fn(x+(a+.5)/5,y+(b+.5)/5);s=Math.floor(s);t=Math.floor(t);if(s<0||t<0||s>=p.width||t>=p.height)continue;let i=4*(s+t*p.width),v=p.data[i+3]/255;for(let k=0;k<3;k++)acc[k]+=p.data[i+k]*v;acc[3]+=v}if(acc[3]){let j=4*(x+y*360);for(let k=0;k<3;k++)q.data[j+k]=Math.round(acc[k]/acc[3]);q.data[j+3]=Math.round(acc[3]*255/25)}}return q}
+const facePos=(x,y)=>[520+(x-146)*8.2,85+(y-16)*8.2],parts=[mapped(c,coat),mapped(f,facePos),mapped(h,facePos)],mix=make();
+for(let i=0;i<mix.data.length;i+=4){let acc=[0,0,0,0];for(const p of parts){let a=p.data[i+3]/255;for(let k=0;k<3;k++)acc[k]=p.data[i+k]*a+acc[k]*(1-a);acc[3]=a+acc[3]*(1-a)}if(acc[3]){for(let k=0;k<3;k++)mix.data[i+k]=Math.round(acc[k]/acc[3]);mix.data[i+3]=Math.round(acc[3]*255)}}
+save('coat-registered.png',parts[0]);save('face-registered.png',parts[1]);save('hair-registered.png',parts[2]);save('upper-fitting.png',mix);
+let crop=new PNG({width:200,height:280});PNG.bitblt(mix,crop,54,0,200,280,0,0);save('upper-close.png',crop);fs.writeFileSync(path.join(dir,'registration.json'),JSON.stringify({canvas:[360,480],groundAnchor:[152,408],sourcePins:cr,registeredPins:rig,sourceDimensions:[c.width,c.height],draw:['coat','face','hair'],faceScale:1/8.2,view:'upper fitting only; no underlying body, hands or legs'},null,2));
