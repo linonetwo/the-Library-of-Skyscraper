@@ -29,6 +29,7 @@ export default function GameHUD() {
     setLobby,
     setHelp,
     setInspecting,
+    inspecting,
     setSelectedRoom,
     command,
     ready,
@@ -50,8 +51,8 @@ export default function GameHUD() {
   const cargo = ownActors.reduce((sum, a) => sum + a.cargo, 0);
   const activity = actor ? actorActivity(actor, snapshot) : undefined;
   return (
-    <div className="game-hud">
-      {view === "map" && <TacticalActionBar />}
+    <div className="game-hud" hidden={inspecting} inert={inspecting}>
+      {view === "map" && <TacticalActionBar key={snapshot.sessionId} />}
       <header className="game-top">
         <div className="hud-objective">
         <button
@@ -243,6 +244,7 @@ export default function GameHUD() {
               {tasks ? "收起任务" : "安排任务"}
             </button>
             <button
+              data-character-inspector-trigger
               onClick={() => {
                 setInspecting(true);
                 setSelectedRoom(null);

@@ -9,6 +9,7 @@ test("a closed tab can resume its saved squad and wardrobe", async ({ context, p
   await page.getByRole('button', {name:'角色详情',exact:true}).click();
   await page.getByRole("button", { name: "书库守卫", exact: true }).click();
   await page.getByRole("button", { name: "墨蓝发色" }).click();
+  await page.getByRole('button', { name: '关闭角色面板', exact: true }).click();
   await stepTraining(page);
   const identity = await page.evaluate(() => JSON.parse(sessionStorage.getItem("arena-session")!));
   await page.close();
@@ -19,6 +20,7 @@ test("a closed tab can resume its saved squad and wardrobe", async ({ context, p
   await reopened.getByRole("button",{name:"角色详情",exact:true}).click();
   await expect(reopened.locator(".portrait-frame .paper-doll")).toHaveClass(/warden/);
   await expect(reopened.getByRole("button", { name: "墨蓝发色" })).toHaveClass(/selected/);
+  await reopened.getByRole('button', { name: '关闭角色面板', exact: true }).click();
   await openMenu(reopened, '训练控制');
   await expect(reopened.getByRole("button", { name: "继续", exact: true })).toBeVisible();
   expect(await reopened.evaluate(() => JSON.parse(sessionStorage.getItem("arena-session")!))).toEqual(identity);

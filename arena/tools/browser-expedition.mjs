@@ -11,6 +11,8 @@ export async function performExpeditionAction(page, action) {
   switch (action.type) {
     case 'assignTask': {
       if (action.kind === 'build' && !action.buildingKind) throw new Error('build task requires buildingKind');
+      const closeDetails = page.getByRole('button', { name: '关闭角色面板', exact: true });
+      if (await closeDetails.isVisible()) await closeDetails.click();
       if (!await page.locator('.task-picker').isVisible()) await click('安排任务');
       const picker = page.locator('.task-picker');
       await picker.getByRole('button', { name: { gather: '采集运输', build: '建设', guard: '护卫编目', return: '返回据点' }[action.kind], exact: true }).click();

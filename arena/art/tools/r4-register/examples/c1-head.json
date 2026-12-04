@@ -1,0 +1,19 @@
+{
+  "schema": "arena-r4-registration-v1",
+  "canvas": [360, 480],
+  "direction": "SW",
+  "action": "idle",
+  "scope": "C1 original head only; no body, hair or clothing; not approved C1b",
+  "provenance": {"source": "C1 original, prior to C1b repair", "note": "Head-only registration study, not a full character"},
+  "anchors": {
+    "groundAnchor": [152, 408], "crown": [152, 16], "chin": [146, 116],
+    "shoulders": [[117, 139], [193, 131]], "hips": [[131, 235], [174, 242]]
+  },
+  "layers": [{
+    "id": "head", "source": "../../../doll-r4/concept/face-c1/original.png",
+    "expectedSourceSha256": "826867f84c0e2fd4a8c9b759c51978712ebd56c6ed027683400f0b9bf4b6ae08",
+    "crop": [267, 79, 780, 1025], "dest": [110, 15, 82, 108],
+    "sourceLandmarks": {"crownY": 85, "chinY": 1038},
+    "depth": "head above future body; below future front hair, subject to art review"
+  }]
+}

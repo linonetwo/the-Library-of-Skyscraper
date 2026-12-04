@@ -1,0 +1,5 @@
+.active-rule-source { border-left: 3px solid var(--accent, #997348); padding-left: 16px; margin: 16px 0 24px; }
+.active-rule-source h3 { margin-bottom: 8px; }
+.active-rule-source p { line-height: 1.6; }
+.active-rule-source pre { max-height: 240px; overflow: auto; padding: 12px; background: rgba(0,0,0,.05); font-size: 12px; white-space: pre; }
+.active-rule-source button, .active-rule-source select { margin: 4px 8px 4px 0; }

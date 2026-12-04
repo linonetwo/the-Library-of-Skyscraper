@@ -1,3 +1,4 @@
+import { ActiveRuleSource } from "./ActiveRuleSource";
 import { CustomModuleUpgrade } from "./rule-modules/custom/CustomModuleUpgrade";
 import { CustomDefinitionEditor } from "./rule-modules/custom/CustomDefinitionEditor";
 import { CustomModuleLibrary } from "./rule-modules/custom/CustomModuleLibrary";
@@ -148,6 +149,10 @@ export default function BehaviorWorkbench({
       className={`script-workbench behavior-workbench ${tab === "graph" ? "graph-workbench" : ""}`}
     >
       {creationActions}
+      <ActiveRuleSource busy={w.busy} onEdit={(source, file) => {
+        w.replaceProject(source.project, file, source.version.sourceHash);
+        setTab("source");
+      }} />
       {tab !== "graph" && (
         <header>
           <div>
