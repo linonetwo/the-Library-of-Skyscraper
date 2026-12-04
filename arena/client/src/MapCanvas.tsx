@@ -321,7 +321,7 @@ export default function MapCanvas(props: MapProps) {
       const now = performance.now();
       if((p.assetSet??mainSet)?.clips.cast&&!inkEffects&&!inkLoading){
         inkLoading=true;
-        void loadGroundInk().then(assets=>{if(!disposed){inkEffects=new GroundInkEffects(inkLayer,assets);paint();}}).catch(cause=>{if(!disposed)setError(`墨印加载：${String(cause)}`);});
+        void loadGroundInk().then(assets=>{if(!disposed){inkEffects=new GroundInkEffects(inkLayer,assets,entities);paint();}}).catch(cause=>{if(!disposed)setError(`墨印加载：${String(cause)}`);});
       }
       actors.update(
         {
@@ -444,6 +444,7 @@ export default function MapCanvas(props: MapProps) {
       document.removeEventListener("visibilitychange", visibility);
       redraw.current = () => {};
       // Live and replay maps share Pixi's global asset and batch pools.
+      inkEffects?.destroy();
       if (initialized) app.destroy({ removeView: true }, { children: true });
     };
   }, []);
