@@ -1,5 +1,5 @@
 created: 20261203172500000
-modified: 20261203183500000
+modified: 20261204023000000
 creator: Codex
 modifier: Codex
 tags: 竞技场开发日志 竞技场目录：日报
@@ -18,7 +18,7 @@ type: text/vnd.tiddlywiki
 
 例如在生效代码区看 route.ts 后选择「编辑这份生效代码」，旧版会跳到 main.ts。[[修复 PR249|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/249]]把当前文件名随完整项目交给编辑器。Sol 在真实浏览器只改辅助文件，入口代码保持原样；显式发布后，全队才按修改后的目的地移动。[[修复预览|http://localhost:5222/]]。版本仍按整版计划发布。
 
-该修复已合入 master 48b5e40。[[独立复跑评语|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/249#issuecomment-7386927204]]及[[构建与实玩 CI|https://github.com/linonetwo/the-Library-of-Skyscraper/actions/runs/47163850036]]对应同一头 fc260494。
+该修复已合入 master 48b5e40。[[独立复跑评语|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/249#issuecomment-7386927204]]及[[构建与实玩 CI|https://github.com/linonetwo/the-Library-of-Skyscraper/actions/runs/47163850036]]对应同一头 fc260494。[[浏览器 MCP 接入 PR252|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/252]]随后合入 5c6c181：测试代理也能通过 Page.getState 和 Input.action 查看同一份已发布的 route.ts，从可见界面确认编辑或撤销；这条路径还实际核对了草稿改动没有立即改变战场版本。
 
 !! v0.7 固定包 · 付费咏唱被打断后，守卷人重新站起来
 
@@ -26,10 +26,14 @@ type: text/vnd.tiddlywiki
 
 图为 00684f0 原包实机 1× 回放，T24／操作 29。T21 守卷人开咏，能量 3→2；T22 重击打断并倒地，能量仍为 2，这次墨印没有释放。T24 起身，T25 仍在同一段动作，T26 已恢复并挨了一次普通攻击。T27 接受玩家的撤离命令，生成回到 room-0 的路径。同一份录像连续播放可见咏唱→倒地→起身→受击；在起身帧暂停 1.2 秒，姿势保持。训练前段用单步等到重击预警，开咏后恢复正常时钟。
 
-本次补齐 SW 非致命重击这一条战斗因果链。可针对原包运行的 Playwright 案例已随[[回放实玩 PR250|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/250]]合入 master c9500ce；测试通过浏览器下令并播放录像。第二方向、同拍致死与完整装备动作矩阵仍随[[v0.7 整版验收|竞技场v0.7.0版本计划]]继续。
+本次补齐 SW 非致命重击这一条战斗因果链。可针对原包运行的 Playwright 案例已随[[回放实玩 PR250|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/250]]合入 master c9500ce；测试通过浏览器下令并播放录像。另在同包用维修指令让守卷人移向己方受损仓库：实际产生 W 朝向，T30 倒地、T32 起身、T34 存活（12 HP），连续回放的朝向和纹理也都为 W。这条补的是第二方向受击与起身，没有另证 W 付费打断。第二向释放、同拍致死与完整装备动作矩阵仍随[[v0.7 整版验收|竞技场v0.7.0版本计划]]继续。
 
 !! v0.8 角色造型 · R4 第一次起稿
 
 两位 Astra 分别看过 [[Q 版署名作品|https://www.pixiv.net/artworks/125723831]]与[[姿态参考|https://www.pixiv.net/artworks/46704970]]。新画稿 A 把黑发、米白纸页形叠领和红书签变成三个大色块。原图左侧全身约 970px，头高约 140px，仍读作接近七头身；缩到游戏角色约 130px 时，眼神接近消失，书签也容易读成领带。主美和独立评审收回该稿，只保留纸页领的职业构思，第二次起稿以单个完整四头身轮廓为主。以上是概念画评语；本页两张实机图均来自现有玩法。
+
+第二张 B 的眼神在 130px 清楚了，但整身只有约 2.3 头，上眼睑太圆、双拳和红靴过大，读成幼儿吉祥物，仍退稿。两次生成的原图、文字输入、缩图与审稿意见保存在[[角色造型 PR251|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/251]]。第三次改用共用 360×480 画布：头骨顶到下颏 100、头骨顶到承重脚底 400，独立画头、发、身体、上衣后再合成；先看实际叠合效果，再决定是否扩方向。
+
+两位 Astra 在出图前对齐了承重腿和两款上衣的颈、腕接口。[[骨架与提示词|https://github.com/linonetwo/the-Library-of-Skyscraper/tree/art/dec04-courier-r4/arena/art/doll-r4/concept/registration-study]]与[[分件配准工具 PR253|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/253]]已保存。本轮 proxy-imagegen 第一次返回的数据未解码为有效图片，后两次完成响应无图片；依技能约定停止这一批。工具已有合成测试，角色真实纹理、两衣两发的组合与地图读感仍待实物。
 
 [[美术需求与已退稿的 R3|竞技场v0.8.0统一美术与资产管线]] · [[版本待办|竞技场v0.8.0版本计划]] · [[上一日报与参考检索记录|竞技场开发日志2026-12-03]]
