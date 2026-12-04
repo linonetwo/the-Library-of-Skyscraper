@@ -18,6 +18,7 @@ export class DollRenderer {
   readonly node = new Container();
   private sprites: Sprite[] = [];
   private key = "";
+  private fittingTextures?: readonly Texture[];
   private cargo?: RegisteredCargo;
   constructor(
     private textures: DollTextures,
@@ -54,7 +55,8 @@ export class DollRenderer {
     fitting?: { textures: readonly Texture[]; scale: number },
   ) {
     if (fitting && action === "idle" && direction === "SW") {
-      if (this.key !== `qa/r4/sw-idle/${fitting.scale}`) {
+      if (this.key !== `qa/r4/sw-idle/${fitting.scale}` || this.fittingTextures !== fitting.textures) {
+        this.fittingTextures = fitting.textures;
         this.key = `qa/r4/sw-idle/${fitting.scale}`;
         this.updateSprites(fitting.textures.length, (sprite, index) => {
           sprite.texture = fitting.textures[index];
