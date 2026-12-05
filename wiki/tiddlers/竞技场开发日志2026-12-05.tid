@@ -1,10 +1,18 @@
 created: 20261204161000000
-modified: 20261204190400000
+modified: 20261205054300000
 creator: Codex
 modifier: Codex
 tags: 竞技场开发日志 竞技场目录：日报
 title: 竞技场开发日志2026-12-05
 type: text/vnd.tiddlywiki
+
+!! 最新：巡书使退稿，归档中庭地面与家具更新
+
+用户退回 R4 人物：眼神显凶，脸和身体的画法与目标不符，新旧队员并排也破坏了整场风格。人物停止沿旧稿扩画；此前的换装测试仅存为技术记录。美术参考改从 As109 的 Artist CG 作品查起。
+
+[img[竞技场2026-12-05归档中庭改造实机.jpg]]
+
+[[进入新中庭|http://localhost:5235/?library=furnished]] →「开启训练远征」，或[[对照同一机位和种子的改前画面|竞技场2026-12-05归档中庭改前.jpg]]。这次修改从一间房着手：用等距暖灰石铺连续通路，木地板上放摊开书页的研读桌、椅子和书架；铜包角货箱绑定原仓库交付点与生命值，血条从旧建筑高度下移至箱顶。四道门槛、行走阻挡、赛局状态均保留。[[地块与家具改版 PR258|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/258]]。本次范围是地面和家具；人物仍统一使用现役素材。灯具与动态影另列后续。
 
 !! 出生点的三名队员终于能一眼看清
 
@@ -27,7 +35,7 @@ type: text/vnd.tiddlywiki
 * [[赛后查看己方源码 PR230|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/230]] 已合入并同步到 5224。桌面玩家赛中打开角色详情，T50 权威结算时详情自动关闭，能直接进日志定位 T50。两个独立浏览器各自打开自己的 `orders.ts`，守点方为 `true`、撤出方为 `false`，都只能看到自己发布的工程。
 * v0.8 巡书使：[[六层左前站姿试穿|竞技场巡书使分件试戴]]。脸、发、外套、裤靴、远手、近手分开。双手沿各自的真实袖口配准；骨顶到承重靴底 399px，头高 100px，远脚有效轮廓比近脚高 5px。[[下装注册与合成|https://github.com/linonetwo/the-Library-of-Skyscraper/tree/art/dec04-courier-r4/arena/art/doll-r4/concept/face-c1/lower-courier]]。
 
-[img[竞技场2026-12-05四组换装实机.png]]
+[[R4 退稿留档：四组换装技术截图|竞技场2026-12-05四组换装实机.png]]
 
 上排是米白纸页领，下排是墨绿短披外勤服；左列为深色短发，右列为栗色低髻。四格取自真实 Pixi 训练场四张画面的同一矩形，保持原始比例。逐项换装时角色 ID、着地坐标、镜头与队友均相同。[[在 Wiki 自由试戴|竞技场巡书使分件试戴]] · [[在地图里切换（5226）|http://localhost:5226/qa/r4-world]] · [[换装 PR257|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/257]]
 
