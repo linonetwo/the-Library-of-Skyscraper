@@ -1,3 +1,4 @@
+import { courtyardMap, paperGroveEnabled } from "./archiveCourtyard";
 import { Container, Graphics, MeshSimple, Rectangle, Text, Texture } from "pixi.js";
 import { project } from "./isoGeometry";
 import type { Point3Milli } from "./mobilityTypes";
@@ -63,9 +64,9 @@ function selectable(layer:Container, points:Screen[], edgeId:string, onSelect:(i
   for(let i=1;i<points.length;i++)hit.moveTo(points[i-1].x,points[i-1].y).lineTo(points[i].x,points[i].y).stroke({color:gold,width:32,alpha:.001});
   hit.eventMode="static";hit.cursor="pointer";hit.on("pointertap",e=>{e.stopPropagation();onSelect(edgeId);});layer.addChild(hit);
 }
-function label(layer:Container,text:string,p:Screen) {
+function label(layer:Container,text:string,p:Screen,offsetY=35) {
   const node=new Text({text,style:{fontFamily:"serif",fontSize:12,fill:gold,stroke:{color:0x10262b,width:4}}});
-  node.anchor.set(.5,1);node.position.set(p.x,p.y+35);node.eventMode="none";layer.addChild(node);
+  node.anchor.set(.5,1);node.position.set(p.x,p.y+offsetY);node.eventMode="none";layer.addChild(node);
 }
 /** Static structures use the authority's XYZ surfaces; no animation or movement is simulated here. */
 export function paintMobilityFacilities(layer: Container, edgePickLayer: Container, snapshot: Snapshot, textures: Record<string, Texture>, onSelect: (edgeId: string) => void) {
@@ -124,7 +125,9 @@ export function paintMobilityFacilities(layer: Container, edgePickLayer: Contain
     for(const [index,p] of [first,last].entries()) {
       const screen=mobilityPoint(p);const room=index===0?edge.fromRoomId:edge.toRoomId;
       depthPart(structure,p,-.02).addChild(new Graphics().ellipse(screen.x,screen.y,edge.landingRadiusMilli/1000*64,edge.landingRadiusMilli/1000*32).stroke({color:gold,width:1,alpha:.65}));
-      label(depthPart(structure,p,.1),`${edge.kind==="jump"?"断桥踏板":"高廊梯脚"} · ${snapshot.rooms.find(r=>r.id===room)?.name??room}`,screen);
+      const shortSign=edge.kind==="jump"&&paperGroveEnabled()&&courtyardMap(snapshot);
+      const name=shortSign?"断桥踏板":`${edge.kind==="jump"?"断桥踏板":"高廊梯脚"} · ${snapshot.rooms.find(r=>r.id===room)?.name??room}`;
+      label(depthPart(structure,p,.1),name,screen,shortSign?50:35);
     }
     selectable(edgePickLayer,edge.segments.flatMap(s=>[mobilityPoint(s.from),mobilityPoint(s.to)]),edge.edgeId,onSelect);
   }
