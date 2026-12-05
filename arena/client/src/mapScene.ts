@@ -1,4 +1,4 @@
-import { courtyardFloor, courtyardFurniture, courtyardMap } from "./archiveCourtyard";
+import { courtyardFloor, furnishedProp, courtyardMap } from "./archiveCourtyard";
 import { libraryRegistration } from './libraryLayout';
 import { Container, Graphics, Sprite, Polygon, Texture } from "pixi.js";
 import type { Snapshot } from "./types";
@@ -101,7 +101,7 @@ export function paintMap(
   if (snapshot.worldMap?.props) {
     for (const entry of snapshot.worldMap.props) {
       const foot = project(entry.position.x, entry.position.y);
-      const furniture = furnished ? textures[courtyardFurniture[entry.id]] : undefined;
+      const furniture = furnished ? textures[furnishedProp(entry.id) ?? ""] : undefined;
       const registration = furniture
         ? { anchor: [furniture.defaultAnchor!.x, furniture.defaultAnchor!.y], ground: false, shadow: false }
         : libraryRegistration(entry.asset);
