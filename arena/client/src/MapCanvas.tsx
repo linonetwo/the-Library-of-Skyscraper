@@ -1,3 +1,4 @@
+import { courtyardPreviewEnabled, loadCourtyardAtlas } from "./archiveCourtyard";
 import {GroundInkEffects,loadGroundInk} from "./GroundInkEffects";
 import { paintMobilitySelection } from "./mapMobility";
 import { paintMobilityFacilities } from "./mobilityFacilities";
@@ -373,6 +374,13 @@ export default function MapCanvas(props: MapProps) {
         );
         if (disposed) return;
         Object.assign(tiles, await loadLibraryTextures());
+        if (courtyardPreviewEnabled()) {
+          try {
+            Object.assign(tiles, await loadCourtyardAtlas());
+          } catch (error) {
+            console.warn("Could not load the archive courtyard atlas", error);
+          }
+        }
         const worldAssets = await loadWorldAssets();
         if (disposed) return;
         dynamics = new WorldEntities(entities, tiles, worldAssets);

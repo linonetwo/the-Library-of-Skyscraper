@@ -1,3 +1,4 @@
+import { courtyardMap } from "./archiveCourtyard";
 import type {MapTacticalPick} from "./tacticalTargets";
 import { EnemyScene, loadEnemyAssets } from "./EnemyScene";
 import { cueActive, resolveAnimation } from "./resolveAnimation";
@@ -239,19 +240,23 @@ export class WorldEntities {
       node.zIndex = p.y;
       const complete =
         (building.constructionTicks ?? 0) >= (building.requiredTicks ?? 0);
-      node.addChild(
+      const chest = complete && building.kind === "warehouse" &&
+        building.roomId === "room-0" && courtyardMap(snapshot)
+        ? this.textures["library-chest"] : undefined;
+      if (!chest) node.addChild(
         new Graphics()
           .ellipse(0, 2, 24, 12)
           .fill({ color: 0x102827, alpha: 0.22 }),
       );
       const modules: { base: string; upper?: string } = buildingModules[building.kind];
-      const sprite = new Sprite(this.textures[modules.base]);
-      sprite.anchor.set(0.5, 160 / 192);
+      const sprite = new Sprite(chest ?? this.textures[modules.base]);
+      if (chest?.defaultAnchor) sprite.anchor.copyFrom(chest.defaultAnchor);
+      else sprite.anchor.set(0.5, 160 / 192);
       sprite.alpha = complete ? 1 : 0.45;
       if (!complete)
         node.addChild(worldSprite(this.assets, "construction-site-back"));
       node.addChild(sprite);
-      if (modules.upper) {
+      if (!chest && modules.upper) {
         const upper = worldSprite(this.assets, modules.upper);
         upper.alpha = sprite.alpha;
         node.addChild(upper);
@@ -306,7 +311,8 @@ export class WorldEntities {
           -96,
         );
       } else
-        bar(node, building.hp ?? 100, building.maxHp ?? 100, -111, 0xabcda0);
+        // The chest art starts 50 pixels above its ground pivot.
+        bar(node, building.hp ?? 100, building.maxHp ?? 100, chest ? -58 : -111, 0xabcda0);
     }
     for (const [id, node] of this.nodes)
       if (!ids.has(id)) {
