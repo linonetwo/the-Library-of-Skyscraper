@@ -49,7 +49,7 @@ export class WorldEntities {
       this.enemies = new EnemyScene(this.parent, assets);
     });
   }
-  update(snapshot: Snapshot, simulationTime = snapshot.tick * (snapshot.tickDurationMs || 500), now = simulationTime, picker?:MapTacticalPick) {
+  update(snapshot: Snapshot, simulationTime = snapshot.tick * (snapshot.tickDurationMs || 500), now = simulationTime, picker?:MapTacticalPick, hideFacilityNames = false) {
     this.enemies?.update(snapshot, simulationTime, now, picker?.kind==='enemy'?picker:undefined);
     if (this.buildingSnapshot?.sessionId !== snapshot.sessionId ||
         snapshot.tick < this.buildingSnapshot.tick) this.buildingHp.clear();
@@ -291,7 +291,7 @@ export class WorldEntities {
             .rect(-32, -50, 64, 36)
             .stroke({ color: 0xe4c582, width: 2 }),
         );
-      label(node, `${names[building.kind]}${complete ? "" : " · 施工中"}`, 30);
+      if (!hideFacilityNames) label(node, `${names[building.kind]}${complete ? "" : " · 施工中"}`, 30);
       if (!complete) {
         bar(
           node,

@@ -92,7 +92,8 @@ export class ActorScene {
       view.tacticalTargetPosition=release?.tactical?.targetPosition??snapshot.enemies?.find(enemy=>enemy.id===cast?.targetId)?.worldPosition;
       view.gatherInterval =
         (snapshot.scenarioConfig?.gatherIntervalTicks ?? 4) * view.tickDuration;
-      view.samplePose = props.samplePose;
+      view.samplePose = props.fitting?.actorId === actor.id ? "SW" : props.samplePose;
+      view.fitting = props.fitting?.actorId === actor.id ? props.fitting : undefined;
       view.sampleWalk = props.sampleWalk ?? false;
       view.assetSet = props.assetSet;
       view.dollAppearance = props.dollAppearance;

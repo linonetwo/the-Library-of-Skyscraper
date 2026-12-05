@@ -333,7 +333,7 @@ export default function MapCanvas(props: MapProps) {
         },
         now,
       );
-      if (p.snapshot) dynamics.update(p.snapshot, actors.simulationTime(now), now, p.tacticalPick && {...p.tacticalPick,onPick:(id)=>{if(!dragged)latest.current.tacticalPick?.onPick(id);}});
+      if (p.snapshot) dynamics.update(p.snapshot, actors.simulationTime(now), now, p.tacticalPick && {...p.tacticalPick,onPick:(id)=>{if(!dragged)latest.current.tacticalPick?.onPick(id);}}, p.hideFacilityNames);
       poses = actors.render(now);
       if(p.snapshot&&inkEffects)host.dataset.inkEffects=JSON.stringify(inkEffects.update(p.snapshot,actors.simulationTime(now),poses));
       setActorsLoading(false);

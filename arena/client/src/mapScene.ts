@@ -13,6 +13,8 @@ export type MapProps = {
   /** Local viewer pause only; the recorded authority snapshot stays unchanged. */
   presentationPaused?: boolean;
   fixedCamera?: { center: { x: number; y: number }; scale: number };
+  hideFacilityNames?: boolean;
+  fitting?: { actorId: string; textures: readonly Texture[]; scale: number };
   samplePose?: "NE" | "SW";
   assetSet?: import("./assetSetLoader").LoadedAssetSet;
   dollAppearance?: import("./walkLayers").DollAppearance;
