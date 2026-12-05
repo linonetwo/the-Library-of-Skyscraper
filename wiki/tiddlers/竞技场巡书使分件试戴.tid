@@ -1,0 +1,35 @@
+created: 20261204122000000
+modified: 20261205054300000
+creator: Codex
+modifier: Codex
+tags: 竞技场开发计划 竞技场目录：美术
+title: 竞技场巡书使分件试戴
+type: text/vnd.tiddlywiki
+
+''退稿留档 · 仅作分件调试''。这页复现被退回的 R4 左前站姿，只记录同一组挂点如何切换发型和衣物。当前造型与动作美术从新设计开始。
+
+<$button set="$:/temp/arena-courier-fitting/hair" setTo="show">红书签短发</$button>
+<$button set="$:/temp/arena-courier-fitting/hair" setTo="bun">栗色低束发</$button>
+<$button set="$:/temp/arena-courier-fitting/hair" setTo="hide">卸下发件</$button>
+<$button set="$:/temp/arena-courier-fitting/coat" setTo="show">纸页领短外套</$button>
+<$button set="$:/temp/arena-courier-fitting/coat" setTo="field">墨绿短披外勤服</$button>
+<$button set="$:/temp/arena-courier-fitting/coat" setTo="hide">脱下外套</$button>
+<$button set="$:/temp/arena-courier-fitting/lower" setTo="show">穿上下装与靴</$button>
+<$button set="$:/temp/arena-courier-fitting/lower" setTo="hide">卸下下装与靴</$button>
+<$button set="$:/temp/arena-courier-fitting/hands" setTo="show">接上双手</$button>
+<$button set="$:/temp/arena-courier-fitting/hands" setTo="hide">隐藏双手</$button>
+<$button set="$:/temp/arena-courier-fitting/face" setTo="hide">隐藏脸件</$button>
+<$button set="$:/temp/arena-courier-fitting/face" setTo="show">显示脸件</$button>
+
+<div style="position:relative;width:220px;max-width:100%;aspect-ratio:200/435;background:#e2d9cc;border-radius:8px;overflow:hidden">
+<div style="position:absolute;left:-27%;top:0;width:180%"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/lower" text="hide"><$image source="竞技场巡书使墨青下装与靴.png" width="100%" alt="独立下装与短靴"/></$reveal></div>
+<div style="position:absolute;left:-27%;top:0;width:180%"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/hands" text="hide"><$image source="竞技场巡书使左前远手.png" width="100%" alt="左前站姿远手"/></$reveal></div>
+<div style="position:absolute;left:-27%;top:0;width:180%"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/hands" text="hide"><$image source="竞技场巡书使左前近手.png" width="100%" alt="左前站姿近手"/></$reveal></div>
+<div style="position:absolute;left:-27%;top:0;width:180%"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/coat" text="hide"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/coat" text="field"><$image source="竞技场巡书使纸页领外套配准.png" width="100%" alt="独立纸页领外套"/></$reveal></$reveal><$reveal type="match" state="$:/temp/arena-courier-fitting/coat" text="field"><$image source="竞技场巡书使墨绿外勤服.png" width="100%" alt="墨绿外勤服独立衣件"/></$reveal></div>
+<div style="position:absolute;left:-27%;top:0;width:180%"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/face" text="hide"><$image source="竞技场巡书使上身脸部配准.png" width="100%" alt="透明裸脸"/></$reveal></div>
+<div style="position:absolute;left:-27%;top:0;width:180%"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/hair" text="hide"><$reveal type="nomatch" state="$:/temp/arena-courier-fitting/hair" text="bun"><$image source="竞技场巡书使上身短发配准.png" width="100%" alt="可卸红书签短发"/></$reveal></$reveal><$reveal type="match" state="$:/temp/arena-courier-fitting/hair" text="bun"><$image source="竞技场巡书使栗色低束发.png" width="100%" alt="可卸栗色低束发"/></$reveal></div>
+</div>
+
+六张透明部件共用 360×480 角色画布。点击「隐藏双手」可看两个空袖口；近手和远手各有独立轮廓，与外套分层，裤靴暂共用一个槽。去掉发量实测：骨顶到承重靴底 399px，头高 100px。这是左前站姿，正式对局仍沿用现役角色。
+
+[[今日实机与试戴进展|竞技场开发日志2026-12-05]] · [[统一美术需求|竞技场v0.8.0统一美术与资产管线]]

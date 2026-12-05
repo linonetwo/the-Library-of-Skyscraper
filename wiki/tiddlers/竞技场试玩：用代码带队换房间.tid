@@ -1,0 +1,37 @@
+created: 20261204172000000
+modified: 20261204172000000
+creator: Codex
+modifier: Codex
+tags: 竞技场目录：实施分工
+title: 竞技场试玩：用代码带队换房间
+type: text/vnd.tiddlywiki
+
+这是普通训练局里的一个小例子：把“去哪里”和“怎么下令”拆成两个 TypeScript 文件。你可以只改目的地，亲眼看同一支小队从归档中庭走到琥珀纸林。
+
+# [[打开游戏|http://localhost:5224/]] →「开启训练远征」→ 顶部「AI 模块编辑」→「TypeScript」。用「载入规则模板」选择「召回中庭」，在新开的训练局里开始。
+# 把下面第一段粘到 `main.ts`。在「新规则文件名」输入 `route.ts`，点「添加文件」，把第二段粘到新文件。入口仍是 `main.ts`。
+# 点「发布到战场」。此时目的地是中庭，三名队员已在这里。留在 `route.ts`，把 `room-0` 改成 `room-1`。先看「战场正在运行什么？」里选中的生效文件：它仍写着 `room-0`。再次点「发布到战场」，生效版本才会变化。
+# 返回地图 →「菜单」→「训练控制」→「单步」。小队会从中庭向东南走。当前训练种子 42 下，从 T0 推到 T14，三人都抵达琥珀纸林。
+
+`main.ts`（入口）：
+
+```typescript
+import type { RuleContext, RuleDecisionResult } from "@skyscraper/arena-script-sdk";
+import { destination } from "./route";
+
+export function decide(ctx: RuleContext): RuleDecisionResult {
+  return { intents: ctx.squad.actors
+    .filter(actor => actor.roomId !== destination)
+    .map(actor => ({ type: "move", actorId: actor.id, roomId: destination, priority: 50 })) };
+}
+```
+
+`route.ts`（先从中庭开始）：
+
+```typescript
+export const destination = "room-0";
+```
+
+[img[竞技场2026-12-05代码换房实机.jpg]]
+
+这是[[12 月 5 日训练局|竞技场开发日志2026-12-05]]实际走完后的画面。要观察自己的规则何时生效，可在暂停时先改草稿、再分别查看草稿文件和生效源码，最后发布并单步。
