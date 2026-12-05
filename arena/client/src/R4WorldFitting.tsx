@@ -72,14 +72,14 @@ export default function R4WorldFitting() {
       />
     )}
     <div className="game-top" style={{ zIndex: 30, flexWrap: "wrap", justifyContent: "flex-start" }}>
-      <strong>R4 实景试穿 · 左前站姿 · 六层候选</strong>
+      <strong style={{ color: "#ffd598" }}>退稿 · 仅分件调试，不作美术预览</strong>
       {study ? <>
         <button onClick={() => setZoom(1.85)} aria-pressed={zoom === 1.85}>近景</button>
         <button onClick={() => setZoom(1)} aria-pressed={zoom === 1}>远景</button>
         <button onClick={() => setFittingScale(fittingScale === 1 ? 1.12 : 1)} aria-pressed={fittingScale === 1.12}>站姿 +12%</button>
         <button onClick={() => setHideFacilityNames(!hideFacilityNames)} aria-pressed={hideFacilityNames}>隐藏设施名称</button>
         {shelf && <button onClick={() => setByShelf(!byShelf)} aria-pressed={byShelf}>书架遮挡</button>}
-      </> : <button onClick={() => void start()} disabled={status === "正在载入训练书库…"}>开启试穿</button>}
+      </> : <button onClick={() => void start()} disabled={status === "正在载入训练书库…"}>打开分件调试</button>}
       {status && <span role="status">{status}</span>}
       <a href="/">返回游戏</a>
     </div>
