@@ -1,5 +1,5 @@
 created: 20261204161000000
-modified: 20261205084700000
+modified: 20261205092500000
 creator: Codex
 modifier: Codex
 tags: 竞技场开发日志 竞技场目录：日报
@@ -7,6 +7,8 @@ title: 竞技场开发日志2026-12-05
 type: text/vnd.tiddlywiki
 
 !! 最新：巡书使退稿，归档中庭地面与家具更新
+
+[[人物首次白纸小样与独立审读|竞技场人物重设：CG参考与新稿方向]]已更新：A 留神态、B 留小图分色，均未用作运行贴图。中庭 #258 与纸林 #259 已先后合并至 master，两个场景通过 5224 的开发试玩入口提供；未发新版本标签。
 
 [[琥珀纸林采运试玩|http://localhost:5224/?library=paper-grove]]已连上同一个 5224。暖石地衬出可采的纸料堆，冷色地砖连接门槛。从归档中庭给采撷师下「采集运输」命令后，T12 到料堆时库存 161→157、负重 0→4，回程带 24，入库后仓储建材 10→34、纸林余量 137。[[采集实机截图|竞技场2026-12-05琥珀纸林采运实机.jpg]] · [[房间布景 PR259|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/259]]。断桥标牌与图标的碰撞另在 [[PR260|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/260]] 修复，单列评审。
 
