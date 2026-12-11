@@ -42,22 +42,7 @@ export function mapLayout(rooms: Room[], worldMap?: Snapshot["worldMap"]) {
         tiles.set(`${tile.x},${tile.y}`, tile);
       }
   }
-  const edges =
-    worldMap?.links ??
-    rooms.flatMap((a, i) =>
-      rooms
-        .slice(i + 1)
-        .filter((b) => {
-          const q = a.q - b.q,
-            r = a.r - b.r;
-          return (Math.abs(q) + Math.abs(r) + Math.abs(q + r)) / 2 === 1;
-        })
-        .map((b) => ({
-          from: a.id,
-          to: b.id,
-          points: [roomCenter(a.q, a.r), roomCenter(b.q, b.r)],
-        })),
-    );
+  const edges = mapRoomLinks(rooms, worldMap);
   for (const edge of edges) {
     const points = edge.points.flatMap((p, i) =>
       i === 0 ? [p] : corridor(edge.points[i - 1], p).slice(1),
@@ -101,4 +86,24 @@ export function actorSlot(room: Room, index: number) {
     p.x + ((index % 3) - 1) * 0.65,
     p.y + (Math.floor(index / 3) - 0.5) * 0.65,
   );
+}
+
+/** Read room topology without allocating a tiled scene. */
+export function mapRoomLinks(rooms: Room[], worldMap?: Snapshot["worldMap"]) {
+  return (
+    worldMap?.links ??
+    rooms.flatMap((a, i) =>
+      rooms
+        .slice(i + 1)
+        .filter((b) => {
+          const q = a.q - b.q,
+            r = a.r - b.r;
+          return (Math.abs(q) + Math.abs(r) + Math.abs(q + r)) / 2 === 1;
+        })
+        .map((b) => ({
+          from: a.id,
+          to: b.id,
+          points: [roomCenter(a.q, a.r), roomCenter(b.q, b.r)],
+        })),
+    ));
 }
