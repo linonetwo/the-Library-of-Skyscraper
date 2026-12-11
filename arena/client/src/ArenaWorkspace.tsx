@@ -58,8 +58,10 @@ export function useArenaWorkspace() {
     if(snapshot&&actor&&targets.some(target=>target.id===id))
       setTacticalSelection(tacticalSelectionKey(snapshot.sessionId,actor.id,tacticalAction,id));
   };
-  const tacticalMapPick:MapTacticalPick|undefined=tacticalPicking&&actor&&actor.owner===session?.playerId&&(snapshot?.simulationVersion??0)>=8&&tacticalAction!=='claim'
-    ? {kind:tacticalAction==='repair'?'building':'enemy',ids:targets.map(t=>t.id),onPick:chooseTacticalTarget}:undefined;
+  const selectedTacticalTarget = snapshot && actor ? targets.find(target =>
+    tacticalSelection === tacticalSelectionKey(snapshot.sessionId, actor.id, tacticalAction, target.id))?.id : undefined;
+  const tacticalMapPick:MapTacticalPick|undefined=(tacticalPicking||!!selectedTacticalTarget)&&actor&&actor.owner===session?.playerId&&(snapshot?.simulationVersion??0)>=8&&tacticalAction!=='claim'
+    ? {kind:tacticalAction==='repair'?'building':'enemy',ids:tacticalPicking?targets.map(t=>t.id):[],selectedId:selectedTacticalTarget,onPick:chooseTacticalTarget}:undefined;
   const selectMapRoom=(id:string)=>{
     setSelectedRoom(id);
     if(tacticalPicking&&tacticalAction==='claim')chooseTacticalTarget(id);
