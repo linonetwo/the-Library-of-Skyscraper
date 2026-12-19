@@ -1,0 +1,41 @@
+created: 20261219222500000
+modified: 20261219230600000
+title: 竞技场开发日志2026-12-20
+tags: 竞技场开发日志 竞技场目录：日报
+type: text/vnd.tiddlywiki
+
+!! v0.8 · 双层书廊实机
+
+[img[竞技场2026-12-20书廊实机.png]]
+
+[[书架 PR 266|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/266]]已合入。[[书廊样间 PR 267|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/267]]在 Linux 软件 Vulkan 上运行，从 `arena/native` 执行 `cargo run --example gallery`。地砖、三段桥、灯具、拱栏与书架都是实际三维几何，层高 3.35 米。书架宽 1.98 米，四层共 120 册，2188 个三角形。刚开始纸罩会在灯脚投出一整块暗斑，改为整灯关闭投影，用自发光纸罩模拟透光；书架和栏杆参与上层灯光投影。尚需调整木石表面、重复的书脊序列、局部过暗的下层和多灯帧耗。[[设定对照|竞技场v0.8.0三维美术设定]]
+
+!! v0.8 · Bevy 抬杖试验台实机
+
+[img[竞技场2026-12-20抬杖实机.png]]
+
+Linux 上实际运行 Bevy 0.17.3，截取同一段两秒动画的三个时刻。上臂固定，袖子跨肘混合权重，手腕独立转动，手套与杖一起移动。此为[[独立技术样件 PR 265|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/265]]，[[人物和场景设定图|竞技场v0.8.0三维美术设定]]单列。当前网页仍运行 Pixi 客户端。
+
+Bevy 用正交镜头、三盏局部灯和鼠标／单指转台。Linux 构建与 Android ARM64 的 `cargo check --lib --target aarch64-linux-android` 通过。后者使用 NativeActivity 和 Rust 版资源哈希，当前环境缺少 NDK；链接 APK 和真机体验待做。
+
+Sculta 0.4.7 做出 11 个部件；Blender 4.5.9 LTS 无界面模式首次启动 8.05 秒，约 253 MiB 峰值。另一次双线程从导入至导出整个进程 3.19 秒，约 255 MiB 峰值。样本仅代表这件手臂。
+
+|!阶段|!网格|!骨骼|!含权重网格|!动作|
+|Sculta 建模|11|0|0|0|
+|Blender 绑定后|11|3|11|1|
+|回送 Sculta 再导出|1|0|0|0|
+
+多部件相交时 Sculta 默认拒绝按单一实体读入；仅为观察往返结果，用宽松模式读入。生产时保留几何源及绑定脚本，已绑定 GLB 直接进入 Bevy。
+
+!! AI 协作
+
+* [[脚本组合示例 PR 262|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/262]]：两个 TS 文件复用优先级行为，独立 V8 中相同载货量 4，采撷师继续采集、巡书使返仓。SDK 12 项、工具链 47 项通过，3 项外部服务用例跳过。
+* 脚本审读发现采集冷却中重复发请求，修订后第 11–13 拍等待、第 14 拍恢复。SDK 13 项通过，PR 262、264、265 已经合入主干。
+* [[守卷人维修 PR 263|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/263]]：双队场景下己方消耗一份材料，设施修复 4 HP，对方库存保持原值。服务端 137 项通过、10 项跳过。默认维修可能花掉最后一份材料，此路线转草稿。改为玩家主动选择的模块组合。
+* [[清场后维修 PR 268|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/268]]：在“维修建筑”卡片选配。训练局修复 9 次，仓库 28 → 64 HP，建材 10 → 1，继续 30 拍保留 1 份材料。审读复现 5 HP 守卫错误地优先维修。4b545ba 将片段接到原入口撤退模块之后，V8 实测 5 HP 返营、21 HP 维修，撤退阈值调到 21 后返营。规则图 54 项、客户端 107 项测试通过。维修冷却时间仍需加入脚本可见快照。
+
+!! 390px 窄屏工作台
+
+[img[竞技场2026-12-20模块搜索实机.png]]
+
+[[移动界面 PR 264|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/264]]：在模块目录里搜索“墨印”，预览和确认后接入草稿。截图来自 Chromium 生产构建，配隔离的 v0.5 训练服务；在 320、390、1366px 均检查了面板布局。客户端 107 项测试通过。
