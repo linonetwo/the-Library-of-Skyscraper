@@ -1,0 +1,25 @@
+[package]
+name = "arena-native"
+version = "0.8.0-dev"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+bevy = { version = "0.17.3", default-features = false, features = [
+    "std", "async_executor", "animation", "bevy_gltf", "bevy_pbr",
+    "bevy_scene", "bevy_winit", "bevy_render", "bevy_core_pipeline",
+    "png", "android-native-activity", "reflect_auto_register",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+bevy = { version = "0.17.3", default-features = false, features = ["x11", "multi_threaded"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+# Keep Bevy asset hashing in Rust for ARM64 checks on hosts without the NDK.
+blake3 = { version = "1", features = ["pure"] }
+
+[profile.dev]
+debug = 0
