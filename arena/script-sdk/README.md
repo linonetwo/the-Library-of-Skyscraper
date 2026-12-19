@@ -1,7 +1,7 @@
 # 行动规则 SDK · v0 可玩切片
 
 依据知识库《竞技场行动规则意图输出契约》《竞技场脚本运行时API与沙盒上下文》
-和《竞技场脚本运行时与 TypeScript 策略》，提供共享只读类型及三份纯函数策略示例。
+和《竞技场脚本运行时与 TypeScript 策略》，提供共享只读类型及纯函数策略示例。
 
 ```sh
 cd arena/script-sdk
@@ -59,6 +59,19 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
 
 这些示例目前用于策略编写与动作输出测试。当前 Rust preset 系统仍负责游戏自动行动，
 执行器接入时需要统一空意图、恢复、手动动作额度和意图结算语义。
+
+## 手写 AI：按优先级组合模块
+
+在工作台新建 `behavior.ts`，粘贴 [组合器](examples/behavior.ts)，再把
+[采集返仓示例](examples/priority-gather.ts) 放入同目录的 `main.ts`。这两份文件
+即可编译，SDK 只需 `import type`。在七房间训练局中，两个岗位共用 `harvest`：
+货量同为 4 时，采撷师在 `room-1` 继续采集（`limit: 8`），巡书使从 `room-4`
+返仓（`limit: 4`）。把第一个 `limit` 改成 4 即可让两人同时返仓。
+
+`bindBehavior` 用 `config` 绑定模块参数，每个实例需要唯一的 `moduleId`。
+`decideByPriority` 按优先级从高到低尝试匹配岗位的实例，同分按声明顺序。
+`action` 或 `hold` 结束该角色本拍决策；`fallback` 和未接线的 `exit` 继续尝试下一项。
+模块返回的 `memory` 按角色和实例分别保存，下一拍从 `input.memory` 读取。
 
 ## 后续接口
 

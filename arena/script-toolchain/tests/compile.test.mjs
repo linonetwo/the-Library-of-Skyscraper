@@ -40,6 +40,19 @@ test('official gather example and shared strategy compile unchanged', async () =
   assert.ok(result.bundle.code.includes('decideSquad'));
 });
 
+test('the two-file priority example reports invalid module settings in the editor entry', async () => {
+  const example = name => readFile(new URL(`../../script-sdk/examples/${name}`, import.meta.url), 'utf8');
+  const [entry, behavior] = await Promise.all([example('priority-gather.ts'), example('behavior.ts')]);
+  const files = { 'main.ts': entry, 'behavior.ts': behavior };
+  const compiled = await compileRule({ files });
+  assert.deepEqual(compiled.diagnostics, []);
+  assert.ok(compiled.bundle);
+
+  const invalid = await compileRule({ files: { ...files, 'main.ts': entry.replace('limit: 8', 'limit: false') } });
+  assert.equal(invalid.bundle, undefined);
+  assert.deepEqual(invalid.diagnostics.map(({ file, code }) => [file, code]), [['main.ts', 2322]]);
+});
+
 test('hash uses canonical names, ordering, entry and source contents', async () => {
   const a = await compileRule({ files: { 'main.ts': main, 'other.ts': 'export const value = 1;' } });
   const b = await compileRule({ files: { 'other.ts': 'export const value = 1;', './main.ts': main } });
