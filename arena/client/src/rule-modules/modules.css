@@ -19,3 +19,26 @@
 .module-catalog-items article button { padding: 5px 8px; }
 .module-instance-links label { justify-content: flex-start; }
 .module-instance-links label input[type="checkbox"] { width: auto; }
+.module-catalog > div > button { margin-top: 10px; }
+.module-search { display: flex; gap: 8px; }
+.module-search input { flex: 1; min-width: 0; }
+.module-search input::-webkit-search-cancel-button { display: none; }
+@media (max-width: 600px) {
+  .module-catalog { padding: 10px; }
+  .module-catalog:not(:has([aria-expanded="true"])) { border: 0; padding: 0; }
+  .module-catalog > button { width: 100%; }
+  .behavior-workbench .module-catalog > button:not(.primary) { color: var(--gold); border-color: #b49c62; }
+  .behavior-workbench .module-search input { font-size: 16px; }
+  .module-catalog-items article {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 12px;
+  }
+  .module-catalog-items article h4 { font-size: 14px; margin: 0; }
+  .module-catalog-items article small { color: var(--dim); }
+  .module-catalog-items article button { grid-column: 2; grid-row: 1 / 3; }
+  .module-catalog-items article p { grid-column: 1 / -1; margin: 0; }
+  .module-composer label:has(input[type="checkbox"]) { min-height: 44px; }
+}

@@ -220,12 +220,67 @@
   min-height: 38px;
 }
 @media (max-width: 600px) {
+  .behavior-workbench {
+    overflow-wrap: anywhere;
+  }
+  .ai-workbench .behavior-workbench > header {
+    display: none;
+  }
+  .behavior-workbench .module-creation-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .behavior-workbench :is(button, select, input:not([type="checkbox"])),
+  .behavior-workbench .script-toolbar button,
+  .behavior-card label:has(input[type="checkbox"]) {
+    min-height: 44px;
+    max-width: 100%;
+  }
+  .behavior-workbench .active-rule-source {
+    margin: 12px 0;
+    padding-left: 10px;
+  }
+  .behavior-workbench .active-rule-source h3 {
+    margin: 0 0 4px;
+    font-size: 14px;
+  }
+  .behavior-workbench p {
+    margin: 6px 0;
+    font-size: 12px;
+  }
   .behavior-template {
-    grid-template-columns: minmax(0, 1fr);
+    margin: 10px 0;
+    gap: 8px;
+  }
+  .behavior-workbench > .script-version {
+    padding: 8px 10px;
+    margin: 10px 0;
+  }
+  .behavior-workbench > .script-version div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
     gap: 6px;
   }
+  .behavior-workbench > .script-version small {
+    margin: 0;
+  }
+  .behavior-flow {
+    align-items: center;
+    gap: 0 10px;
+    padding: 4px 10px;
+  }
+  .behavior-flow a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+  }
+  .behavior-flow small span {
+    display: none;
+  }
   .behavior-card {
-    padding: 12px;
+    padding: 8px 12px;
   }
   .behavior-card header label {
     margin: 0;

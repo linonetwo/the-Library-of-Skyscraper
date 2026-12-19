@@ -88,7 +88,7 @@ export function BehaviorFlow({ plan }: { plan: BehaviorPlan }) {
         .map((m) => (
           <a key={m.moduleId} href={`#module-${m.moduleId}`}>
             → {moduleNames[m.kind]}{" "}
-            <small>{m.priority} · 命中则选择 / 未命中继续</small>
+            <small>{m.priority}<span> · 命中则选择 / 未命中继续</span></small>
           </a>
         ))}
       <span>→ 保持 · 无动作意图</span>

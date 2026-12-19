@@ -128,3 +128,48 @@
 .ai-mode-tabs button { padding: 9px 16px; border: 1px solid #42605b; border-radius: 6px; }
 .ai-mode-tabs button[aria-selected="true"] { color: #f2dfaa; border-color: #b49c62; background: #30403b; }
 .ai-workbench > h2 { margin-top: 0; }
+
+@media (max-width: 600px) {
+  .main-shell:has(.ai-workbench) .game-hud {
+    visibility: hidden;
+  }
+  .map-shell .workspace-overlay:has(.ai-workbench) {
+    inset: 0;
+    width: 100%;
+    max-height: none;
+    padding: 0 14px calc(16px + env(safe-area-inset-bottom));
+    background: #102228;
+    scroll-padding-top: calc(56px + env(safe-area-inset-top));
+    overscroll-behavior: contain;
+  }
+  .ai-workbench > h2 {
+    position: sticky;
+    z-index: 5;
+    top: 0;
+    padding-top: env(safe-area-inset-top);
+    margin: 0;
+    line-height: 52px;
+    font-size: 19px;
+    background: #102228;
+    color: var(--paper);
+  }
+  .overlay-close:has(+ .workspace-overlay .ai-workbench) {
+    top: calc(4px + env(safe-area-inset-top));
+    right: 12px;
+    min-height: 44px;
+    padding-inline: 10px;
+    color: var(--gold);
+  }
+  .ai-workbench > .ai-mode-tabs {
+    display: grid;
+    grid-template-columns: 1fr .85fr 1.15fr 1fr 1fr;
+    gap: 4px;
+    margin: 0 0 12px;
+  }
+  .ai-workbench > .ai-mode-tabs > button {
+    min-height: 44px;
+    padding: 0;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
