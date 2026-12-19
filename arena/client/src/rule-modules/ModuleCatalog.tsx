@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { roleNames } from "../types";
-import type { CustomModuleDefinition, RuleGraph } from "../../../behavior-modules/graph";
+import { guardRepairModule, type CustomModuleDefinition, type RuleGraph } from "../../../behavior-modules/graph";
 import { graphModuleName, moduleCatalog, moduleKinds, moduleTemplate, type ModuleRequest } from "./moduleCatalog";
 import "./modules.css";
 export function ModuleCatalog({ graph, onChoose, customDefinitions = [], onChooseCustom }: { graph: RuleGraph | null; onChoose: (request: ModuleRequest) => void; customDefinitions?: CustomModuleDefinition[]; onChooseCustom?: (definition: CustomModuleDefinition) => void }) {
@@ -35,6 +35,7 @@ export function ModuleCatalog({ graph, onChoose, customDefinitions = [], onChoos
       <div className="module-catalog-items">{official.map(({ kind, name, description, roles }) => <article key={kind}>
         <h4>{name}</h4><small>默认岗位：{roles}</small><p>{description}</p>
         <button aria-label={`选择模块 ${name}`} onClick={() => { onChoose({ type: "new", module: moduleTemplate(kind) }); setOpen(false); }}>预览添加</button>
+        {kind === "repair" && <button onClick={() => { onChoose({ type: "guardRepair", module: guardRepairModule() }); setOpen(false); }}>预览清场后维修</button>}
       </article>)}</div>
       {personal.length > 0 && <section aria-label="目录中的我的模块"><h4>我的模块</h4>{personal.map(definition => <article key={`${definition.definitionId}:${definition.revisionId}`}><h4>{definition.name}</h4><p>版本 {definition.revisionId.slice(0, 12)}</p><button aria-label={`选择自定义模块 ${definition.name} ${definition.revisionId.slice(0, 12)}`} onClick={() => { onChooseCustom?.(definition); setOpen(false); }}>预览添加实例</button></article>)}</section>}
       {graph && <label>引用已有实例<select aria-label="引用已有模块实例" value="" onChange={event => { if (event.target.value) { onChoose({ type: "existing", moduleId: event.target.value }); setOpen(false); } }}>
