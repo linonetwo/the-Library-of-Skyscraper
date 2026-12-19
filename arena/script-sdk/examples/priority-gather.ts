@@ -9,7 +9,7 @@ interface Harvest {
   resourceRoom: { readonly type: 'room'; readonly roomId: string };
 }
 
-function harvest({ actor, params, world }: CustomModuleInput<Harvest>): CustomModuleResult<'bagFull'> {
+function harvest({ actor, params, world, tick }: CustomModuleInput<Harvest>): CustomModuleResult<'bagFull'> {
   if (actor.travel) return { type: 'hold', reason: '等待实际抵达' };
   if (actor.cargo >= Math.min(params.limit, actor.cargoCapacity)) {
     return { type: 'exit', key: 'bagFull', reason: '已到返仓货量' };
@@ -19,9 +19,14 @@ function harvest({ actor, params, world }: CustomModuleInput<Harvest>): CustomMo
   if (room?.kind !== 'resource' || room.resources <= 0) {
     return { type: 'fallback', reason: '采集点不可用' };
   }
-  return actor.roomId === roomId
-    ? { type: 'action', intent: { type: 'gather' }, reason: '继续采集' }
-    : { type: 'action', intent: { type: 'move', roomId }, reason: '前往采集点' };
+  if (actor.roomId !== roomId) {
+    return { type: 'action', intent: { type: 'move', roomId }, reason: '前往采集点' };
+  }
+  const interval = (world.scenarioConfig as { gatherIntervalTicks?: number } | undefined)?.gatherIntervalTicks;
+  if (actor.actionTick !== undefined && typeof interval === 'number' && tick < actor.actionTick + interval) {
+    return { type: 'hold', reason: '等待采集冷却' };
+  }
+  return { type: 'action', intent: { type: 'gather' }, reason: '继续采集' };
 }
 
 function haul({ actor, world }: CustomModuleInput<unknown>): CustomModuleResult<never> {

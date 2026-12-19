@@ -17,6 +17,19 @@ test('one harvest body accepts two thresholds and hands a full or depleted load 
   assert.deepEqual(decide(context({ cargo: 8, travel: { targetRoomId: 'room-0' } })).intents, []);
 });
 
+test('harvest waits for the configured cooldown without delaying a loaded return', () => {
+  const ctx = context({ roomId: 'room-1', cargo: 4, actionTick: 10 });
+  ctx.world.scenarioConfig = { gatherIntervalTicks: 4 };
+  for (const tick of [11, 12, 13]) {
+    assert.deepEqual(decide({ ...ctx, tick }).intents, [], `cooldown at tick ${tick}`);
+  }
+  assert.equal(decide({ ...ctx, tick: 14 }).intents[0].type, 'gather');
+  ctx.world.scenarioConfig.gatherIntervalTicks = 2;
+  assert.equal(decide({ ...ctx, tick: 12 }).intents[0].type, 'gather');
+  ctx.squad.actors[0].cargo = 8;
+  assert.equal(decide({ ...ctx, tick: 11 }).intents[0].roomId, 'room-0');
+});
+
 test('priority, role filters, holds and intent quotas settle deterministically', () => {
   const ctx = context({ id: 'z', roomId: 'room-1' });
   for (const id of ['b', 'a', 'waiting', 'down']) {
