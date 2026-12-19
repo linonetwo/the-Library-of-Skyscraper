@@ -1,8 +1,14 @@
 created: 20261219222500000
-modified: 20261219222500000
+modified: 20261219230000000
 title: 竞技场开发日志2026-12-20
 tags: 竞技场开发日志 竞技场目录：日报
 type: text/vnd.tiddlywiki
+
+!! v0.8 · 双层书廊实机
+
+[img[竞技场2026-12-20书廊实机.png]]
+
+[[书架 PR 266|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/266]]已合入。[[书廊样间 PR 267|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/267]]在 Linux 软件 Vulkan 上运行，从 `arena/native` 执行 `cargo run --example gallery`。地砖、三段桥、灯具、拱栏与书架都是实际三维几何，层高 3.35 米。书架宽 1.98 米，四层共 120 册，2188 个三角形。刚开始纸罩会在灯脚投出一整块暗斑，改为整灯关闭投影，用自发光纸罩模拟透光；书架和栏杆参与上层灯光投影。尚需调整木石表面、重复的书脊序列、局部过暗的下层和多灯帧耗。[[设定对照|竞技场v0.8.0三维美术设定]]
 
 !! v0.8 · Bevy 抬杖试验台实机
 
@@ -24,7 +30,9 @@ Sculta 0.4.7 做出 11 个部件；Blender 4.5.9 LTS 无界面模式首次启动
 !! AI 协作
 
 * [[脚本组合示例 PR 262|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/262]]：两个 TS 文件复用优先级行为，独立 V8 中相同载货量 4，采撷师继续采集、巡书使返仓。SDK 12 项、工具链 47 项通过，3 项外部服务用例跳过。
-* [[守卷人维修 PR 263|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/263]]：双队场景下己方消耗一份材料，设施修复 4 HP，对方库存保持原值。服务端 137 项通过、10 项跳过。
+* 脚本审读发现采集冷却中重复发请求，修订后第 11–13 拍等待、第 14 拍恢复。SDK 13 项通过，PR 262、264、265 已经合入主干。
+* [[守卷人维修 PR 263|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/263]]：双队场景下己方消耗一份材料，设施修复 4 HP，对方库存保持原值。服务端 137 项通过、10 项跳过。默认维修可能花掉最后一份材料，此路线转草稿。改为玩家主动选择的模块组合。
+* [[清场后维修 PR 268|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/268]]：在“维修建筑”卡片选配。训练局修复 9 次，仓库 28 → 64 HP，建材 10 → 1，继续 30 拍保留 1 份材料。规则图 53 项和客户端 107 项测试通过。
 
 !! 390px 窄屏工作台
 
