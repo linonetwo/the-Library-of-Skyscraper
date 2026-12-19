@@ -1,5 +1,5 @@
 created: 20261219222500000
-modified: 20261219230000000
+modified: 20261219230600000
 title: 竞技场开发日志2026-12-20
 tags: 竞技场开发日志 竞技场目录：日报
 type: text/vnd.tiddlywiki
@@ -32,7 +32,7 @@ Sculta 0.4.7 做出 11 个部件；Blender 4.5.9 LTS 无界面模式首次启动
 * [[脚本组合示例 PR 262|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/262]]：两个 TS 文件复用优先级行为，独立 V8 中相同载货量 4，采撷师继续采集、巡书使返仓。SDK 12 项、工具链 47 项通过，3 项外部服务用例跳过。
 * 脚本审读发现采集冷却中重复发请求，修订后第 11–13 拍等待、第 14 拍恢复。SDK 13 项通过，PR 262、264、265 已经合入主干。
 * [[守卷人维修 PR 263|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/263]]：双队场景下己方消耗一份材料，设施修复 4 HP，对方库存保持原值。服务端 137 项通过、10 项跳过。默认维修可能花掉最后一份材料，此路线转草稿。改为玩家主动选择的模块组合。
-* [[清场后维修 PR 268|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/268]]：在“维修建筑”卡片选配。训练局修复 9 次，仓库 28 → 64 HP，建材 10 → 1，继续 30 拍保留 1 份材料。规则图 53 项和客户端 107 项测试通过。
+* [[清场后维修 PR 268|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/268]]：在“维修建筑”卡片选配。训练局修复 9 次，仓库 28 → 64 HP，建材 10 → 1，继续 30 拍保留 1 份材料。审读复现 5 HP 守卫错误地优先维修。4b545ba 将片段接到原入口撤退模块之后，V8 实测 5 HP 返营、21 HP 维修，撤退阈值调到 21 后返营。规则图 54 项、客户端 107 项测试通过。维修冷却时间仍需加入脚本可见快照。
 
 !! 390px 窄屏工作台
 
