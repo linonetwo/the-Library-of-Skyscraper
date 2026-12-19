@@ -64,7 +64,9 @@ test("mobile AI library searches official and saved modules without replacing th
   assert.deepEqual(repair.roleFilter, ["guard"]);
   assert.equal(repair.config.target.roomId, "room-2");
   const entry = added.states.find(state => state.id === guard.initialStateId);
-  const check = added.nodes.find(node => node.id === entry.treeId);
+  const retreat = added.nodes.find(node => node.id === entry.treeId);
+  assert.equal(retreat.moduleId, "retreat");
+  const check = added.nodes.find(node => node.id === retreat.fallback);
   assert.equal(check.condition.conditions.find(c => c.type === "atRoom").roomId, "room-2");
   await button("撤销图修改").tap();
   assert.deepEqual(await graph(), before);

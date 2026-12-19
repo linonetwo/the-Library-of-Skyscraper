@@ -36,9 +36,9 @@ export function GraphModuleComposer({ graph, request, onChange, onApply, onSelec
       requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".graph-inspector input")?.focus());
     };
     if (request.type === "guardRepair") {
-      const { patch, rootId } = addGuardRepairFragment(graph, target, request.module);
+      const { patch, readyId } = addGuardRepairFragment(graph, target, request.module);
       onApply(patch);
-      return finish(rootId);
+      return finish(readyId);
     }
     const next = { ...module, moduleId: instanceId };
     const withModule = { ...graph, modules: request.type !== "existing" ? [...graph.modules, next] : graph.modules };
