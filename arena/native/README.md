@@ -4,6 +4,15 @@
 两秒循环中，上臂保持固定，衣袖在肘部连续弯曲，带独立腕角的手套带动法杖。
 这是一件技术样件。现有网页和服务端继续使用各自的入口。
 
+`cargo run --example gallery` 打开双层书廊样间。地板逐格放置，层距 3.35 米，
+场景由重复使用的书架、栏杆、灯具组成。上层灯具投射实时阴影，灯罩自身透光。
+当前为桌面空间与照明实验，独立于联机地图。重建静态模块时在 `arena/art/sculta`
+运行（另外两件的名字是 `gallery-rail` 和 `archive-bay`）：
+
+```sh
+npx --yes sculta-3d@0.4.7 eval --scene --out ../../native/assets/gallery-lamp.glb < gallery-lamp.pipe
+```
+
 ## 资产方向
 
 从 `arena/art/rig-lab` 执行，工具为 Sculta 0.4.7、Blender 4.5.9 LTS：

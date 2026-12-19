@@ -1,0 +1,10 @@
+# Folding page lantern for the night gallery. Attach a local light at Z=1.61 m.
+base = box(0.34,0.34,0.10,z0=0) | bevel(vertical,0.04) | color(0.26,0.20,0.18)
+shoe = cone(0.155,0.088,0.19,segs=8) | move(0,0,0.195) | color(0.8,0.51,0.24)
+post = cyl(0.045,1.01,segs=10,at=(0,0,0.795)) | color(0.10,0.27,0.30)
+collars = cyl(0.072,0.04,segs=10,at=[(0,0,0.32),(0,0,1.24)]) | color(0.84,0.59,0.27)
+bowl = cone(0.06,0.177,0.105,segs=8) | move(0,0,1.3525) | color(0.76,0.47,0.21)
+paper = cyl(0.153,0.41,segs=8,at=(0,0,1.61)) | mat("paper",color=(1,0.90,0.55),emissive=(1,0.62,0.24),emissive_strength=3)
+strips = cyl(0.012,0.41,segs=6,at=[(0.153*cos(i*pi/4),0.153*sin(i*pi/4),1.61) for i in range(8)]) | color(0.61,0.37,0.16)
+lid = cone(0.18,0.055,0.12,segs=8) | move(0,0,1.875) | color(0.11,0.37,0.39)
+finial = icosphere(0.056,subdiv=0) | scale(1,1,1.48) | move(0,0,1.98) | color(0.91,0.68,0.27)
