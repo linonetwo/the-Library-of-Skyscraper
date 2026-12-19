@@ -18,4 +18,5 @@ export { createCustomModuleDraft, customModuleEditorProject } from './custom-sou
 
 export type * from './tactical-types';
 export {TACTICAL_MODULE_KINDS,isTacticalModule,createTacticalModule} from './tactical-types';
+export { guardRepairModule, addGuardRepairFragment } from './guard-repair';
 export {createInkStrikeSourceProject,getInkStrikeSourceRef} from './tactical-project';

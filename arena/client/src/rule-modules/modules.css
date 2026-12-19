@@ -17,6 +17,7 @@
 .module-catalog-items article { padding: 8px; }
 .module-catalog-items article h4 { margin-bottom: 4px; }
 .module-catalog-items article button { padding: 5px 8px; }
+.module-catalog-items article button + button { display: block; margin-top: 6px; grid-column: 1 / -1; grid-row: auto; }
 .module-instance-links label { justify-content: flex-start; }
 .module-instance-links label input[type="checkbox"] { width: auto; }
 .module-catalog > div > button { margin-top: 10px; }
