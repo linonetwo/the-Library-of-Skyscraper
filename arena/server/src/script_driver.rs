@@ -6,6 +6,7 @@ pub async fn advance(session: &mut Session, workers: &ScriptWorkers) {
     if session.result.is_some() {
         return;
     }
+    session.run_guard_repairs();
     if session.scripts.is_empty() {
         session.advance();
         return;
@@ -89,4 +90,51 @@ pub async fn advance(session: &mut Session, workers: &ScriptWorkers) {
         session.archive_official_chant(&owner, &hash, crate::manual_cast::OFFICIAL_SOURCE);
     }
     session.advance_scripted(decisions);
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn guards_repair_after_combat_and_replay_the_paid_order() {
+    use skyscraper_arena_server::{Command, Mode, ScenarioId, TacticalAction, TacticalPhase};
+
+    let mut s = Session::new_scenario("repair".into(), Mode::Online, 42, ScenarioId::SealContest);
+    for token in ["one", "two"] {
+        let owner = s.join(token.into()).unwrap();
+        for role in ["guard", "scout", "gatherer"] {
+            s.command(
+                &owner,
+                Command::Task {
+                    actor_id: format!("{owner}-{role}"),
+                    kind: "guard".into(),
+                    target: "room-3".into(),
+                    building_kind: None,
+                },
+            )
+            .unwrap();
+        }
+    }
+    let workers = ScriptWorkers::default();
+    let stock = s.players["p1"].materials;
+    for _ in 0..120 {
+        advance(&mut s, &workers).await;
+        if s.players["p1"].materials < stock {
+            break;
+        }
+    }
+    let repair = s
+        .events
+        .iter()
+        .filter_map(|e| e.tactical.as_ref())
+        .find(|e| e.action == TacticalAction::Repair && e.phase == TacticalPhase::Applied)
+        .expect("the guard should repair the warehouse damaged during travel");
+    assert!(s.enemies.iter().all(|enemy| enemy.hp == 0));
+    assert_eq!(repair.actor_id, "p1-guard");
+    assert_eq!(repair.target_id, "p1-drill-warehouse");
+    assert_eq!(
+        repair.values.hp_after.unwrap(),
+        repair.values.hp_before.unwrap() + 4
+    );
+    assert_eq!(s.players["p1"].materials, stock - 1);
+    assert_eq!(s.players["p2"].materials, stock);
+    Session::from_replay(&s.export_replay().unwrap()).unwrap();
 }
