@@ -13,6 +13,7 @@
 //! ```
 
 mod motion;
+pub mod wardrobe;
 pub use self::motion::{Clip, IDLE, Key, WALK};
 
 pub type Point = [f32; 2];
