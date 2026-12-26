@@ -14,10 +14,10 @@ test("new squad focuses at one scale and recommended tasks collapse without star
   await expect(
     page.getByRole("button", { name: "开始远征", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "选择守卷人", exact: true }).click();
+  await page.getByRole("button", { name: "选择防守", exact: true }).click();
   await page.getByRole("button", { name: "安排任务", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "护卫编目", exact: true }),
+    page.getByRole("button", { name: "驻守房间", exact: true }),
   ).toHaveClass("selected");
   await page.getByRole("button", { name: "收起任务", exact: true }).click();
   await page.getByRole("button", { name: "全图总览", exact: true }).click();

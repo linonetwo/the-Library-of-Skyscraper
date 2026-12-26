@@ -1,3 +1,4 @@
+import { roomLabel } from "./scenarioLabels";
 import "./styles/mobility.css";
 import { useArena } from "./ArenaWorkspace";
 import { mobilityCommand, runChoices } from "./mobilityChoices";
@@ -5,7 +6,7 @@ import { mobilityCommand, runChoices } from "./mobilityChoices";
 export default function MobilityCommands() {
   const { actor, snapshot, ready, isOwner, player, command, overviewMap, focusActor, mobilityChoice: choice, setMobilityChoice } = useArena();
   if (!actor || !snapshot || (snapshot.simulationVersion ?? 0) < 7 || !snapshot.worldMap?.mobilityEdges?.length) return null;
-  const roomName = (id: string) => snapshot.rooms.find((room) => room.id === id)?.name ?? id;
+  const roomName = (id: string) => roomLabel(snapshot, id);
   const routes = runChoices(snapshot, actor.roomId);
   const selected = mobilityCommand(snapshot, actor, choice);
   const edge = choice && choice.kind !== "run" ? snapshot.worldMap.mobilityEdges.find((edge) => edge.edgeId === choice.edgeId) : undefined;

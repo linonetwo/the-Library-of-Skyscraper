@@ -23,7 +23,7 @@ test("eight facings and continuous motion across new destinations", () => {
 test("battlefield follows authoritative travel and reconnect restores world position", async ({ page }) => {
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/');await page.getByRole('button',{name:'开启训练远征',exact:true}).click();
- await page.getByRole('button',{name:'选择采撷师',exact:true}).click();
+ await page.getByRole('button',{name:'选择采集',exact:true}).click();
  await page.locator('.task-targets button[data-room-id="room-1"]').click();
  await page.getByRole('button',{name:'开始远征',exact:true}).click();
  const poses=()=>page.locator('.pixi-map').getAttribute('data-actors').then(v=>JSON.parse(v||'[]'));

@@ -1,3 +1,4 @@
+import { scenarioText } from "./scenarioLabels.ts";
 import type { Actor, Snapshot } from "./types.ts";
 
 const tacticalStateNames: Record<string,string>={
@@ -15,7 +16,7 @@ const stateNames: Record<string, string> = {
   travelling: "前往目标",
   building: "施工中",
   waiting: "等待条件",
-  cataloging: "驻守编目",
+  cataloging: "驻守得分",
   returning: "运返回库",
   recovering: "据点恢复",
   downed: "倒地",
@@ -58,5 +59,5 @@ export function actorActivity(actor: Actor, snapshot: Snapshot) {
     ? `${[method, phase, title, destination?.name ?? targetRoomId].filter(Boolean).join(" · ")}`
     : actor.task ? `${destination?.name ?? targetRoomId} · ${stateName(actor.task.stage)}`
     : tacticalStateNames[actor.state] ?? "选择任务与目的地开始行动";
-  return { title, detail, method, phase, etaSeconds, targetRoomId, presentRoomId: travel ? undefined : actor.roomId, returning, atTarget, travelling: !!travel };
+  return { title, detail: scenarioText(detail), method, phase, etaSeconds, targetRoomId, presentRoomId: travel ? undefined : actor.roomId, returning, atTarget, travelling: !!travel };
 }

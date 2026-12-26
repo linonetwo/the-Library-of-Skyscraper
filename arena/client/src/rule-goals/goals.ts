@@ -1,9 +1,9 @@
 import type { GraphCondition, GraphOperation, GraphPatch, RuleGraph } from '../../../behavior-modules/graph/types';
 import { applyGraphPatch } from '../../../behavior-modules/graph/patch';
+import { parseRole, roleNames } from '../roleTerms';
 
 export interface GoalChange { id: string; objectId: string; explanation: string; before: string; after: string; operation: GraphOperation }
 export interface GoalProposal { graphId: string; baseRevision: number; baseline: string; changes: GoalChange[]; errors: string[] }
-const roles = { 采撷师: 'gatherer', 守卷人: 'guard', 巡书使: 'scout' } as const;
 const fields = { 载量: 'cargo', HP: 'hp', 生命: 'hp', 建材: 'materials' } as const;
 const operators = { '<': 'lt', '<=': 'lte', '=': 'eq', '>=': 'gte', '>': 'gt' } as const;
 const fingerprint = (graph: RuleGraph) => JSON.stringify(graph);
@@ -44,17 +44,17 @@ export function proposeGoals(graph: RuleGraph, text: string): GoalProposal {
     const start = proposal.changes.length;
     try {
       let match: RegExpMatchArray | null;
-      if ((match = line.match(/^(采撷师|守卷人|巡书使)(?:载量到(\d+)就回仓|生命低于(\d+)撤退)$/))) {
-        const roleName = match[1] as keyof typeof roles;
-        const role = graph.roles.find(role => role.role === roles[roleName]);
-        if (!role) throw new Error(`图中没有${match[1]}岗位入口`);
+      if ((match = line.match(/^(\S+?)\s*(?:载量到(\d+)就回仓|生命低于(\d+)撤退)$/))) {
+        const roleId = parseRole(match[1]);
+        const role = graph.roles.find(role => role.role === roleId);
+        if (!role) throw new Error(`图中没有${roleNames[roleId]}角色入口`);
         const state = graph.states.find(state => state.id === role.initialStateId);
-        if (!state) throw new Error(`岗位入口状态 ${role.initialStateId} 不存在`);
+        if (!state) throw new Error(`角色入口状态 ${role.initialStateId} 不存在`);
         const field = match[2] ? 'cargo' : 'hp', value = Number(match[2] ?? match[3]);
         if (!Number.isSafeInteger(value)) throw new Error('阈值须为安全范围内的非负整数');
         if (field === 'hp' && value > 100) throw new Error('生命阈值须为0–100');
         const candidates = graph.transitions.filter(transition => transition.from === state.id && reachesModule(graph, transition.to, field === 'cargo' ? 'haul' : 'retreat', role.role, value) && transition.condition.type === 'compare' && transition.condition.field === field && (field === 'cargo' ? ['gte', 'gt'].includes(transition.condition.op) : ['lt', 'lte'].includes(transition.condition.op)));
-        if (candidates.length !== 1) throw new Error(`岗位入口 ${state.id} 对应的${field === 'cargo' ? '返程' : '低血'}转移有 ${candidates.length} 条，请检查目标模块的启用、岗位及阈值，再使用带稳定ID的语法`);
+        if (candidates.length !== 1) throw new Error(`角色入口 ${state.id} 对应的${field === 'cargo' ? '返程' : '低血'}转移有 ${candidates.length} 条，请检查目标模块的启用、角色及阈值，再使用带稳定ID的语法`);
         const transition = candidates[0];
         if (transition.condition.type !== 'compare') throw new Error('转移不是数值条件');
         setCondition(transition.id, { ...transition.condition, value, op: field === 'cargo' ? 'gte' : 'lt' });
@@ -78,16 +78,16 @@ export function proposeGoals(graph: RuleGraph, text: string): GoalProposal {
         if (node?.type !== 'condition') throw new Error(`${id} 不是条件节点`);
         if (![yes, no].every(id => graph.nodes.some(node => node.id === id))) throw new Error('连接目标节点不存在');
         add(id, { yes: node.yes, no: node.no }, { yes, no }, { type: 'putNode', node: { ...node, yes, no } }, '修改条件的真实出口；采纳前由图诊断检查环与引用');
-      } else if ((match = line.match(/^模块 ([\w-]+)[：:]\s*岗位=(采撷师|守卷人|巡书使)(?:[，,]\s*目标=([\w-]+))?$/))) {
+      } else if ((match = line.match(/^模块 ([\w-]+)[：:]\s*(?:角色|岗位)=([^，,\s]+)(?:[，,]\s*目标=([\w-]+))?$/))) {
         const [, id, roleName, roomId] = match, module = graph.modules.find(module => module.moduleId === id);
         if (!module) throw new Error(`模块 ${id} 不存在`);
-        const updated = { ...module, roleFilter: [roles[roleName as keyof typeof roles]] };
+        const updated = { ...module, roleFilter: [parseRole(roleName)] };
         if (roomId) {
           if (updated.kind === 'gather') updated.config = { ...updated.config, targetRoomId: roomId };
           else if (updated.kind === 'build' || updated.kind === 'defend') updated.config = { ...updated.config, roomId };
           else throw new Error(`模块 ${id} 不支持指定目标房间`);
         }
-        add(id, module, updated, { type: 'putModule', module: updated }, '修改共享模块的岗位/目标；所有引用该模块的节点都会受影响');
+        add(id, module, updated, { type: 'putModule', module: updated }, '修改共享模块的角色/目标；所有引用该模块的节点都会受影响');
       } else throw new Error('未识别。请使用下方明确支持的中文语法');
     } catch (error) {
       proposal.changes.splice(start);

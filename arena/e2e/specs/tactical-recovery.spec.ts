@@ -22,7 +22,7 @@ test('paid heavy interruption, living recovery and continuous recorded poses', a
   };
 
   await training(page);
-  await page.getByRole('button', { name: '选择守卷人', exact: true }).click();
+  await page.getByRole('button', { name: '选择防守', exact: true }).click();
   await page.getByLabel('撤退阈值', { exact: true }).selectOption('0');
   await move(page, 'room-3');
   await openMenu(page, '训练控制');

@@ -15,9 +15,9 @@ export async function performExpeditionAction(page, action) {
       if (await closeDetails.isVisible()) await closeDetails.click();
       if (!await page.locator('.task-picker').isVisible()) await click('安排任务');
       const picker = page.locator('.task-picker');
-      await picker.getByRole('button', { name: { gather: '采集运输', build: '建设', guard: '护卫编目', return: '返回据点' }[action.kind], exact: true }).click();
+      await picker.getByRole('button', { name: { gather: '采集运输', build: '施工', guard: '驻守房间', return: '返回据点' }[action.kind], exact: true }).click();
       if (action.kind === 'build') {
-        const name = { warehouse: '前线仓库', tower: '防御塔', catalog: '编目台' }[action.buildingKind];
+        const name = { warehouse: '前线仓库', tower: '防御塔', catalog: '目标建筑' }[action.buildingKind];
         await picker.locator('.build-kinds').getByRole('button', { name: new RegExp(`^${name}`) }).click();
       }
       // Match an explicit DOM room identifier; never infer room order or inject a command.

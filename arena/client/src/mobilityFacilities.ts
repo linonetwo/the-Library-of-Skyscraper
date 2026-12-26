@@ -3,6 +3,7 @@ import { Container, Graphics, MeshSimple, Rectangle, Text, Texture } from "pixi.
 import { project } from "./isoGeometry";
 import type { Point3Milli } from "./mobilityTypes";
 import type { Snapshot } from "./types";
+import { roomLabel } from "./scenarioLabels";
 
 export const mobilityPoint = (p: Point3Milli) => project(p.x / 1000, p.y / 1000, p.z / 1000);
 type Screen = { x: number; y: number };
@@ -126,7 +127,7 @@ export function paintMobilityFacilities(layer: Container, edgePickLayer: Contain
       const screen=mobilityPoint(p);const room=index===0?edge.fromRoomId:edge.toRoomId;
       depthPart(structure,p,-.02).addChild(new Graphics().ellipse(screen.x,screen.y,edge.landingRadiusMilli/1000*64,edge.landingRadiusMilli/1000*32).stroke({color:gold,width:1,alpha:.65}));
       const shortSign=edge.kind==="jump"&&paperGroveEnabled()&&courtyardMap(snapshot);
-      const name=shortSign?"断桥踏板":`${edge.kind==="jump"?"断桥踏板":"高廊梯脚"} · ${snapshot.rooms.find(r=>r.id===room)?.name??room}`;
+      const name=shortSign?"断桥踏板":`${edge.kind==="jump"?"断桥踏板":"高廊梯脚"} · ${roomLabel(snapshot, room)}`;
       label(depthPart(structure,p,.1),name,screen,shortSign?50:35);
     }
     selectable(edgePickLayer,edge.segments.flatMap(s=>[mobilityPoint(s.from),mobilityPoint(s.to)]),edge.edgeId,onSelect);

@@ -58,7 +58,7 @@ export default function SquadPanel() {
           <div className="squad-empty">
             <Feather size={21} />
             <span>
-              小队尚未抵达。开启训练远征后，巡书使、采撷师与守卷人将加入你的队伍。
+              小队尚未抵达。开启训练远征后，队员将分别负责{Object.values(roleNames).join("、")}。
             </span>
           </div>
         )}

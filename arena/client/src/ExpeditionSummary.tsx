@@ -1,3 +1,4 @@
+import { objectiveLabels, reasonName } from "./scenarioLabels";
 import type {Snapshot} from "./types";
 export default function ExpeditionSummary({snapshot,playerId}:{snapshot:Snapshot;playerId?:string}){
   const result=snapshot.result;
@@ -5,14 +6,14 @@ export default function ExpeditionSummary({snapshot,playerId}:{snapshot:Snapshot
   const report=snapshot.scenario?.report;
   const labels: Record<string, string> = {
     downed: "倒地人数",
-    catalogTicks: "编目有效步数",
+    catalogTicks: objectiveLabels.ticks,
     materialsDelivered: "建材入库",
     materialsSpent: "建设消费",
     cargoLost: "携货损失",
     survivors: "存活人数",
     actorsLost: "倒地人数",
-    catalogActiveTicks: "编目有效步数",
-    catalogProgress: "编目进度",
+    catalogActiveTicks: objectiveLabels.ticks,
+    catalogProgress: objectiveLabels.score,
     deliveredMaterials: "建材入库",
     spentMaterials: "建设消费",
     lostCargo: "携货损失",
@@ -23,13 +24,13 @@ export default function ExpeditionSummary({snapshot,playerId}:{snapshot:Snapshot
       <span className="eyebrow">首场书库远征 · 结算</span>
       <h2>
         {result.winner === playerId
-          ? "编目完成 · 远征胜利"
+          ? "目标达成 · 远征胜利"
           : "远征失败"}
       </h2>
-      <p>{result.reason}</p>
+      <p>{reasonName(result.reason)}</p>
       <div className="report-grid">
         <div>
-          编目进度
+          {objectiveLabels.score}
           <b>
             {snapshot.scenario?.catalogProgress ?? 0} /{" "}
             {snapshot.scenarioConfig?.catalogGoal ?? 60}
@@ -55,6 +56,6 @@ export default function ExpeditionSummary({snapshot,playerId}:{snapshot:Snapshot
             </div>
           ))}
       </div>
-      <p>{snapshot.scenario?.blockedReason}</p>
+      <p>{reasonName(snapshot.scenario?.blockedReason)}</p>
   </>;
 }

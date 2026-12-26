@@ -5,6 +5,37 @@ async function bundled(file){const built=await build({entryPoints:[new URL(file,
 const {createLogisticsGraph,createRetreatGraph}=await bundled('../../behavior-modules/graph/examples.ts');
 const {applyGraphPatch,proposeGoals,selectedGoalPatch,inverseGoalPatch}=await bundled('../src/rule-goals/goals.ts');
 const {diagnoseGraph}=await bundled('../../behavior-modules/graph/diagnostics.ts');
+const {roleTerms}=await bundled('../src/roleTerms.ts');
+test('role labels and legacy inputs produce only stable module role IDs',()=>{
+ const graph=createLogisticsGraph();
+ for(const [id,zh,en,ja,legacy] of [
+  ['scout','侦察','Scout','偵察','巡书使'],
+  ['gatherer','采集','Gatherer','採集','采撷师'],
+  ['guard','防守','Guard','防衛','守卷人'],
+ ]){
+  assert.deepEqual([roleTerms.zh[id],roleTerms.en[id],roleTerms.ja[id]],[zh,en,ja]);
+  for(const input of [id,zh,en,ja,legacy]){
+   const p=proposeGoals(graph,`模块 gather：角色=${input}，目标=room-2`);
+   assert.deepEqual(p.errors,[]);
+   assert.deepEqual(p.changes[0].operation.module.roleFilter,[id]);
+  }
+ }
+ for(const invalid of ['constructor','__proto__','scouts']){
+  const p=proposeGoals(graph,`模块 gather：角色=${invalid}`);
+  assert.equal(p.changes.length,0);
+  assert.equal(p.errors.length,1);
+ }
+});
+test('role shorthand preserves graph edits across aliases',()=>{
+ for(const [graph,suffix,aliases] of [
+  [createLogisticsGraph(),'载量到6就回仓',['gatherer','采集','采撷师','Gatherer','採集']],
+  [createRetreatGraph(),'生命低于20撤退',['guard','防守','守卷人','Guard','防衛']],
+ ]){
+  const expected=proposeGoals(graph,aliases[0]+suffix);
+  assert.ok(expected.changes.length);
+  for(const alias of aliases) assert.deepEqual(proposeGoals(graph,alias+suffix),expected);
+ }
+});
 test('Chinese cargo goal describes real stable objects and supports mixed acceptance and undo',()=>{
  const graph=createLogisticsGraph(),before=structuredClone(graph);
  const proposal=proposeGoals(graph,'采撷师载量到6就回仓');

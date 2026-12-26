@@ -8,7 +8,7 @@ test.describe('v0.7 normal-clock tactical acceptance', () => {
   test('manual ink strike releases after two ticks through the real worker', async ({ page }, info) => {
     const pageErrors = errors(page);
     await training(page);
-    await page.getByRole('button', { name: '选择守卷人', exact: true }).click();
+    await page.getByRole('button', { name: '选择防守', exact: true }).click();
     await page.getByLabel('撤退阈值', { exact: true }).selectOption('0');
     await move(page, 'room-3');
     await page.getByRole('button', { name: '开始远征', exact: true }).click();
@@ -37,7 +37,7 @@ test.describe('v0.7 normal-clock tactical acceptance', () => {
     const pageErrors = errors(page);
     await training(page);
     await page.getByLabel('撤退阈值', { exact: true }).selectOption('0');
-    for (const name of ['选择守卷人', '选择巡书使', '选择采撷师']) {
+    for (const name of ['选择防守', '选择侦察', '选择采集']) {
       await page.getByRole('button', { name, exact: true }).click();
       await move(page, 'room-3');
     }
@@ -68,7 +68,7 @@ test.describe('v0.7 normal-clock tactical acceptance', () => {
   test('keyboard departure resets an unfinished claim on the next authority tick', async ({ page }, info) => {
     const pageErrors = errors(page);
     await training(page);
-    await page.getByRole('button', { name: '选择采撷师', exact: true }).click();
+    await page.getByRole('button', { name: '选择采集', exact: true }).click();
     await move(page, 'room-2');
     await selectClaim(page);
     await page.getByRole('button', { name: '开始远征', exact: true }).click();

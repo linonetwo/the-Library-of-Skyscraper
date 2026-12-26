@@ -57,7 +57,7 @@ export function decide(ctx: RuleContext) {
   await page.getByRole("button", { name: "恢复行动预设" }).click();
   expect((await disabled).status()).toBe(200);
   await closeOverlay(page);
-  await page.getByRole("button",{name:"选择采撷师",exact:true}).click();
+  await page.getByRole("button",{name:"选择采集",exact:true}).click();
   await page.getByRole("button",{name:"采集运输",exact:true}).click();
   await page.locator('.task-targets button[data-room-id="room-1"]').click();
   const resumed = await step(4);

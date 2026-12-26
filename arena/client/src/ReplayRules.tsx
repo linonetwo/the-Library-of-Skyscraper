@@ -1,3 +1,4 @@
+import { roomLabel } from "./scenarioLabels";
 import { RecordedGraphTrace } from "./rule-comparison/RecordedGraphTrace";
 import { useArena } from "./ArenaWorkspace";
 import {BehaviorTraceView,readBehaviorTrace} from "./BehaviorFlow";
@@ -32,7 +33,7 @@ export default function ReplayRules({ timeline, frame, onSeek }: {
           <ul aria-label="回放任务队列">{state.tasks.map(({ task }) => <li key={task.id}>
             <button aria-pressed={selection === task.id} onClick={() => setSelection(task.id)}>
               <strong>{taskKindNames[task.kind]}</strong><span>{taskStatusNames[task.status]}</span>
-              <small>{task.actorId} → {frame.snapshot.rooms.find(room => room.id === task.roomId)?.name ?? task.roomId}</small>
+              <small>{task.actorId} → {roomLabel(frame.snapshot, task.roomId)}</small>
             </button>
           </li>)}</ul>
           {!state.tasks.length && <p>此时小队尚无任务记录。</p>}

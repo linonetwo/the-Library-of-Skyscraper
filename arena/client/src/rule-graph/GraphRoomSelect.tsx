@@ -1,3 +1,4 @@
+import { scenarioText } from "../scenarioLabels";
 import { useArena } from "../ArenaWorkspace";
 export function GraphRoomSelect({
   label,
@@ -26,7 +27,7 @@ export function GraphRoomSelect({
         )}
         {rooms.map((room) => (
           <option key={room.id} value={room.id}>
-            {room.name} · {room.id}
+            {scenarioText(room.name)} · {room.id}
           </option>
         ))}
       </select>

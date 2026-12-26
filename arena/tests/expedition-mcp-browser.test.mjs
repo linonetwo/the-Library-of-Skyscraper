@@ -31,7 +31,7 @@ test('MCP expedition task UI, travel and authority settlement reset', {
   }
   let state = await call('Page.getState');
   assert.equal(state.expedition.tasks.filter(actor => actor.task).length, 3);
-  assert.match(state.expedition.objective, /编目/);
+  assert.equal(state.expedition.objective, '分工已就绪 → 开始远征');
   console.log('Three UI tasks assigned; rendered objective readable');
   await action({ type: 'startExpedition' });
   await action({ type: 'pauseExpedition' });

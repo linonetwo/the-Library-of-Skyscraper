@@ -1,3 +1,4 @@
+import { scenarioText } from "./scenarioLabels";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import MapCanvas from "./MapCanvas";
@@ -27,7 +28,7 @@ export default function ReplayPanel({ session, onClose, target, operationTarget 
         {replay.timeline ? <>
           {operationTarget && <p role="status">{replay.operationLocated ? `已定位录制操作 ${operationTarget.operationIndex} · 版本 ${operationTarget.sourceHash.slice(0, 12)}` : `这份录制中未找到操作 ${operationTarget.operationIndex}`}</p>}
           {target && <p role="status">{replay.eventLocated
-            ? `已定位事件 #${target.event.id} · T${target.event.tick} · ${target.event.message}`
+            ? `已定位事件 #${target.event.id} · T${target.event.tick} · ${scenarioText(target.event.message)}`
             : `录制中未找到事件 #${target.event.id} · T${target.event.tick}；可用录制范围：操作 ${replay.timeline.frames[0]?.operationIndex}–${replay.timeline.frames.at(-1)?.operationIndex}，T${replay.timeline.frames[0]?.tick}–T${replay.timeline.frames.at(-1)?.tick}（按操作顺序，可能含重置）。可继续正常播放。`}</p>}
           <div style={{ position: "relative", height: "min(52vh, 540px)", background: "#172b2e", borderRadius: "16px", overflow: "hidden" }}>
             <MapCanvas snapshot={snapshot} presentationPaused={!replay.playing} selected={selected} selectedRoom={selectedRoom}
@@ -45,7 +46,7 @@ export default function ReplayPanel({ session, onClose, target, operationTarget 
             min={0} max={replay.lastIndex} value={replay.index} step={1}
             onChange={(e) => replay.seek(Number(e.target.value))} />
           <p>按录制操作顺序播放 · 重置前后的行迹连续保留 · 实时赛局继续独立运行</p>
-          <p>{snapshot?.events.at(-1)?.message || "赛局初始状态"}</p>
+          <p>{scenarioText(snapshot?.events.at(-1)?.message || "赛局初始状态")}</p>
           {replay.frame && <ReplayRules timeline={replay.timeline} frame={replay.frame} onSeek={replay.seek} />}
         </> : !replay.error && <p>正在重演赛局行迹…</p>}
       </section>
