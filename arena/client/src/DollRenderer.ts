@@ -22,7 +22,9 @@ export class DollRenderer {
   constructor(
     private textures: DollTextures,
     assets?: WorldAssets,
+    familyScale = 1,
   ) {
+    this.node.scale.set(familyScale);
     if (assets) this.cargo = new RegisteredCargo(this.node, assets);
   }
   /** Query the same registered frame used by update; wardrobe never changes its canvas. */
@@ -30,7 +32,7 @@ export class DollRenderer {
     name: DollAnchorName, foot: {x:number;y:number}, weapon: boolean) {
     if (!weapon && (name === "grip" || name === "staffTip")) return undefined;
     const pixel = registered.descriptor.anchorsByDirection?.[direction]?.[frame]?.[name];
-    return pixel && registeredAnchorPoint(foot,pixel,registered.timing.groundPivot,registered.timing.renderScale??1);
+    return pixel && registeredAnchorPoint(foot,pixel,registered.timing.groundPivot,(registered.timing.renderScale??1) * this.node.scale.x);
   }
   update(
     action: Clip,
