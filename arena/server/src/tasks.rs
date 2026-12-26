@@ -1,4 +1,33 @@
-use crate::{Actor, Session};
+use crate::{Actor, ActorTask, Session};
+use bevy_ecs::prelude::Entity;
+
+fn preset_plan<'a>(
+    actors: impl Iterator<Item = (Entity, &'a Actor)>,
+    owner: &str,
+    preset: &str,
+) -> Vec<(Entity, ActorTask)> {
+    let template = &crate::scenario::config()["presetTasks"][preset];
+    let mut eligible: Vec<_> = actors
+        .filter(|(_, a)| a.owner == owner && a.hp > 0)
+        .collect();
+    eligible.sort_by_key(|(_, a)| &a.id);
+    eligible
+        .into_iter()
+        .map(|(entity, actor)| {
+            let t = &template[&actor.role];
+            let task = ActorTask {
+                kind: t["kind"].as_str().unwrap().into(),
+                target: t["target"].as_str().unwrap().into(),
+                building_kind: t["buildingKind"].as_str().map(str::to_owned),
+                stage: "queued".into(),
+                stage_started_tick: 0,
+                blocked_reason: None,
+            };
+            (entity, task)
+        })
+        .collect()
+}
+
 impl Session {
     /// Commit work phases after travel, combat and scenario resolution. A tick's
     /// intermediate task branches cannot restart a continuous work animation.
@@ -41,28 +70,17 @@ impl Session {
         if self.simulation_version < 3 || self.players[owner].script.is_some() {
             return;
         }
-        let preset = self.players[owner].rule.preset.clone();
-        let template = &crate::scenario::config()["presetTasks"][&preset];
-        let entities: Vec<_> = self
-            .world
-            .query::<(bevy_ecs::prelude::Entity, &Actor)>()
-            .iter(&self.world)
-            .filter(|(_, a)| a.owner == owner && a.hp > 0)
-            .map(|(e, a)| (e, a.role.clone()))
-            .collect();
-        for (e, role) in entities {
-            let t = &template[role];
+        let mut actors = self.world.query::<(Entity, &Actor)>();
+        let plan = preset_plan(
+            actors.iter(&self.world),
+            owner,
+            &self.players[owner].rule.preset,
+        );
+        for (e, task) in plan {
             let mut a = self.world.get_mut::<Actor>(e).unwrap();
             crate::action_runtime::assign_task(
                 &mut a.task,
-                crate::ActorTask {
-                    kind: t["kind"].as_str().unwrap().into(),
-                    target: t["target"].as_str().unwrap().into(),
-                    building_kind: t["buildingKind"].as_str().map(str::to_owned),
-                    stage: "queued".into(),
-                    stage_started_tick: 0,
-                    blocked_reason: None,
-                },
+                task,
                 self.tick,
                 self.simulation_version,
             );
@@ -388,4 +406,40 @@ impl Session {
         }
         a.task = Some(task);
     }
+}
+
+#[test]
+fn preset_plan_orders_living_owned_actors_before_assignment() {
+    let mut s = Session::new("preset".into(), crate::Mode::Training, 42);
+    s.join("token".into()).unwrap();
+    let mut actors = s.world.query::<(Entity, &Actor)>();
+    let mut rows: Vec<_> = actors.iter(&s.world).collect();
+    rows.sort_by(|a, b| b.1.id.cmp(&a.1.id));
+    let mut dead = rows[0].1.clone();
+    dead.hp = 0;
+    let mut other = rows[0].1.clone();
+    other.owner = "p2".into();
+    rows.extend([(Entity::PLACEHOLDER, &dead), (Entity::PLACEHOLDER, &other)]);
+
+    let plan = preset_plan(rows.into_iter(), "p1", "gather");
+    let tasks: Vec<_> = plan
+        .iter()
+        .map(|(e, task)| {
+            let actor = s.world.get::<Actor>(*e).unwrap();
+            (
+                actor.id.as_str(),
+                task.kind.as_str(),
+                task.target.as_str(),
+                task.building_kind.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        tasks,
+        [
+            ("p1-gatherer", "gather", "room-1", None),
+            ("p1-guard", "guard", "room-3", None),
+            ("p1-scout", "build", "room-3", Some("catalog")),
+        ]
+    );
 }
