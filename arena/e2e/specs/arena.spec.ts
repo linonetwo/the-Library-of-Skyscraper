@@ -1,3 +1,4 @@
+import { performMapAction } from "../../tools/browser-map.mjs";
 import { openMenu, closeOverlay, stepTraining } from './hud-helpers';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../twoClientFixture';
@@ -33,10 +34,7 @@ test('single player: atlas, rule publication, tick control and real screenshot',
   await page.getByRole('button', { name: '确认并发布规则' }).click();
   await expect.poll(async () => (await state(page)).players[0].rule).toEqual({ preset: 'defend', retreatHp: 45 });
   await closeOverlay(page);
-  await page.getByRole('button',{name:'全图总览',exact:true}).click();
-  const camera=JSON.parse((await page.locator('.pixi-map').getAttribute('data-camera'))!);
-  const target=JSON.parse((await page.locator('.pixi-map').getAttribute('data-room-targets'))!)[0];
-  await page.locator('canvas').click({position:{x:target.x*camera.scale+camera.x,y:target.y*camera.scale+camera.y}});
+  await performMapAction(page, { type: 'selectRoom', room: 'room-0' });
   await expect(page.getByRole('button', { name: '建造哨塔' })).toBeVisible();
   await page.getByRole('button', { name: '关闭房间详情' }).click();
   await expect(page.locator(".pixi-map")).toHaveAttribute("data-actors",/worldPosition/);

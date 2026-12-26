@@ -1,13 +1,11 @@
 import ExpeditionResult from "./ExpeditionResult";
 import {
   Compass,
-  Plus,
-  Minus,
   ChevronRight,
   ArrowUpRight,
   Layers3,
 } from "lucide-react";
-import MapCanvas from "./MapCanvas";
+import CameraMap from "./CameraMap";
 
 import { useArena } from "./ArenaWorkspace";
 import RoomPopup from "./RoomPopup";
@@ -29,7 +27,6 @@ export default function Battlefield() {
     focusIntent,
     setSelectedRoom,
     zoom,
-    setZoom,
     showRoutes,
     setShowRoutes,
     view,
@@ -100,7 +97,7 @@ export default function Battlefield() {
             <Layers3 size={14} /> 资源线
           </button>
         </div>
-        <MapCanvas
+        <CameraMap
           mobilityChoice={mobilityChoice}
           onMobilityEdge={(edgeId) => {
             const edge = snapshot?.worldMap?.mobilityEdges?.find((edge) => edge.edgeId === edgeId);
@@ -175,21 +172,7 @@ export default function Battlefield() {
             <i className="legend-dot danger" /> PVE 威胁
             <i className="legend-dot objective" /> 编目目标
           </span>
-          <div className="zoom-controls">
-            <button
-              aria-label="缩小地图"
-              onClick={() => setZoom(Math.max(0.6, zoom - 0.1))}
-            >
-              <Minus size={15} />
-            </button>
-            <span>{Math.round(zoom * 100)}%</span>
-            <button
-              aria-label="放大地图"
-              onClick={() => setZoom(Math.min(1.8, zoom + 0.1))}
-            >
-              <Plus size={15} />
-            </button>
-          </div>
+
         </div>
         {room && view === "map" && <RoomPopup room={room} />}
         {view !== "map" && (
