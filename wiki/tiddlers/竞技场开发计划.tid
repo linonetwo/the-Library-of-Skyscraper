@@ -1,6 +1,6 @@
 created: 20261027000000000
 creator: Codex
-modified: 20261203172500000
+modified: 20261226180300000
 modifier: Codex
 tags: 竞技场目录：实施分工
 title: 竞技场开发计划
@@ -17,7 +17,7 @@ type: text/vnd.tiddlywiki
 |v0.5.0／M5通过、main已部署|Astra／Sol／主代理|完整八向机动与外观、AI入口统一；[[v0.5.0已发布|https://github.com/linonetwo/the-Library-of-Skyscraper/releases/tag/v0.5.0]]，2026-11-26 15:20:08 UTC|
 |v0.6.0／已发布预览|Astra／Sol／主代理|[[AI战术编排与录制调试|竞技场v0.6.0版本计划]]：八模块／具名片段／录制断点覆盖，[[已发布|https://github.com/linonetwo/the-Library-of-Skyscraper/releases/tag/v0.6.0]]并部署正式5173／5175|
 |v0.7.0／收尾待整版验收|Astra／Sol|[[战术权威与武器技能T0–T4|竞技场v0.7.0版本计划]]；动作与地图回退修复已合，固定同源六门、双签与MINOR发布待完成|
-|v0.8.0／设计完成待实施|Astra／Sol|[[塔中短赛|竞技场v0.8.0版本计划]]：通天塔、咏唱／独立shader及原2–4小时经济／科技、bot／排名奖励|
+|v0.8.0／基础实施中|Astra／轻量实施组|[[塔中短赛|竞技场v0.8.0版本计划]]：实体书库、HD-2D、可编程小队、法术与短赛经济|
 |v0.9.0／教程候选|Astra／Sol|首小时教学、改规则与复盘修复|
 |v0.10.0／桌面候选|Astra／Sol|离线、安装更新、性能、存档与部署|
 |v1.0.0／发行门槛|主代理／Astra／Sol|完成M6–M8及[[竞技场 Steam 上线与产品化]]：Steam身份／云存档／成就、发行包、商店、私服与持续运营|
@@ -25,10 +25,10 @@ type: text/vnd.tiddlywiki
 !! 当前短待办
 
 * v0.7：固定同源包六门、技术／视觉双签与统一MINOR发布。
-* v0.8：[[塔中短赛|竞技场v0.8.0版本计划]]：先3层天井汇合，整版6层塔＋咏唱／独立shader＋原短赛经济／科技／bot／排名奖励；详细合同另页。
+* v0.8：[[可编程对局与资源|竞技场实体书库与可编程对局]]、[[人物与动作|竞技场HD2D纸娃娃与动作生产]]、[[Bevy／AI 与三层天井汇合|竞技场v0.8.0版本计划]]。分功能 PR，整版集齐后集中实机测试，一次 GitHub Release；开发 PR 只跑检查，免传 artifacts。
 * v0.9／v0.10／v1.0：教学／桌面／Steam后继候选。
 
-当前候选[[AI模块编辑|http://localhost:5202/?view=rules]]／authority8803已恢复；当前源与实际验证边界见[[竞技场开发日志2026-12-01]]。
+[[网页试玩|https://p-01a1f0905fd57ba3b683403662df0d63.workspace.k3s.onetwo.website/]] · [[AI 模块编辑|https://p-01a1f0905fd57ba3b683403662df0d63.workspace.k3s.onetwo.website/?view=rules]] · [[基础工作日志|竞技场开发日志2026-12-27]]
 
 !! 历史分工
 
