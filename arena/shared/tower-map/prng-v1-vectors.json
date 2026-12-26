@@ -1,0 +1,171 @@
+{
+  "prngVersion": 1,
+  "encoding": "UTF-8 canonical JSON array; no whitespace; first four SHA256 bytes unsigned big-endian",
+  "counter": "starts at zero; shared per named stream; increment on every word including rejection",
+  "vectors": [
+    {
+      "key": [
+        "0000000000000000",
+        "span",
+        "bridge",
+        "well",
+        0,
+        "choice"
+      ],
+      "draws": [
+        {
+          "lo": 0,
+          "hi": 10,
+          "words": [
+            {
+              "counter": 0,
+              "word": 2371704086
+            }
+          ],
+          "result": 6,
+          "nextCounter": 1
+        },
+        {
+          "lo": -10,
+          "hi": 10,
+          "words": [
+            {
+              "counter": 1,
+              "word": 1930539157
+            }
+          ],
+          "result": 7,
+          "nextCounter": 2
+        },
+        {
+          "lo": 0,
+          "hi": 2147483649,
+          "words": [
+            {
+              "counter": 2,
+              "word": 1389934110
+            }
+          ],
+          "result": 1389934110,
+          "nextCounter": 3
+        }
+      ]
+    },
+    {
+      "key": [
+        "ffffffffffffffff",
+        "span",
+        "bridge",
+        "well",
+        0,
+        "choice"
+      ],
+      "draws": [
+        {
+          "lo": 0,
+          "hi": 10,
+          "words": [
+            {
+              "counter": 0,
+              "word": 1135651780
+            }
+          ],
+          "result": 0,
+          "nextCounter": 1
+        },
+        {
+          "lo": -10,
+          "hi": 10,
+          "words": [
+            {
+              "counter": 1,
+              "word": 3598546585
+            }
+          ],
+          "result": -5,
+          "nextCounter": 2
+        },
+        {
+          "lo": 0,
+          "hi": 2147483649,
+          "words": [
+            {
+              "counter": 2,
+              "word": 2345435864
+            },
+            {
+              "counter": 3,
+              "word": 1260801001
+            }
+          ],
+          "result": 1260801001,
+          "nextCounter": 4
+        }
+      ]
+    },
+    {
+      "key": [
+        "0020000000000001",
+        "span",
+        "bridge",
+        "well",
+        0,
+        "choice"
+      ],
+      "draws": [
+        {
+          "lo": 0,
+          "hi": 10,
+          "words": [
+            {
+              "counter": 0,
+              "word": 1446534739
+            }
+          ],
+          "result": 9,
+          "nextCounter": 1
+        },
+        {
+          "lo": -10,
+          "hi": 10,
+          "words": [
+            {
+              "counter": 1,
+              "word": 3184640020
+            }
+          ],
+          "result": -10,
+          "nextCounter": 2
+        },
+        {
+          "lo": 0,
+          "hi": 2147483649,
+          "words": [
+            {
+              "counter": 2,
+              "word": 4207332662
+            },
+            {
+              "counter": 3,
+              "word": 3222439204
+            },
+            {
+              "counter": 4,
+              "word": 3602961811
+            },
+            {
+              "counter": 5,
+              "word": 3037211273
+            },
+            {
+              "counter": 6,
+              "word": 2075414389
+            }
+          ],
+          "result": 2075414389,
+          "nextCounter": 7
+        }
+      ]
+    }
+  ]
+}
