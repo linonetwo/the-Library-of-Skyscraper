@@ -1,5 +1,5 @@
+use super::super::{Body, Direction, IDLE, WALK};
 use super::{Pin, Shape, Slot::*, Wardrobe};
-use crate::pose::{Body, Direction, IDLE, WALK};
 
 #[test]
 fn change_hair_and_clothes_without_replacing_the_body() {
