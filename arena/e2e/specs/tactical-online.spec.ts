@@ -26,7 +26,7 @@ test.describe('v0.7 normal-clock two-owner tactical acceptance', () => {
     await b.getByRole('button', { name: '加入赛局', exact: true }).click();
     await expect(bar(b)).toBeVisible();
     for (const page of [a, b]) {
-      await page.getByRole('button', { name: '选择采撷师', exact: true }).click();
+      await page.getByRole('button', { name: '选择采集', exact: true }).click();
       await move(page, 'room-2');
     }
     await until(a, s => at(s, 'p1-gatherer', 'room-2') && at(s, 'p2-gatherer', 'room-2'));

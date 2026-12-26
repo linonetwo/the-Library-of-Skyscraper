@@ -59,5 +59,5 @@ test('two clients share authoritative positions and select actors through the ca
  await host.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
  const map=host.locator('.pixi-map').first(),box=await map.boundingBox(),camera=JSON.parse((await map.getAttribute('data-camera'))!),actor=await pose(host);
  await host.mouse.click(box!.x+camera.x+actor.x*camera.scale,box!.y+camera.y+(actor.y-70)*camera.scale);
- await expect(host.getByLabel('选中角色操作')).toContainText('巡书使');
+ await expect(host.getByLabel('选中角色操作')).toContainText('侦察');
 });
