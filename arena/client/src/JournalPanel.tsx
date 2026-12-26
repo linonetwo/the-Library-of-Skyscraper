@@ -1,3 +1,4 @@
+import { scenarioText } from "./scenarioLabels";
 import { useArena } from "./ArenaWorkspace";
 import { useEffect, useRef, useState } from "react";
 import ReplayPanel from "./ReplayPanel";
@@ -35,7 +36,7 @@ export default function JournalPanel() {
               aria-label={focus?.event.id === event.id ? "已定位事件" : undefined}
               style={focus?.event.id === event.id ? { outline: "2px solid #c4a874", background: "#30403b" } : undefined}>
               <time>T{String(event.tick).padStart(4, "0")}</time>
-              <span>{event.message}</span>
+              <span>{scenarioText(event.message)}</span>
               <small>{event.kind} · #{event.id}</small>
               <button disabled={!session} onClick={() => {
                 setReplayTarget({ sessionId: snapshot!.sessionId, event }); setReplayOpen(true);

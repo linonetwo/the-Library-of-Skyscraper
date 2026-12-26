@@ -173,7 +173,7 @@ export default function Battlefield() {
           <span>
             <i className="legend-dot friendly" /> 我方小队
             <i className="legend-dot danger" /> PVE 威胁
-            <i className="legend-dot objective" /> 编目目标
+            <i className="legend-dot objective" /> 目标书库
           </span>
           <div className="zoom-controls">
             <button

@@ -1,17 +1,7 @@
 import { useEffect, useState } from "react";
 import { useArena } from "./ArenaWorkspace";
 import type { BuildingKind, TaskKind } from "./types";
-export const taskNames: Record<TaskKind, string> = {
-  gather: "采集运输",
-  build: "建设",
-  guard: "护卫编目",
-  return: "返回据点",
-};
-export const buildingNames: Record<BuildingKind, string> = {
-  warehouse: "前线仓库",
-  tower: "防御塔",
-  catalog: "编目台",
-};
+import { buildingNames, scenarioText, taskNames } from "./scenarioLabels";
 export default function ExpeditionTasks() {
   const { actor, snapshot, command, ready, isOwner, player } = useArena();
   const [kind, setKind] = useState<TaskKind>("gather");
@@ -87,7 +77,7 @@ export default function ExpeditionTasks() {
                 });
               }}
             >
-              {room.name}
+              {scenarioText(room.name)}
               {room.id === target ? " ★" : ""}
               {kind === "gather" ? ` · ${room.resources}材` : ""}
             </button>

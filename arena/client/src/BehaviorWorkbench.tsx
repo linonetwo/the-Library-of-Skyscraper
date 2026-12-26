@@ -184,7 +184,7 @@ export default function BehaviorWorkbench({
               选择组合 · 替换草稿并保留撤销历史
             </option>
             <option value="expedition">
-              首场远征 · 清守卫、建目录馆、编目
+              首场远征 · 清除守卫、施工、驻守得分
             </option>
             <option value="logistics">物流循环 · 采集与入库</option>
           </select>

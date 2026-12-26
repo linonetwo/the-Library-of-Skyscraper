@@ -1,3 +1,4 @@
+import { scenarioText } from "./scenarioLabels";
 import { useEffect, useState } from "react";
 import { arenaApi } from "./arenaApi";
 import type { RuleVersionSource } from "./scriptTypes";
@@ -62,7 +63,7 @@ export default function ExpeditionResult() {
         setJournalFocus(event ? { sessionId: snapshot.sessionId, event } : null);
         setView("journal");
       }}>打开日志与回放</button>
-      {event && <p>{event.kind === "settlement" ? "结算事件" : "最后记录事件"} · T{event.tick} · {event.message}</p>}
+      {event && <p>{event.kind === "settlement" ? "结算事件" : "最后记录事件"} · T{event.tick} · {scenarioText(event.message)}</p>}
       {snapshot.mode === "training" ? (
         <button
           className="primary"

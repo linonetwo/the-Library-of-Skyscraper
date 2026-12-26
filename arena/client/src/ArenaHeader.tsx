@@ -1,3 +1,4 @@
+import { objectiveLabels } from "./scenarioLabels";
 import { ChevronRight, Shield, Gem, Package } from "lucide-react";
 
 import { useArena } from "./ArenaWorkspace";
@@ -35,7 +36,7 @@ export default function ArenaHeader() {
         <div>
           <Gem size={19} />
           <span>
-            <small>编目得分</small>
+            <small>{objectiveLabels.score}</small>
             <b>{player?.score ?? "—"}</b>
           </span>
         </div>

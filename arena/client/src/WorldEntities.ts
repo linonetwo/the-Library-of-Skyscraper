@@ -1,3 +1,4 @@
+import { buildingNames, objectiveLabels, scenarioText } from "./scenarioLabels";
 import { courtyardMap } from "./archiveCourtyard";
 import type {MapTacticalPick} from "./tacticalTargets";
 import { EnemyScene, loadEnemyAssets } from "./EnemyScene";
@@ -13,9 +14,7 @@ import { roomCenter } from "./mapLayout";
 const resourcePileOffset = { x: 0.4, y: -0.65 };
 const names = {
   core: "据点核心",
-  warehouse: "前线仓库",
-  tower: "防御塔",
-  catalog: "编目台",
+  ...buildingNames,
 };
 /** Battlefield feedback independent of the cached floor. */
 export class WorldEntities {
@@ -132,14 +131,14 @@ export class WorldEntities {
       title.position.set(p.x, p.y + 115);
       title.zIndex = p.y + 115;
       title.text =
-        room.name +
+        scenarioText(room.name) +
         " · " +
         (room.enemyHp > 0
           ? "守卫 " + room.enemyHp
           : room.kind === "resource"
             ? "建材 " + room.resources
             : room.id === snapshot.scenarioConfig?.targetRoomId
-              ? "编目 " +
+              ? objectiveLabels.score + " " +
                 snapshot.scenario?.catalogProgress +
                 "/" +
                 snapshot.scenarioConfig.catalogGoal

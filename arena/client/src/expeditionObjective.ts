@@ -1,7 +1,7 @@
 import { actorActivity } from "./actorActivity.ts";
 import type { Actor, Player, Snapshot } from "./types.ts";
 import { roleNames } from "./types.ts";
-import { reasonName } from "./scenarioLabels.ts";
+import { buildingNames, objectiveLabels, reasonName, scenarioText, taskNames } from "./scenarioLabels.ts";
 
 export type ExpeditionObjective = { title: string; detail: string; roomId?: string };
 
@@ -25,7 +25,8 @@ export function expeditionObjective(snapshot: Snapshot, player?: Player): Expedi
     ...(snapshot.enemies ?? []).map((e) => [e.id, "书库守卫"] as const),
   ].sort((a, b) => b[0].length - a[0].length);
   for (const [id, name] of names) result = result.split(id).join(name);
-  for (const [kind, name] of [["catalog", "编目台"], ["warehouse", "前线仓库"], ["tower", "防御塔"]]) result = result.split(kind).join(name);
+  for (const [kind, name] of Object.entries(buildingNames)) result = result.split(kind).join(name);
+  result = scenarioText(result);
   const finish = (title: string, executing: Actor[], focus = roomId): ExpeditionObjective => {
     const travelling = living.filter((actor) => actorActivity(actor, snapshot).travelling);
     const participants = executing.length ? executing : travelling;
@@ -42,14 +43,14 @@ export function expeditionObjective(snapshot: Snapshot, player?: Player): Expedi
   if (snapshot.paused && snapshot.tick === 0) {
     if (player.script) {
       const tasks = actors.map((a) => `${label(a)}：${a.task
-        ? ({gather:"采集运输",build:"建设编目台",guard:"护卫编目",return:"返回据点"}[a.task.kind])
+        ? taskNames[a.task.kind]
         : "等待AI首拍"}`).join("；");
       return { title: "AI规则已接管 → 开始远征",
         detail: `已发布 ${player.script.sourceHash.slice(0, 8)} · ${tasks}`, roomId };
     }
     const assigned = actors.length > 0 && actors.every((a) => a.task);
     return { title: assigned ? "分工已就绪 → 开始远征" : "准备远征 → 推荐分工 → 开始远征",
-      detail: actors.map((a) => `${label(a)}：${a.task ? ({gather:"采集运输",build:"建设编目台",guard:"护卫编目",return:"返回据点"}[a.task.kind]) : "待分工"}`).join("；"), roomId };
+      detail: actors.map((a) => `${label(a)}：${a.task ? taskNames[a.task.kind] : "待分工"}`).join("；"), roomId };
   }
   const enemies = (snapshot.enemies ?? []).filter((e) => e.hp > 0);
   const guardians = enemies.filter((e) => e.roomId === roomId);
@@ -74,15 +75,15 @@ export function expeditionObjective(snapshot: Snapshot, player?: Player): Expedi
       const focus = gatherers.find((a) => a.travel)?.travel?.targetRoomId ?? gatherers[0]?.task?.target ?? snapshot.rooms.find((r) => r.resources > 0)?.id;
       return finish(`采集并入库建材 · ${player.materials}/${cost}`, gatherers, focus);
     }
-    return finish(`建设${target?.name ?? "目标书库"}编目台 · 库存${player.materials}/${cost}材`, builders);
+    return finish(`在${target?.name ?? "目标书库"}施工 · 库存${player.materials}/${cost}材`, builders);
   }
-  if ((catalog.constructionTicks ?? 0) < (catalog.requiredTicks ?? 0)) return finish(`编目台施工${Math.floor((catalog.constructionTicks ?? 0) / catalog.requiredTicks! * 100)}% · 还需${Math.ceil((catalog.requiredTicks! - (catalog.constructionTicks ?? 0)) * (snapshot.tickDurationMs ?? 500) / 1000)}秒`, builders);
+  if ((catalog.constructionTicks ?? 0) < (catalog.requiredTicks ?? 0)) return finish(`${buildingNames.catalog}施工${Math.floor((catalog.constructionTicks ?? 0) / catalog.requiredTicks! * 100)}% · 还需${Math.ceil((catalog.requiredTicks! - (catalog.constructionTicks ?? 0)) * (snapshot.tickDurationMs ?? 500) / 1000)}秒`, builders);
   const progress = snapshot.scenario?.catalogProgress ?? 0;
   const goal = snapshot.scenarioConfig?.catalogGoal ?? 60;
   const counter = snapshot.scenario?.counterattackTick;
   const countdown = counter != null && !snapshot.scenario?.counterattackSpawned
     ? ` · 反扑${Math.ceil(Math.max(0, counter - snapshot.tick) * (snapshot.tickDurationMs ?? 500) / 1000)}秒后抵达` : "";
-  const objective = finish(`驻守编目 · ${progress}/${goal}${countdown}`, defenders);
+  const objective = finish(`${objectiveLabels.defend} · ${progress}/${goal}${countdown}`, defenders);
   if (snapshot.scenario?.blockedReason) objective.detail += ` · ${reasonName(snapshot.scenario.blockedReason)}`;
   return objective;
 }

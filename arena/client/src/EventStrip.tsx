@@ -1,3 +1,4 @@
+import { scenarioText } from "./scenarioLabels";
 import { ScrollText, ChevronRight } from "lucide-react";
 
 import { useArena } from "./ArenaWorkspace";
@@ -18,7 +19,7 @@ export default function EventStrip() {
           .map((event) => (
             <div key={event.id}>
               <time>T{String(event.tick).padStart(4, "0")}</time>
-              <span>{event.message}</span>
+              <span>{scenarioText(event.message)}</span>
             </div>
           ))
       ) : (

@@ -1,3 +1,4 @@
+import { buildingNames, scenarioText } from "./scenarioLabels";
 import { roleNames } from "./types";
 import { useArena } from "./ArenaWorkspace";
 import type { ActorRole, BehaviorModule } from "../../behavior-modules";
@@ -26,14 +27,14 @@ export function BehaviorModuleCard({
   const { snapshot } = useArena();
   const rooms = snapshot?.rooms ?? [];
   const roomName = (id?: string) =>
-    rooms.find((room) => room.id === id)?.name ?? id ?? "自动选择";
+    scenarioText(rooms.find((room) => room.id === id)?.name ?? id ?? "自动选择");
   const summary =
     m.kind === "retreat"
       ? `生命≤${m.config.hpThreshold}`
       : m.kind === "haul"
         ? `藏材≥${m.config.minCargo}`
         : m.kind === "build"
-          ? `${roomName(m.config.roomId)} · ${m.config.buildingKind === "catalog" ? "目录馆" : "塔楼"} · 建材≥${m.config.minMaterials}`
+          ? `${roomName(m.config.roomId)} · ${buildingNames[m.config.buildingKind]} · 建材≥${m.config.minMaterials}`
           : m.kind === "gather"
             ? roomName(m.config.targetRoomId)
             : roomName(m.config.roomId);
@@ -44,7 +45,7 @@ export function BehaviorModuleCard({
       )}
       {rooms.map((room) => (
         <option key={room.id} value={room.id}>
-          {room.name} · {room.id}
+          {scenarioText(room.name)} · {room.id}
         </option>
       ))}
     </>
@@ -185,8 +186,8 @@ export function BehaviorModuleCard({
                 value={m.config.buildingKind}
                 onChange={(e) => config({ buildingKind: e.target.value })}
               >
-                <option value="catalog">目录馆</option>
-                <option value="tower">塔楼</option>
+                <option value="catalog">{buildingNames.catalog}</option>
+                <option value="tower">{buildingNames.tower}</option>
               </select>
             </label>
             <label>

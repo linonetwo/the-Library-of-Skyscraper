@@ -1,3 +1,4 @@
+import { objectiveLabels, roomLabel } from "./scenarioLabels";
 import {
   Swords,
   ScrollText,
@@ -68,8 +69,7 @@ export default function CharacterInspector() {
         <div>
           <span>当前位置</span>
           <b>
-            {snapshot?.rooms.find((r) => r.id === actor?.roomId)?.name ||
-              "尚未入场"}
+            {roomLabel(snapshot, actor?.roomId ?? "", "尚未入场")}
           </b>
         </div>
         <div>
@@ -157,7 +157,7 @@ export default function CharacterInspector() {
           onClick={() => void command({ type: "capture", actorId: actor!.id })}
         >
           <Flag size={15} />
-          编目
+          {objectiveLabels.capture}
         </button>
       </div>
       <div className="doctrine-card">

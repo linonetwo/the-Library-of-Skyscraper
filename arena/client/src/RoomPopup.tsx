@@ -1,3 +1,4 @@
+import { buildingNames, scenarioText } from "./scenarioLabels";
 import { X, Hammer } from "lucide-react";
 
 import { useArena } from "./ArenaWorkspace";
@@ -16,7 +17,7 @@ export default function RoomPopup({ room }: { room: Room }) {
         <X size={14} />
       </button>
       <small>房间档案 / {room.id}</small>
-      <h3>{room.name}</h3>
+      <h3>{scenarioText(room.name)}</h3>
       <p>
         藏材 {room.resources} · 威胁生命 {room.enemyHp}
       </p>
@@ -60,7 +61,7 @@ export default function RoomPopup({ room }: { room: Room }) {
             })
           }
         >
-          建造编目台
+          建造{buildingNames.catalog}
         </button>
       </div>
     </div>

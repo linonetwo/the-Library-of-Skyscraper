@@ -1,3 +1,4 @@
+import { roomLabel } from "./scenarioLabels";
 import { RecordedGraphTrace } from "./rule-comparison/RecordedGraphTrace";
 import {BehaviorTraceView, readBehaviorTrace} from "./BehaviorFlow";
 import { useEffect, useState } from "react";
@@ -44,7 +45,7 @@ export function ScriptRuntime() {
       <div className="script-tasks"><h4><ListTodo size={15} />小队任务 <span>{visibleState.tasks.items.length}</span></h4>
         <ul aria-label="规则任务队列">{visibleState.tasks.items.map(task => <li key={task.id}>
           <div><strong>{taskKindNames[task.kind]}</strong><span data-status={task.status}>{taskStatusNames[task.status]}</span></div>
-          <small>{task.actorId} → {snapshot?.rooms.find(room => room.id === task.roomId)?.name ?? task.roomId}</small>
+          <small>{task.actorId} → {roomLabel(snapshot, task.roomId)}</small>
           {task.blockedReason && <p>{task.blockedReason}</p>}
           <small>优先级 {task.priority} · T{task.updatedAtTick} · {task.sourceHash.slice(0, 8)}</small>
         </li>)}</ul>
