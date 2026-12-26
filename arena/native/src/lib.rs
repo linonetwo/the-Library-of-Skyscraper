@@ -1,3 +1,5 @@
+pub mod pose;
+
 use bevy::{camera::ScalingMode, core_pipeline::tonemapping::Tonemapping, prelude::*};
 
 const ARM: &str = "sleeve.glb";
