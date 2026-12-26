@@ -34,10 +34,10 @@ test('published AI owns preparation without inventing unexecuted actor tasks',()
  const published={...player,script:{sourceHash:'abcdef0123456789',entry:'main',publishedAtTick:0}};
  const o=expeditionObjective(s,published);
  assert.equal(o.title,'AI规则已接管 → 开始远征');
- assert.match(o.detail,/已发布 abcdef01 · 采撷师：等待AI首拍/);
+ assert.match(o.detail,/已发布 abcdef01 · 采集：等待AI首拍/);
  assert.doesNotMatch(o.detail,/待分工|采集运输|推荐分工/);
  const actual=expeditionObjective({...s,actors:[actor]},published);
- assert.match(actual.detail,/采撷师：采集运输/);
+ assert.match(actual.detail,/采集：采集运输/);
 });
 
 test('disabling published AI restores task preparation; preview alone does not publish',()=>{
@@ -50,14 +50,14 @@ test('disabling published AI restores task preparation; preview alone does not p
 test('taskless AI travelling toward the objective is shown as incoming, never as absent or already working',()=>{
  const travelling={...actor,task:null,cargo:0,roomId:'resource',travel:{targetRoomId:'target'}};
  const o=expeditionObjective({...base,actors:[travelling],enemies:[{id:'guardian',hp:20,roomId:'target'}]},player);
- assert.match(o.detail,/采撷师：前往目标 · 书库/);
+ assert.match(o.detail,/采集：前往目标 · 书库/);
  assert.doesNotMatch(o.detail,/尚无存活执行者|施工中|驻守/);
 });
 test('leaving the objective does not count as presence even while roomId still names the origin',()=>{
  const leaving={...actor,cargo:0,roomId:'target',task:{kind:'guard',target:'target'},travel:{targetRoomId:'base'}};
  const o=expeditionObjective({...base,actors:[leaving],enemies:[{id:'guardian',hp:20,roomId:'target'}]},player);
  assert.match(o.detail,/目标暂无执行者/);
- assert.match(o.detail,/采撷师：前往支援/);
+ assert.match(o.detail,/采集：前往支援/);
  assert.doesNotMatch(o.detail,/尚无存活执行者|施工中|驻守编目/);
 });
 
@@ -68,7 +68,7 @@ test('taskless published AI on a different route remains alive and reports its a
   enemies:[{id:'guardian',hp:80,roomId:'target'}]};
  const o=expeditionObjective(s,{...player,script:{sourceHash:'published'}});
  assert.match(o.title,/剩余HP 80/);
- assert.match(o.detail,/当前目标暂无执行者 · 队友在途：守卷人：跃桥 · 腾空 · 前往目标 · 星砂编目台/);
+ assert.match(o.detail,/当前目标暂无执行者 · 队友在途：防守：跃桥 · 腾空 · 前往目标 · 星砂编目台/);
  assert.doesNotMatch(o.detail,/尚无存活执行者|施工中|驻守编目/);
  assert.equal(o.roomId,'target','the strategic objective still focuses its real room');
 });

@@ -193,9 +193,5 @@ export interface Appearance {
   top?: "ink" | "field";
   mantle?: boolean;
 }
-export const roleNames = {
-  scout: "巡书使",
-  gatherer: "采撷师",
-  guard: "守卷人",
-};
+export { roleNames } from "./roleTerms.ts";
 export const outfitNames = { scholar: "星墨学者", warden: "书库守卫" };
