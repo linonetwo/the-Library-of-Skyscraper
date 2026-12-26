@@ -1,6 +1,6 @@
 import { z } from "zod";
 const moduleIds = ["retreat", "haul", "build", "defend", "gather"];
-const roles = { gatherer: "采撷师", guard: "守卷人", scout: "巡书使" };
+const roles = { gatherer: "采集", guard: "防守", scout: "侦察" };
 const fields = {
   priority: "优先级",
   hpThreshold: "生命值阈值",

@@ -2,6 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {tacticalSelectionKey} from '../src/tacticalTargets.ts';
 import {tacticalObjective} from '../src/tacticalObjective.ts';
+import {roomLabel} from '../src/scenarioLabels.ts';
+test('bridge endpoints display legacy room names without changing room IDs',()=>{
+ const snapshot={rooms:[{id:'room-2',name:'星砂编目台'}]};
+ assert.equal(roomLabel(snapshot,'room-2'),'星砂书库');
+ assert.equal(roomLabel(snapshot,'unknown'),'unknown');
+});
 test('stable target selection is scoped to session, actor and action',()=>{
  const key=tacticalSelectionKey('s','p1-guard','attack','enemy-b');
  for(const args of [['new','p1-guard','attack','enemy-b'],['s','p1-scout','attack','enemy-b'],['s','p1-guard','cast','enemy-b'],['s','p1-guard','attack','enemy-a']])assert.notEqual(tacticalSelectionKey(...args),key);

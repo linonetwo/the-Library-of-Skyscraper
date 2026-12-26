@@ -42,7 +42,7 @@ export async function performMapAction(page, action) {
     }
     case 'moveToRoom': await page.getByRole('button', { name: '派遣选中角色', exact: true }).click(); break;
     case 'buildTower': await page.getByRole('button', { name: '建造哨塔', exact: true }).click(); break;
-    case 'buildCatalog': await page.getByRole('button', { name: '建造编目台', exact: true }).click(); break;
+    case 'buildCatalog': await page.getByRole('button', { name: '建造目标建筑', exact: true }).click(); break;
     default: return false;
   }
   return true;

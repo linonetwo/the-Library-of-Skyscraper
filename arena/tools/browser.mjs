@@ -210,14 +210,14 @@ export function registerBrowserTools(server) {
       case 'resumeSession': await click(`继续远征 ${action.sessionId}`); break;
       case 'startTraining':
         await click('开启训练远征');
-        await active.getByRole('button', { name: '选择巡书使', exact: true }).waitFor();
+        await active.getByRole('button', { name: '选择侦察', exact: true }).waitFor();
         break;
       case 'resetTraining': await menu('训练控制'); await click('重置训练局'); await click('收起训练控制'); break;
       case 'openLobby': await menu('联机大厅'); break;
       case 'closeLobby': await click('关闭赛局入口'); break;
       case 'openRules': await menu('AI 模块编辑'); break;
       case 'selectActor':
-        await click(`选择${{ scout: '巡书使', gatherer: '采撷师', guard: '守卷人' }[action.role]}`);
+        await click(`选择${{ scout: '侦察', gatherer: '采集', guard: '防守' }[action.role]}`);
         break;
       case 'chooseOutfit': await click({ scholar: '星墨学者', warden: '书库守卫' }[action.outfit]); break;
       case 'chooseHair': await click(action.hair === 'ivory' ? '月白发色' : '墨蓝发色'); break;
@@ -250,7 +250,7 @@ export function registerBrowserTools(server) {
       case 'gather': await active.getByRole('region', { name: '选中角色操作', exact: true }).getByRole('button', { name: '采集', exact: true }).click(); break;
       case 'deliver': await active.getByRole('region', { name: '选中角色操作', exact: true }).getByRole('button', { name: '卸货入库', exact: true }).click(); break;
       case 'attack': await click('攻击'); break;
-      case 'capture': await click('编目'); break;
+      case 'capture': await click('占领房间'); break;
     }
     return { performed: action.type };
   };

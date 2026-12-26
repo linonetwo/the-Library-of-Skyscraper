@@ -104,7 +104,7 @@ test(
     );
     assert.match(
       edited.modules.find((m) => m.moduleId === "build").summary,
-      /塔楼.*30/,
+      /防御塔.*30/,
     );
     await action({ type: "previewScript" });
     let preview;
