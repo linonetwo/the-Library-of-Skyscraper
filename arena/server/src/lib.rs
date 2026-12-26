@@ -36,6 +36,8 @@ mod script_versions_tests;
 #[cfg(test)]
 mod scripting_tests;
 #[cfg(test)]
+mod shelf_training;
+#[cfg(test)]
 mod tests;
 
 mod combat;
