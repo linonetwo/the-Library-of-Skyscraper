@@ -8,6 +8,7 @@ pub struct Key {
     pub rise: f32,
     pub breath: f32,
     pub step: f32,
+    /// Sole height above the ground. Zero denotes contact.
     pub lift: f32,
     pub swing: f32,
 }
@@ -29,6 +30,12 @@ impl<'a> Clip<'a> {
     pub(super) fn key(self, phase: f32) -> Key {
         let n = self.keys.len();
         let frame = phase * n as f32;
+        // Allow roundoff from the half-cycle offset and frame conversion.
+        // Snap time, not height: even a small authored lift matters.
+        let nearest = frame.round();
+        if (frame - nearest).abs() <= 2. * f32::EPSILON * n as f32 {
+            return self.keys[nearest as usize % n];
+        }
         let i = frame as usize % n;
         let (a, b) = (self.keys[i], self.keys[(i + 1) % n]);
         let lerp = |x: f32, y: f32| x + (y - x) * frame.fract();

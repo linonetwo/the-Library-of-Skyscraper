@@ -111,3 +111,17 @@ fn custom_reference_keys_interpolate_through_the_loop_seam() {
         assert!(!pose.left.planted);
     }
 }
+
+#[test]
+fn six_frame_clip_preserves_right_foot_contact_at_four_sixths() {
+    let keys = [0., 0., 0.06, 0.10, 0.06, 0.].map(|lift| Key {
+        lift,
+        ..Key::default()
+    });
+    let clip = Clip::new(1., &keys);
+    let sample = |frame: f32| clip.sample(frame / 6., E, Body::default());
+    let pose = sample(4.);
+    assert!(!pose.left.planted && pose.right.planted);
+    assert_eq!(pose.right.shin.to, E.projector()(-0.09, 0., 0.));
+    assert!(!sample(4.01).right.planted);
+}
