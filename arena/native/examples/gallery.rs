@@ -4,6 +4,8 @@ use bevy::{
     prelude::*, scene::SceneInstanceReady,
 };
 use std::f32::consts::FRAC_PI_2;
+#[path = "gallery/actors.rs"]
+mod actors;
 
 fn main() {
     App::new()
@@ -16,19 +18,46 @@ fn main() {
         }))
         .insert_resource(AmbientLight::NONE)
         .insert_resource(ClearColor(Color::srgb_u8(23, 29, 57)))
-        .add_systems(Startup, (view, levels, guardrails, inlay_and_posts))
+        .add_systems(
+            Startup,
+            (view, levels, guardrails, inlay_and_posts, actors::spawn),
+        )
+        .add_systems(Update, (actors::update, capture).chain())
         .run();
 }
 
+const NEAR: f32 = 3.2;
+const FAR: f32 = 8.9;
+
+fn capture(mut commands: Commands, mut frame: Local<u32>, mut exit: MessageWriter<AppExit>) {
+    use bevy::render::view::screenshot::{Screenshot, save_to_disk};
+    let Some(path) = std::env::var_os("GALLERY_CAPTURE") else {
+        return;
+    };
+    *frame += 1;
+    if *frame == 40 {
+        commands
+            .spawn(Screenshot::primary_window())
+            .observe(save_to_disk(path));
+    }
+    if *frame == 55 {
+        exit.write(AppExit::Success);
+    }
+}
+
 fn view(mut commands: Commands) {
-    let focus = Vec3::new(0., 0.38, 0.);
+    let focus = Vec3::Y * 0.81;
     commands.spawn((
         Camera3d::default(),
         bevy::camera::Exposure { ev100: 2.25 },
         Tonemapping::Reinhard,
         Projection::Orthographic(OrthographicProjection {
             scaling_mode: ScalingMode::FixedVertical {
-                viewport_height: 8.9,
+                viewport_height: if std::env::var_os("GALLERY_WIDE").is_some() {
+                    FAR
+                } else {
+                    NEAR
+                },
             },
             ..OrthographicProjection::default_3d()
         }),
