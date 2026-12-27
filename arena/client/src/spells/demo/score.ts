@@ -1,0 +1,36 @@
+import { project } from '../../isoGeometry';
+import { inkCue, type Cue, type Point } from '../events';
+
+export function foot(x:number,y:number) {
+  const p=project(x,y);
+  return {x:560+2*p.x,y:340+2*p.y};
+}
+const start=foot(-1.65,1.65), near=foot(-.65,.65);
+export const enemy=foot(1,-1);
+export const tipAt=(p:Point)=>({x:p.x+66,y:p.y-151});
+export type Mode='combo'|'ink'|'blink';
+
+/** Illustrative sim8-shaped ink receipt and proposed blink, NOT a network trace. */
+export function frame(mode:Mode, interrupt:boolean, tick:number) {
+  const second=mode==='combo' && tick>=4;
+  const ink=mode==='ink'||second;
+  const time=tick-(second?4:0);
+  const fail=interrupt && (ink||mode==='blink');
+  const released=time>=2;
+  const age=(time%2)/2;
+  const actor=ink||(!fail&&released)?near:start;
+  let cue:Cue|undefined;
+  if(ink) {
+    cue=inkCue({
+      action:'cast', actorId:'scribe',targetId:'guard',
+      phase:!released?'started':fail?'interrupted':'released',
+      targetPosition:released&&!fail?{x:1,y:-1}:undefined,
+      values:released&&!fail?{hpBefore:80,hpAfter:64}:{},
+    },foot,tipAt(actor));
+  } else {
+    cue=!released?{kind:'fold',origin:start}:fail?{kind:'recoil',origin:start}
+      :{kind:'blink',origin:start,landing:near};
+  }
+  const phase=!released?'起手':fail?'中断':time>=3?'收势':ink?'释放 · 命中':'释放 · 落脚';
+  return { actor, cue, age, phase, ink, damage:cue?.kind==='strike'?cue.damage:undefined };
+}
