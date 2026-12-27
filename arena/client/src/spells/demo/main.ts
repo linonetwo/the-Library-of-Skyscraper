@@ -1,6 +1,6 @@
 import { Application, Assets, Container, Graphics, Sprite } from 'pixi.js';
 import { spellView } from '../SpellView';
-import { enemy, frame, tipAt, type Mode } from './score';
+import { enemy, frame, nextCast, tipAt, type Mode } from './score';
 import { hall } from './hall';
 import './stage.css';
 
@@ -22,9 +22,11 @@ async function setup(){
   const shadows=new Graphics(), staff=new Graphics();
   ground.addChildAt(shadows,0);
   actors.addChild(hero,guard,staff);
-  for(const body of [hero,guard]){
-    body.anchor.set(.5,1); body.scale.set(189/body.texture.height);
-  }
+  // Match the gallery's ground pivots. Hair above the crown adds no stature.
+  hero.anchor.set(214/418,983/984);
+  guard.anchor.set(248/471,1002/1003);
+  hero.scale.set(189*984/983/a.height);
+  guard.scale.set(189*1003/(1002-34)/b.height);
   guard.scale.x*=-1;
   staff.moveTo(-40,130).lineTo(0,0).stroke({width:7,color:0x35192a})
     .moveTo(-40,130).lineTo(0,0).stroke({width:3,color:0xefbd68})
@@ -72,21 +74,22 @@ async function setup(){
       document.querySelector('[data-mode][aria-pressed=true]')?.setAttribute('aria-pressed','false');
       button.setAttribute('aria-pressed','true');
       mode=button.dataset.mode as Mode;
-      range.max=mode==='combo'?'8':'4';
+      range.max=String(mode==='combo'?nextCast+4:4);
       seek(0,!reduced);
     };
   }
   el('interrupt').onclick=()=>{
     interrupt=!interrupt;
     el('interrupt').setAttribute('aria-pressed',String(interrupt));
-    seek(mode==='combo'?5:1,!reduced);
+    seek(mode==='combo'?nextCast+1:1,!reduced);
   };
   el('play').onclick=()=>seek(tick,!playing);
   range.oninput=()=>seek(Math.min(+range.value,+range.max-.001));
   for(const button of document.querySelectorAll<HTMLButtonElement>('[data-at]')){
-    button.onclick=()=>seek(+button.dataset.at!+(mode==='combo'?4:0));
+    button.onclick=()=>seek(+button.dataset.at!+(mode==='combo'?nextCast:0));
   }
-  seek(reduced?6.2:0,playing);
+  range.max=String(nextCast+4);
+  seek(reduced?nextCast+2.2:0,playing);
   requestAnimationFrame(animate);
 }
 setup().catch(error=>{el('phase').textContent=`WebGL 初始化失败：${error}`;console.error(error);});
