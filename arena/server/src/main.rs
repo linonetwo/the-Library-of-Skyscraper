@@ -97,6 +97,20 @@ async fn state(
         .with_player(&id, &headers, |session, _| Ok(Json(session.snapshot())))
         .await
 }
+async fn shelf(
+    State(store): State<Store>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+) -> Result<Json<skyscraper_arena_server::ShelfView>, Error> {
+    store
+        .with_player(&id, &headers, |session, owner| {
+            session
+                .shelf_view(owner)
+                .map(Json)
+                .map_err(|e| error(StatusCode::BAD_REQUEST, &e))
+        })
+        .await
+}
 async fn command(
     State(store): State<Store>,
     Path(id): Path<String>,
@@ -177,6 +191,7 @@ async fn main() {
         .route("/api/sessions", post(create))
         .route("/api/sessions/{id}/join", post(join))
         .route("/api/sessions/{id}/state", get(state))
+        .route("/api/sessions/{id}/shelf", get(shelf))
         .route("/api/sessions/{id}/replay", get(replay_routes::export))
         .route(
             "/api/sessions/{id}/replay/timeline",

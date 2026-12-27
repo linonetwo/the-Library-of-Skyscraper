@@ -163,3 +163,26 @@ playable slice, not final balance or a complete wiki implementation.
 Rule runtime state is private to each authenticated owner: `GET /api/sessions/{id}/scripts/state` returns `{sourceHash,memory,tasks:{items}}`. Memory is isolated per compiled source hash (64 KiB); task queues are shared across that owner's versions (32 patches per output, 128 tasks and 64 KiB). Outputs are validated and committed atomically before intent settlement. Preview uses the compiled hash and never commits. Training reset clears runtime state; checkpoints preserve all owners and versions. Replay v2 exports only the requesting owner's private patches and validates their final state; public exports omit all private patches.
 
 Run the real V8 runtime test with `ARENA_SCRIPT_RUNNER=/absolute/path/to/skyscraper-arena-script-runner cargo test runtime_memory_survives -- --ignored`.
+## 训练书架（first-expedition，simulationVersion 8）
+
+`POST /api/sessions` 发送 `{"mode":"training","seed":42}`。用响应中的
+`sessionId` 替换 `{id}`，后续请求带 `Authorization: Bearer <token>`。
+`GET /api/sessions/{id}/shelf` 返回本队视图；未扫描时 `candidate` 为 null，
+鉴定前 `receipt` 和 `remainingTicks` 为 null。普通快照不包含这些发现。
+
+向 `POST /api/sessions/{id}/commands` 逐条发送以下 JSON（每次一个对象）：
+
+```jsonl
+{"type":"pause","paused":true}
+{"type":"move","actorId":"p1-gatherer","roomId":"room-1"}
+{"type":"step","ticks":20}
+{"type":"gather","actorId":"p1-gatherer"}
+{"type":"step","ticks":1}
+{"type":"scanShelf","actorId":"p1-gatherer","shelfId":"room-1-shelf-2"}
+{"type":"step","ticks":1}
+{"type":"identifyShelf","actorId":"p1-gatherer","shelfId":"room-1-shelf-2"}
+```
+
+扫描和鉴定后分别再 GET 书架。鉴定只扣该角色随身的 3 份物资，重复鉴定报错。
+剩余时间为 `max(120 - tick, 0)`，重扫不会续期；这里只显示有效期，不施加战斗效果。
+可用 `{"type":"pause","paused":false}` 恢复时钟。

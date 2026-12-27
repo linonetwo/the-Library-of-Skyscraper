@@ -39,6 +39,9 @@ impl Session {
             Command::Run { .. } | Command::Jump { .. } | Command::Climb { .. } => {
                 return Err("mobility requires simulationVersion7".into());
             }
+            Command::ScanShelf { .. } | Command::IdentifyShelf { .. } => {
+                return Err("shelf requires first-expedition training".into());
+            }
             Command::Task { .. } => return Err("tasks require simulation v3".into()),
             Command::Equip {
                 actor_id,

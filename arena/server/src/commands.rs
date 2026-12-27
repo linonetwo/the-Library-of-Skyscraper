@@ -63,6 +63,8 @@ impl Session {
                     | Command::Jump { .. }
                     | Command::Climb { .. }
                     | Command::Move { .. }
+                    | Command::ScanShelf { .. }
+                    | Command::IdentifyShelf { .. }
                     | Command::Gather { .. }
                     | Command::Deliver { .. }
                     | Command::Attack { .. }
@@ -230,6 +232,14 @@ impl Session {
                 )?;
                 a.task = None;
                 self.world.entity_mut(e).insert(a);
+            }
+            Command::ScanShelf { actor_id, shelf_id } => {
+                self.training_shelf()?
+                    .scan(self, owner, &actor_id, &shelf_id)?;
+            }
+            Command::IdentifyShelf { actor_id, shelf_id } => {
+                self.training_shelf()?
+                    .identify(self, owner, &actor_id, &shelf_id)?;
             }
             Command::Gather { actor_id } => {
                 let (e, mut a) = self.actor(owner, &actor_id)?;

@@ -35,8 +35,8 @@ mod economy_tests;
 mod script_versions_tests;
 #[cfg(test)]
 mod scripting_tests;
-#[cfg(test)]
 mod shelf_training;
+pub use shelf_training::ShelfView;
 #[cfg(test)]
 mod tests;
 
