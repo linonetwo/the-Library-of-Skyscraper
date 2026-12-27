@@ -1,0 +1,106 @@
+created: 20261227083900000
+modified: 20261227083900000
+title: $:/arena/reader/widget.js
+type: application/javascript
+module-type: widget
+
+"use strict";
+const Widget = require("$:/core/modules/widgets/widget.js").widget;
+const source = "$:/arena/reader/questions";
+const prefix = "arena:discussion:v1:";
+
+class Reader extends Widget {
+  render(parent, next) {
+    this.parentDomNode = parent;
+    const doc = this.document;
+    const root = doc.createElement("div");
+    root.className = "arena-reader";
+    this.domNodes.push(root);
+    parent.insertBefore(root, next);
+    if (!$tw.browser) return;
+    const win = doc.defaultView;
+    const questions = this.wiki.getTiddlerData(source, []);
+    const add = (container, tag, text) => {
+      const node = doc.createElement(tag);
+      if (text) node.textContent = text;
+      container.appendChild(node);
+      return node;
+    };
+    const button = (parent, title, click) => {
+      const b = add(parent, "button", title);
+      b.type = "button";
+      b.onclick = click;
+      return b;
+    };
+    const fields = [];
+    const toolbar = add(root, "div");
+    toolbar.className = "ar-tools";
+    const status = add(toolbar, "span");
+    const nav = add(root, "div");
+    nav.className = "ar-chapters";
+    const update = () => {
+      const n = fields.filter(f => f.box.value.trim()).length;
+      status.textContent = `已答 ${n} / ${fields.length} · 本机存稿`;
+      for (const {card, box} of fields) card.classList.toggle("ar-done", !!box.value.trim());
+    };
+    const entries = () => fields.filter(f => f.box.value.trim()).map(
+      ({id, section, question, proposal, box}) => ({id, section, question, proposal, answer:box.value})
+    );
+    const markdown = () => ["# 通天书苑：竞技场 · v0.8 讨论意见", ...entries().map(
+      e => `## ${e.id} · ${e.section}｜${e.question}\n\n讨论稿：${e.proposal}\n\n我的意见：\n${e.answer}`
+    )].join("\n\n");
+    const download = json => {
+      const body = json ? JSON.stringify({version:1, milestone:"v0.8", answers:entries()}, null, 2) : markdown();
+      const a = doc.createElement("a");
+      a.href = win.URL.createObjectURL(new win.Blob([body], {type:json?"application/json":"text/markdown;charset=utf-8"}));
+      a.download = `竞技场讨论意见-v0.8.${json?"json":"md"}`;
+      a.click();
+      win.setTimeout(() => win.URL.revokeObjectURL(a.href), 1000);
+    };
+    button(toolbar, "导出 Markdown", () => download(false));
+    button(toolbar, "导出 JSON", () => download(true));
+    button(toolbar, "复制已答", async event => {
+      const btn = event.currentTarget;
+      try {
+        await win.navigator.clipboard.writeText(markdown());
+        btn.textContent = "已复制";
+      } catch {
+        const text = add(toolbar, "textarea");
+        text.value = markdown();
+        text.select();
+        text.onblur = () => text.remove();
+      }
+      win.setTimeout(() => btn.textContent = "复制已答", 1600);
+    });
+    button(nav, "下一道未答", () => {
+      const gap = fields.find(f => !f.box.value.trim() && f.card.getBoundingClientRect().top > 140)
+        || fields.find(f => !f.box.value.trim());
+      if (gap) {gap.card.scrollIntoView({block:"center"}); gap.box.focus({preventScroll:true});}
+    });
+    for (const [section, items] of questions) {
+      const heading = add(root, "h3", section);
+      button(nav, section, () => heading.scrollIntoView({block:"start"}));
+      for (const [id, question, proposal] of items) {
+        const card = add(root, "section");
+        add(card, "strong", `${id}　${question}`);
+        add(card, "p", proposal);
+        const box = add(card, "textarea");
+        box.rows = 3;
+        box.placeholder = "写下你的意见、疑问或替代方案…";
+        box.setAttribute("aria-label", `${id} ${question}`);
+        box.value = win.localStorage.getItem(prefix + id) || "";
+        fields.push({id, question, proposal, section, card, box});
+        box.oninput = () => {
+          win.localStorage.setItem(prefix + id, box.value);
+          update();
+        };
+      }
+    }
+    update();
+  }
+  refresh(changed) {
+    if (changed[source]) {this.refreshSelf(); return true;}
+    return false;
+  }
+}
+exports["arena-reader"] = Reader;

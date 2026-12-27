@@ -1,0 +1,34 @@
+created: 20261227083200000
+creator: Codex
+modified: 20261227150500000
+modifier: Codex
+tags: 通天书苑：竞技场 竞技场目录：实施分工
+title: 竞技场设计讨论读本
+type: text/vnd.tiddlywiki
+
+[[需求书|通天书苑：竞技场]] · [[已定设定|竞技场实体书库与可编程对局]] · [[v0.8 计划|竞技场v0.8.0版本计划]] · [[实机与美术对照|竞技场开发日志2026-12-27]]
+
+!! 一段代码被两支队伍抄走以后
+
+想象两队人从不同楼层抵达同一排书架。两边都抄到了同一行字符。甲队带了足够的材料做试验，乙队却先到达了升降井。此时，哪一队更有优势？从这个局面往回推，就能把空间、物资、人物、魔法和编程连成一场对局。
+
+''已经确定''：这里是巨构里的实体书库。蒸汽时代的生产与运输限制仍在；书页多为乱码，有效代码能自由抄写、随时间失效。当地人说统一的图书馆语，书面接口按原文保留。角色持续扩充，眼前这位是 18 岁、四头身。竞技场是玩家的称呼。
+
+''下面是提案。'' 每题都写了取舍和可先推进的做法。可以只回答在意的几题。草稿随输入保存在当前浏览器和网址下；换设备或换域名前请导出。把一次导出的文件发到对话里，我会按编号一起讨论。留空的题继续开放。
+
+[[书廊试衣间|https://p-01a1f0905fd57ba3b683403662df0d63.workspace.k3s.onetwo.website/studio/index.html]] · [[法术动效时间轴|https://p-01a1f0905fd57ba3b683403662df0d63.workspace.k3s.onetwo.website/spells/spells.html]] · [[身高档与立绘|竞技场人物标尺与跨用途设定]] · [[法术数值与三条路线|竞技场法术组合讨论案]]
+
+<details><summary>看图再答：身高、雨披与同一人的两种插画</summary>
+
+[img[竞技场1227人物标尺.jpg]]
+
+<div style="display:flex;align-items:center;gap:2%"><div style="width:32%"><$image source="竞技场1227对话立绘.jpg" width="100%"/></div><div style="width:66%"><$image source="竞技场1227事件插画.jpg" width="100%"/></div></div>
+
+</details>
+<details><summary>看图再答：折页、蓄力、命中与打断</summary>
+
+[img[竞技场1227法术四帧.jpg]]
+
+</details>
+
+<$arena-reader/>
