@@ -1,6 +1,7 @@
 use bevy::{
     camera::ScalingMode,
     light::NotShadowCaster,
+    mesh::{Indices, PrimitiveTopology},
     prelude::*,
     render::render_resource::{Extent3d, TextureDimension, TextureFormat},
 };
@@ -8,6 +9,31 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, FRAC_PI_6};
 
 const HEIGHT: f32 = 1.62;
 const OFFSET: f32 = 0.54;
+
+// Match studio/ruler.mjs. The chin splits the cel into two linear spans;
+// hair above the crown extends the head span without changing stature.
+fn cel(width: f32, height: f32, crown: f32, chin: f32, sole: f32, pivot: f32) -> Mesh {
+    let dx = HEIGHT * FRAC_PI_6.cos() / (sole - crown);
+    let head = HEIGHT / 4.;
+    let mut positions = Vec::new();
+    let mut uv = Vec::new();
+    for row in [0., chin, height] {
+        let y = if row <= chin {
+            HEIGHT + (crown - row) * head / (chin - crown)
+        } else {
+            3. * head * (sole - row) / (sole - chin)
+        };
+        for col in [0., width] {
+            positions.push([(col - pivot) * dx, y, 0.]);
+            uv.push([col / width, row / height]);
+        }
+    }
+    Mesh::new(PrimitiveTopology::TriangleList, default())
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uv)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0., 0., 1.]; 6])
+        .with_inserted_indices(Indices::U32(vec![0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5]))
+}
 
 #[derive(Component)]
 pub struct Actor {
@@ -57,15 +83,11 @@ pub fn spawn(
         unlit: true,
         ..default()
     });
-    // Vertical quads retain world depth. Match their width to the projected
-    // height so the eye-level drawings keep their original proportions.
-    for (player, width, height, crown, feet) in [
-        (true, 418., 984., 0., 214.),
-        (false, 471., 1003., 60., 248.),
+    for (player, mesh) in [
+        (true, cel(418., 984., 0., 238., 983., 214.)),
+        (false, cel(471., 1003., 34., 262., 1002., 248.)),
     ] {
-        let metre = HEIGHT / (height - crown);
-        let dx = metre * FRAC_PI_6.cos();
-        let quad = meshes.add(Rectangle::new(width * dx, height * metre));
+        let quad = meshes.add(mesh);
         let position = if player { -OFFSET } else { OFFSET };
         commands
             .spawn((
@@ -98,12 +120,8 @@ pub fn spawn(
                             ..default()
                         })),
                         NotShadowCaster,
-                        Transform::from_xyz(
-                            sign * (width * 0.5 - feet) * dx,
-                            height * metre * 0.5 + 0.018,
-                            i as f32 * 0.001,
-                        )
-                        .with_scale(Vec3::new(sign, 1., 1.)),
+                        Transform::from_xyz(0., 0.018, i as f32 * 0.001)
+                            .with_scale(Vec3::new(sign, 1., 1.)),
                     ));
                     if i == 1 {
                         layer.insert(Cape);
