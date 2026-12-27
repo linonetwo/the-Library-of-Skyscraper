@@ -22,3 +22,18 @@ unrelated unit suites. Workflow/selector changes, integration branches, tags and
 manual dispatch run the complete original suite. Unknown Arena code paths and
 unavailable/empty comparisons also fall back to full. Budgets, assertions, the
 real V8 ignored-tests command and browser evidence retention are unchanged.
+
+## Runner storage
+
+PRs and other refs stay on GitHub-hosted runners. Only enable the repository
+variable `ARENA_CLUSTER_CI=true` for master pushes after provisioning an isolated
+`k3s-staging-runner` pool for this public repository, with Rust 1.95.0, Clippy,
+the storage hook and browser dependencies. Restrict runner access at the
+infrastructure level; workflow conditions alone cannot secure a public repo.
+Unset the variable to return master to GitHub-hosted runners.
+
+On the cluster, optional sccache replaces full target caching. Only registry
+index and crate archives are saved after both locked fetches. All intermediate
+files stay within `test`; there is no cross-job transfer. Browser evidence is a
+user download, so it stays in GitHub Actions with repository-default retention,
+not the one-day internal store.
