@@ -18,6 +18,19 @@ const names = {
 };
 /** Battlefield feedback independent of the cached floor. */
 export class WorldEntities {
+  private captions: { title: Text; y: number }[] = [];
+  reserveBodies(layout: import("./worldLabels").WorldLabels) {
+    this.enemies?.reserveBodies(layout);
+  }
+  layoutLabels(layout: import("./worldLabels").WorldLabels) {
+    this.enemies?.layoutLabels(layout);
+    for (const title of this.roomLabels.values())
+      layout.place(title, title.x, title.zIndex, [0, 28, -28]);
+    for (const { title, y } of this.captions) {
+      if (layout.detailed) layout.place(title, title.x, y, [0]);
+      else title.visible = false;
+    }
+  }
   private enemies?: EnemyScene;
   private enemyReady?: Promise<void>;
   private roomLabels = new Map<string, Text>();
@@ -57,6 +70,12 @@ export class WorldEntities {
     const worldMap =
       (snapshot.simulationVersion ?? 0) >= 3 ? snapshot.worldMap : undefined;
     for (const child of this.annotations.removeChildren()) child.destroy();
+    this.captions.length = 0;
+    for (const [id, title] of this.roomLabels) {
+      if (snapshot.rooms.some(room => room.id === id)) continue;
+      title.destroy();
+      this.roomLabels.delete(id);
+    }
     this.enemyFeedback = [];
     this.buildingFeedback = [];
     const ids = new Set<string>();
@@ -90,6 +109,7 @@ export class WorldEntities {
       });
       title.anchor.set(0.5);
       title.position.set(node.x, node.y + y);
+      this.captions.push({ title, y: title.y });
       this.annotations.addChild(title);
     };
     const bar = (

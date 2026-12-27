@@ -21,6 +21,16 @@ export async function loadEnemyAssets(): Promise<LoadedAssetSet> {
 /** Receives the battlefield simulation time; owns no presentation clock. */
 export class EnemyScene {
   private views = new Map<string, View>();
+  reserveBodies(layout: import("./worldLabels").WorldLabels) {
+    for (const { node } of this.views.values())
+      layout.reserve({ x: node.x, y: node.y - 48, width: 54, height: 100 });
+  }
+  layoutLabels(layout: import("./worldLabels").WorldLabels) {
+    for (const { node, title } of this.views.values()) {
+      if (layout.detailed) layout.place(title, node.x, node.y - 118, [0, -24], node.y);
+      else title.visible = false;
+    }
+  }
   private session = "";
   private picker?: MapTacticalPick;
   private tick = -1;

@@ -6,6 +6,24 @@ import type { MapProps } from "./mapScene";
 import { actorSlot, mapLayout } from "./mapLayout";
 
 export class ActorScene {
+  layoutLabels(layout: import("./worldLabels").WorldLabels, selected: string | null) {
+    for (const { node } of this.views.values()) {
+      layout.reserve({ x: node.x, y: node.y - 58, width: 52, height: 136 });
+    }
+    const place = ({ node, status }: ActorView, priority: boolean) => {
+      status.scale.set(priority ? Math.min(2, Math.max(1, 0.9 / layout.scale)) : 1);
+      if (!priority && layout.scale < 0.6) {
+        status.visible = false;
+        return;
+      }
+      layout.place(status, node.x, node.y - 140 - status.height / 2,
+        priority ? [0, -26, -52, -78] : [0, -26, -52], node.y);
+    };
+    const focus = selected && this.views.get(selected);
+    if (focus) place(focus, true);
+    for (const view of this.views.values()) if (view !== focus) place(view, false);
+  }
+
   readonly node: Container;
   private views = new Map<string, ActorView>();
   private previousActors = new Map<string, import("./types").Actor>();
