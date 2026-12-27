@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>通天书苑 · 试法阁</title>
+<main>
+  <header><h1>通天书苑 <i>◆</i> 试法阁</h1><small>ASTRA　/　时间轴样件 · 非实战</small></header>
+  <nav>
+    <button data-mode="combo" aria-pressed="true">Ⅰ　折页接墨印</button>
+    <button data-mode="ink">Ⅱ　墨印</button>
+    <button data-mode="blink">Ⅲ　折页跃迁</button>
+    <button id="interrupt" aria-pressed="false">中断分支</button>
+  </nav>
+  <section id="scene">
+    <strong id="phase">加载试法阁…</strong>
+    <span id="caster">施法者</span><span id="hp"></span><b id="delta"></b>
+    <aside>藏书厅　·　一层</aside>
+  </section>
+  <footer>
+    <button id="play">Ⅱ 暂停</button>
+    <input id="time" type="range" min="0" max="8" step=".01" aria-label="演示拍">
+    <output id="tick"></output>
+    <button data-at="1.25">起手</button>
+    <button data-at="2.16">决断</button>
+    <button data-at="3.1">收势</button>
+  </footer>
+</main>
+<script type="module" src="./spells/demo/main.ts"></script>
+</html>
