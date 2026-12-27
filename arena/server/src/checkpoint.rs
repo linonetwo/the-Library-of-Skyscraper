@@ -11,6 +11,8 @@ pub struct SessionCheckpoint {
     rule_runtime: BTreeMap<String, crate::script_state::RuleRuntimeState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     tactics: Option<crate::TacticalState>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    shelf_knowledge: BTreeMap<String, crate::shelf_training::Knowledge>,
     version: u32,
     #[serde(deserialize_with = "deserialize_snapshot")]
     snapshot: Snapshot,
@@ -30,6 +32,7 @@ impl Session {
         SessionCheckpoint {
             rule_runtime: self.rule_runtime.clone(),
             tactics: self.tactics.clone(),
+            shelf_knowledge: self.shelf_knowledge.clone(),
             version: 1,
             snapshot: self.snapshot(),
             tokens: self.tokens.clone(),
@@ -53,6 +56,7 @@ impl Session {
             simulation_version: snapshot.simulation_version,
             scenario_id: snapshot.scenario_id,
             tactics: checkpoint.tactics,
+            shelf_knowledge: checkpoint.shelf_knowledge,
             scenario: snapshot.scenario,
             enemies: snapshot.enemies,
             rule_runtime: checkpoint.rule_runtime,

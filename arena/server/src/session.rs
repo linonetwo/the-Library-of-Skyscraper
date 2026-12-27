@@ -6,6 +6,7 @@ pub struct Session {
     pub simulation_version: u32,
     pub scenario_id: Option<crate::ScenarioId>,
     pub(crate) tactics: Option<crate::TacticalState>,
+    pub(crate) shelf_knowledge: BTreeMap<String, crate::shelf_training::Knowledge>,
     pub scenario: Scenario,
     pub enemies: Vec<Enemy>,
     pub rule_runtime: BTreeMap<String, crate::script_state::RuleRuntimeState>,
@@ -77,6 +78,7 @@ impl Session {
             simulation_version: 7,
             scenario_id: None,
             tactics: None,
+            shelf_knowledge: BTreeMap::new(),
             scenario: Scenario {
                 remaining_ticks: crate::scenario::number("durationTicks"),
                 ..Default::default()

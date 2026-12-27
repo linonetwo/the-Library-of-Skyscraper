@@ -186,6 +186,18 @@ pub enum Command {
         #[serde(rename = "edgeId")]
         edge_id: String,
     },
+    ScanShelf {
+        #[serde(rename = "actorId")]
+        actor_id: String,
+        #[serde(rename = "shelfId")]
+        shelf_id: String,
+    },
+    IdentifyShelf {
+        #[serde(rename = "actorId")]
+        actor_id: String,
+        #[serde(rename = "shelfId")]
+        shelf_id: String,
+    },
     Gather {
         #[serde(rename = "actorId")]
         actor_id: String,
