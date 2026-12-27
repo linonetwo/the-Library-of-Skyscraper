@@ -46,7 +46,7 @@ async function setup(){
     shadows.clear();
     for(const p of [actor,enemy]) shadows.ellipse(p.x,p.y,61,14).fill({color:0x010712,alpha:.68});
     el('caster').style.left=`${actor.x/11.2}%`;
-    el('hp').textContent=`守卷人　${80-(damage??0)} / 80`;
+    el('hp').textContent=`目标　${80-(damage??0)} / 80`;
     el('hp').style.setProperty('--hp',`${100-(damage??0)*1.25}%`);
     el('delta').textContent=damage&&age<.8?`−${damage}`:'';
     el('delta').style.top=`${34-(reduced?0:age*16)}%`;
