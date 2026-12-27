@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>对话 · 立绘试演</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101b20;color:#fff1d6;font:16px system-ui;display:grid;place-items:center;min-height:100svh}
+main{width:min(1120px,100%);padding:18px}
+header,footer,label{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;margin-bottom:16px;letter-spacing:.17em}
+small{color:#c7aa79;font:12px Georgia;letter-spacing:.22em}
+section{isolation:isolate;position:relative;overflow:hidden;height:clamp(440px,71svh,780px);background:radial-gradient(ellipse at 50% 38%,#96ae98,#446960 46%,#173039 86%);border:1px solid #967e57}
+section:before,section:after{content:"";position:absolute;left:50%;top:38%;width:min(85%,62vh);aspect-ratio:1;transform:translate(-50%,-50%);border:1px solid #ffe6ae66;border-radius:50%;box-shadow:0 0 0 12px #ffffff09,0 0 0 13px #ffe6ae55;z-index:-1}
+section:after{transform:translate(-50%,-50%) rotate(45deg);border-radius:0;box-shadow:none}
+canvas{position:absolute;top:4%;left:50%;transform:translateX(-50%);height:114%;filter:drop-shadow(8px 10px 8px #12242655)}
+button,select{cursor:pointer;color:inherit;font:inherit;background:#1b3036;border:1px solid #807252;padding:8px 14px;border-radius:4px}
+button:hover,select:hover{border-color:#ffda93}
+#line{position:absolute;inset:auto 5% 5%;text-align:left;padding:26px 5%;min-height:126px;background:linear-gradient(105deg,#10212afb,#182a30ee);border-color:#d8b678;box-shadow:inset 0 0 0 4px #122129,inset 0 0 0 5px #c9a76c66}
+b{position:absolute;left:4%;top:-18px;background:#784525;color:#ffe6ae;padding:5px 24px;letter-spacing:.24em;border:1px solid #ddba76}
+#text{font-size:clamp(17px,2vw,22px);letter-spacing:.08em;line-height:1.65}
+i{position:absolute;right:4%;bottom:14px;color:#ddba76;font:13px system-ui}
+footer{margin-top:18px;justify-content:center;flex-wrap:wrap;gap:14px 24px;font-size:14px}
+input{accent-color:#dca45c;width:17px;height:17px}
+label{gap:6px}
+@media(max-width:600px){main{padding:10px}section{height:63svh}footer{gap:9px}select,button{padding:6px}#line{padding-bottom:36px}canvas{height:103%}}
+</style>
+<main>
+<header><span>◇　对话试演</span><small id="count"></small></header>
+<section>
+<canvas width="1024" height="610" aria-label="主角动态立绘"></canvas>
+<button id="line"><b>主角</b><span id="text"></span><i>继续　◆</i></button>
+</section>
+<footer>
+<label>看向<select id="look"><option value="-1">左侧</option><option value="0" selected>原位</option><option value="1">右侧</option></select></label>
+<label>表情<select id="mood"><option value="smile">微笑</option><option value="calm">平静</option><option value="joy">欢笑</option></select></label>
+<label><input type="checkbox" id="blink" checked>眨眼</label>
+<label><input type="checkbox" id="talk">持续说话</label>
+<label><input type="checkbox" id="still">静态</label>
+<button id="replay">重播本句</button>
+</footer>
+</main>
+<script type="module">
+/* plugin */
+const model=/* model */;
+const $=id=>document.getElementById(id);
+const draw=await createPortrait(document.querySelector('canvas'),model,'data:image/png;base64,/* png */');
+const lines=[
+ ['你好。能听见我说话吗？','smile',0],
+ ['嗯……让我想一想。','calm',-1],
+ ['啊，我明白了！','joy',0],
+ ['那么，我们继续吧。','smile',1]
+];
+let index=0,start,skip,dirty=true;
+$('still').checked=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function begin(){
+  const [,m,g]=lines[index];
+  $('count').textContent=`DIALOGUE　 0${index+1} / 04`;
+  $('mood').value=m;$('look').value=g;
+  start=performance.now();skip=false;dirty=true;
+}
+function tick(now){
+  const ms=Math.max(0,now-start),still=$('still').checked;
+  const sentence=lines[index][0];
+  const n=skip||still?sentence.length:Math.floor(ms/150)+1;
+  $('text').textContent=sentence.slice(0,n);
+  if(!still||dirty)draw(ms,{look:+$('look').value,expression:$('mood').value,
+    blink:$('blink').checked,static:still,
+    speaking:$('talk').checked||(!skip&&n<=sentence.length&&!/[。，！？…]/.test(sentence[n-1]))});
+  dirty=false;
+  if(!still)requestAnimationFrame(tick);
+}
+let paused=$('still').checked;
+function refresh(){
+  dirty=true;
+  if(paused)tick(performance.now());
+  paused=$('still').checked;
+}
+document.querySelector('footer').onchange=refresh;
+$('line').onclick=()=>{
+  if($('text').textContent!==lines[index][0])skip=true;
+  else {index=(index+1)%lines.length;begin()}
+  refresh();
+};
+$('replay').onclick=()=>{begin();refresh()};
+begin();tick(start);
+</script>
+</html>
