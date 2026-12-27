@@ -1,12 +1,12 @@
 created: 20261027000000000
 creator: Codex
-modified: 20261226180500000
+modified: 20261227182400000
 modifier: Codex
 tags: 竞技场开发计划 竞技场目录：实施分工
 title: 竞技场开发计划美术
 type: text/vnd.tiddlywiki
 
-当前目标[[竞技场v0.8.0版本计划]]，Astra 负责[[二维原画、动作和换装|竞技场HD2D纸娃娃与动作生产]]与独立实机审阅，实施组负责 Bevy 三维场景、分层播放和工具。以下为历史分工。
+当前目标[[竞技场v0.8.0版本计划]]，Astra 负责[[固定造型、整套皮肤与无骨骼序列帧|竞技场HD2D纸娃娃与动作生产]]、动态立绘与独立实机审阅，实施组负责 Bevy 三维场景、事件播放和工单工具。以下为历史分工。
 
 |!目标版本／负责人|!待办与完成条件|
 |v0.3.0／玩家Astra|统一四头身相机，八向独立无发头／身体、两衣装、两种轮廓发型、自然手／握持手和武器；适配idle／walk、attack／hit／down、collect／build-catalog／unload／carry全部动作|

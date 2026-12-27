@@ -1,5 +1,5 @@
 created: 20261227083900000
-modified: 20261227083900000
+modified: 20261227180000000
 title: $:/arena/reader/widget.js
 type: application/javascript
 module-type: widget
@@ -19,7 +19,12 @@ class Reader extends Widget {
     parent.insertBefore(root, next);
     if (!$tw.browser) return;
     const win = doc.defaultView;
-    const questions = this.wiki.getTiddlerData(source, []);
+    const questions = this.wiki.getTiddlerData(source, []).slice();
+    const ids = new Set(questions.flatMap(([,items]) => items.map(([id]) => id)));
+    const previous = this.wiki.getTiddlerData("$:/arena/reader/20261227", [])
+      .flatMap(([,items]) => items)
+      .filter(([id]) => !ids.has(id) && win.localStorage.getItem(prefix + id)?.trim());
+    if (previous.length) questions.push(["上版留存 · 仅显示已有答复",previous]);
     const add = (container, tag, text) => {
       const node = doc.createElement(tag);
       if (text) node.textContent = text;
@@ -44,13 +49,13 @@ class Reader extends Widget {
       for (const {card, box} of fields) card.classList.toggle("ar-done", !!box.value.trim());
     };
     const entries = () => fields.filter(f => f.box.value.trim()).map(
-      ({id, section, question, proposal, box}) => ({id, section, question, proposal, answer:box.value})
+      ({id, section, question, proposal, reference, box}) => ({id, section, question, proposal, reference, answer:box.value})
     );
     const markdown = () => ["# 通天书苑：竞技场 · v0.8 讨论意见", ...entries().map(
-      e => `## ${e.id} · ${e.section}｜${e.question}\n\n讨论稿：${e.proposal}\n\n我的意见：\n${e.answer}`
+      e => `## ${e.id} · ${e.section}｜${e.question}\n\n${e.reference ? "依据：《"+e.reference+"》" : "上版留存"}\n\n背景：${e.proposal}\n\n我的意见：\n${e.answer}`
     )].join("\n\n");
     const download = json => {
-      const body = json ? JSON.stringify({version:1, milestone:"v0.8", answers:entries()}, null, 2) : markdown();
+      const body = json ? JSON.stringify({version:2, milestone:"v0.8", answers:entries()}, null, 2) : markdown();
       const a = doc.createElement("a");
       a.href = win.URL.createObjectURL(new win.Blob([body], {type:json?"application/json":"text/markdown;charset=utf-8"}));
       a.download = `竞技场讨论意见-v0.8.${json?"json":"md"}`;
@@ -80,16 +85,22 @@ class Reader extends Widget {
     for (const [section, items] of questions) {
       const heading = add(root, "h3", section);
       button(nav, section, () => heading.scrollIntoView({block:"start"}));
-      for (const [id, question, proposal] of items) {
+      for (const [id, question, proposal, reference] of items) {
         const card = add(root, "section");
         add(card, "strong", `${id}　${question}`);
         add(card, "p", proposal);
+        if (reference) {
+          const link = add(card, "a", "原文 · "+reference);
+          link.href = "#"+encodeURIComponent(reference);
+          link.target = "_blank";
+          link.rel = "noopener";
+        }
         const box = add(card, "textarea");
         box.rows = 3;
         box.placeholder = "写下你的意见、疑问或替代方案…";
         box.setAttribute("aria-label", `${id} ${question}`);
         box.value = win.localStorage.getItem(prefix + id) || "";
-        fields.push({id, question, proposal, section, card, box});
+        fields.push({id, question, proposal, reference, section, card, box});
         box.oninput = () => {
           win.localStorage.setItem(prefix + id, box.value);
           update();
