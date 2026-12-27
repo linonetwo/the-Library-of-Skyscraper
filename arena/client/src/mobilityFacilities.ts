@@ -67,11 +67,13 @@ function selectable(layer:Container, points:Screen[], edgeId:string, onSelect:(i
 }
 function label(layer:Container,text:string,p:Screen,offsetY=35) {
   const node=new Text({text,style:{fontFamily:"serif",fontSize:12,fill:gold,stroke:{color:0x10262b,width:4}}});
-  node.anchor.set(.5,1);node.position.set(p.x,p.y+offsetY);node.eventMode="none";layer.addChild(node);
+  node.anchor.set(.5);node.position.set(p.x,p.y+offsetY);node.eventMode="none";layer.addChild(node);
+  return {node, y:node.y};
 }
 /** Static structures use the authority's XYZ surfaces; no animation or movement is simulated here. */
 export function paintMobilityFacilities(layer: Container, edgePickLayer: Container, snapshot: Snapshot, textures: Record<string, Texture>, onSelect: (edgeId: string) => void) {
   const wood=timber(textures); piece=0;
+  const captions: ReturnType<typeof label>[] = [];
   for(const edge of snapshot.worldMap?.mobilityEdges??[]) {
     const structure=layer;
     for(const support of edge.supports??[]) {
@@ -128,8 +130,9 @@ export function paintMobilityFacilities(layer: Container, edgePickLayer: Contain
       depthPart(structure,p,-.02).addChild(new Graphics().ellipse(screen.x,screen.y,edge.landingRadiusMilli/1000*64,edge.landingRadiusMilli/1000*32).stroke({color:gold,width:1,alpha:.65}));
       const shortSign=edge.kind==="jump"&&paperGroveEnabled()&&courtyardMap(snapshot);
       const name=shortSign?"断桥踏板":`${edge.kind==="jump"?"断桥踏板":"高廊梯脚"} · ${roomLabel(snapshot, room)}`;
-      label(depthPart(structure,p,.1),name,screen,shortSign?50:35);
+      captions.push(label(depthPart(structure,p,.1),name,screen,shortSign?60:48));
     }
     selectable(edgePickLayer,edge.segments.flatMap(s=>[mobilityPoint(s.from),mobilityPoint(s.to)]),edge.edgeId,onSelect);
   }
+  return captions;
 }

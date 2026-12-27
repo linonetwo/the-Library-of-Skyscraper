@@ -39,7 +39,7 @@ export class ActorView {
   private actionTick = -1;
   private hitAt = -1000;
   private previousHp = 0;
-  private status = new Text({
+  readonly status = new Text({
     text: "",
     style: {
       fontSize: 12,
@@ -74,7 +74,7 @@ export class ActorView {
     );
     this.previousHp = actor.hp;
     this.status.anchor.set(0.5);
-    this.status.position.set(0, -135);
+    this.status.position.set(0, -150);
     // Input follows the visible head/body column rather than transparent atlas cells.
     this.node.hitArea = new Rectangle(-20, -125, 40, 125);
     this.node.interactiveChildren = false;

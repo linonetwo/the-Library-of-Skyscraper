@@ -13,6 +13,7 @@ import { paintMap, type MapProps } from "./mapScene";
 import { mapLayout, mapRoomCenter } from "./mapLayout";
 import { project } from "./isoGeometry";
 import { CameraController } from "./cameraController";
+import { WorldLabels } from "./worldLabels";
 import { localRoomFocus, type Bounds } from "./mapCamera";
 import { useThumbnailRenderer } from "./dollThumbnail";
 import { ActorScene } from "./ActorScene";
@@ -35,6 +36,7 @@ export default function MapCanvas(props: MapProps) {
     let resize: ResizeObserver | undefined;
     let actors: ActorScene;
     let dynamics: WorldEntities;
+    let facilityLabels: ReturnType<typeof paintMobilityFacilities> = [];
     const actorTextures: import("./DollRenderer").DollTextures = {};
     let prepareActions: (() => void) | undefined;
     let inkEffects:GroundInkEffects|undefined;
@@ -149,6 +151,16 @@ export default function MapCanvas(props: MapProps) {
       }
       world.position.set(camera.x, camera.y);
       world.scale.set(camera.scale);
+      if (actors && dynamics) {
+        const labels = new WorldLabels(camera.scale);
+        dynamics.reserveBodies(labels);
+        actors.layoutLabels(labels, p.selected);
+        dynamics.layoutLabels(labels);
+        for (const { node, y } of facilityLabels) {
+          if (labels.detailed) labels.place(node, node.x, y, [0, 24]);
+          else node.visible = false;
+        }
+      }
       host.dataset.camera = JSON.stringify(camera);
       if (
         initialized &&
@@ -256,9 +268,9 @@ export default function MapCanvas(props: MapProps) {
           if (child.label?.startsWith("mobility:")) child.destroy({ children: true });
         }
         edgePickLayer.removeChildren().forEach(child => child.destroy({ children: true }));
-        if (p.snapshot) paintMobilityFacilities(entities, edgePickLayer, p.snapshot, tiles, (id) => {
+        facilityLabels = p.snapshot ? paintMobilityFacilities(entities, edgePickLayer, p.snapshot, tiles, (id) => {
           if (!dragged) latest.current.onMobilityEdge?.(id);
-        });
+        }) : [];
         paintMap(
           renderLayer,
           {
