@@ -24,7 +24,9 @@ node identity/batch.mjs --character hero-18 --skin base,rain --batch dec28-01 > 
 node identity/batch.mjs --character hero-18 --skin rain --batch dec28-02 --groups staff-hit --directions front,back
 ```
 
-前三项必填，批次号用英文字母、数字、下划线或短横线，每次派图换号。`--groups` 默认 `idle,walk,staff-hit,dialogue,key-art`。前三组为四头身逐帧整身原画，每方向一张横排图，`--directions` 默认 `front,back,left,right`（左右指画面）。剧情与宣传各一张自然七头身图，不随方向重复。首例共 28 行。
+前三项必填，批次号用英文字母、数字、下划线或短横线，每次派图换号。`--groups` 默认 `idle,walk,staff-cast,staff-hit,dialogue,key-art`。前四组为四头身逐帧整身原画，每方向一张，`--directions` 默认 `front,front-right,right,back-right,back,back-left,left,front-left`（左右指画面）。剧情与宣传各一张自然七头身图，不随方向重复。首例共 68 行。
+
+`staff-cast` 三列两排，按行读起手、蓄、送杖、释放、回收、收势；其余动作单排。`staff-hit` 独立受击。两者固定本人右手握杖，`sourceManifest` 为仓库根相对路径，清单内路径相对外部参考集 `arena-hd2d-study` 根目录，以 SHA-256 核对。外部图不随仓库分发，生成工单无需挂载。
 
 `identity/hero-18.json` 锁定本人左右、脸发及标尺身高；`identity/skins.json` 每套独立描述全身，不拆槽、不做骨骼。新增角色时用相同 ID 命名 JSON 并登记整套皮肤。修改对应数据时递增其 revision。`references` 相对仓库根，雨披仅作参考。保留批次、版本与 `id`，按 `id` 归档原图及回填工单。
 

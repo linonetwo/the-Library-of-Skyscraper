@@ -20,8 +20,8 @@ test("gallery-01 remains the default", () => {
 
 test("two fixed looks share identity, not directions for narrative art", () => {
   const rows = orders(...fixed,"base,rain");
-  assert.equal(rows.length,28);
-  assert.equal(new Set(rows.map(r => r.id)).size,28);
+  assert.equal(rows.length,68);
+  assert.equal(new Set(rows.map(r => r.id)).size,68);
   for (const row of rows) {
     assert.deepEqual(row.locks,rows[0].locks);
     assert.equal(row.prompt.includes("暖雨黄色"),row.skin==="rain");
@@ -31,6 +31,17 @@ test("two fixed looks share identity, not directions for narrative art", () => {
       assert.equal(row.heads,4);
       assert.ok(row.frames.every(f => f.foot===null && row.prompt.includes(f.pose)));
     } else assert.equal(row.heads,7);
+  }
+});
+
+test("eight cast sheets retain the same hand and six beats", () => {
+  const rows = orders(...fixed,"base","--groups","staff-cast");
+  assert.equal(new Set(rows.map(r => r.direction)).size,8);
+  for (const r of rows) {
+    assert.equal(r.columns,3);
+    assert.match(r.prompt,/本人右手.*黄铜菱形杖尖.*蓝宝石/);
+    assert.deepEqual(r.frames.map(f => f.pose),["起手","蓄","送杖","释放","回收","收势"]);
+    assert.ok(r.frames.every(f => f.staffTip===null && r.prompt.includes(f.instruction)));
   }
 });
 

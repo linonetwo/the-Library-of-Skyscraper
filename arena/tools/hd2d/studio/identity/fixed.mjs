@@ -1,12 +1,20 @@
 import {readFileSync} from "node:fs";
 import {parseArgs} from "node:util";
 
-const directions = {front:"正面", back:"背面", left:"朝画面左", right:"朝画面右"};
+const directions = {
+  front:"正面", "front-right":"正面转向画面右45度", right:"右向侧视",
+  "back-right":"背面转向画面右45度", back:"背面",
+  "back-left":"背面转向画面左45度", left:"左向侧视", "front-left":"正面转向画面左45度",
+};
 const actions = {
   idle:["站稳", "吸气抬肩"],
   walk:["左脚着地", "右脚经过", "右脚着地", "左脚经过"],
-  "staff-hit":["持杖戒备", "受击后仰", "屈膝缓冲", "重新站稳"],
+  "staff-cast":["起手","蓄","送杖","释放","回收","收势"],
+  "staff-hit":["持杖戒备", "胸前受击后仰，杖尖弹起", "屈膝缓冲，杖尖下沉", "重新站稳"],
 };
+const castPoses = ["屈肘拳在腰前，杖斜上","屈膝后坐收拳至胸，杖近直立",
+  "跨步前倾半展肘瞄准","前扑伸直右臂，杖水平指向角色前方，左手后展",
+  "顺势压肩沉杖","直身回弯肘，杖斜上"];
 
 function select(value, choices) {
   const keys = value === undefined ? Object.keys(choices) : value.split(",");
@@ -30,7 +38,7 @@ export function fixedOrders(args, text) {
   return select(v.skin,skins).flatMap(skin => {
     const {revision,look,references} = skins[skin];
     const common = {
-      batch:v.batch, subject:hero.id, skin, revision:"fixed-01",
+      batch:v.batch, subject:hero.id, skin, revision:"fixed-02",
       identityRevision:hero.revision, skinRevision:revision, locks:hero.locks,
       references:[hero.reference,...references],
     };
@@ -44,14 +52,20 @@ export function fixedOrders(args, text) {
         ...common,id,usage,heads:7,review:[...review,"四头身与自然比例身份对照"],
         prompt:`${prompt}自然七头身，非Q版。\n${text(usage==="dialogue"?"A":"B")}`,
       }];
-      const staff = usage === "staff-hit";
+      const cast = usage === "staff-cast";
+      const staff = cast || usage === "staff-hit";
+      const frames = actions[usage].map((pose,index) => ({
+        index,pose,...(cast ? {instruction:castPoses[index]} : {}),
+        foot:null,...(staff ? {staffTip:null} : {}),
+      }));
+      const sequence = frames.map(f => f.instruction ? `${f.pose}：${f.instruction}` : f.pose);
+      const layout = cast ? "三列两排正方格，先上后下" : "单排等宽格";
       return views.map(direction => ({
         ...common,id:`${id}/${direction}`,usage,direction,heads:4,
-        prompt:`${prompt}严格四头身，${directions[direction]}，纯白无阴影。从左到右单排等宽格：${actions[usage].join(" → ")}。同机位同尺度同地线。${staff?"本人左手始终握深棕木杖，黄铜杖尖完整入格。":"双手空手。"}`,
-        frames:actions[usage].map((pose,index) => ({
-          index,pose,foot:null,...(staff ? {staffTip:null} : {}),
-        })),
-        review:[...review,"同动作各方向并排","逐帧叠合脚点与身高",...(staff?["受击握手与杖尖轨迹连拍"]:[])],
+        ...(staff ? {sourceManifest:"arena/tools/hd2d/studio/identity/cast-source.json"} : {}),
+        prompt:`${prompt}严格四头身，${directions[direction]}，纯白无阴影。${layout}，从左到右：${sequence.join(" → ")}。同机位同尺度同地线，完整入格。${staff?hero.locks.staff+"。参考仅取握法和杖形，服装以本套为准。":"双手空手。"}`,
+        columns:cast ? 3 : frames.length, frames,
+        review:[...review,"同动作各方向并排","逐帧叠合脚点与身高",...(staff?["右手握杖与杖尖轨迹连拍"]:[])],
       }));
     });
   });
