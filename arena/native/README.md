@@ -13,6 +13,22 @@
 npx --yes sculta-3d@0.4.7 eval --scene --out ../../native/assets/gallery-lamp.glb < gallery-lamp.pipe
 ```
 
+### 书廊角色
+
+WASD 按画面方向在上层平台移动，空格切换近景和全景，C 穿脱雨披。
+两位 18 岁角色使用平视四头身原画，竖直面片与场景共用深度测试。
+鞋底到头顶按 1.62 米计算，30° 正交俯视投影约 1.403 米，伙伴头顶上方
+60 像素发束额外计高。`assets/hd2d/overlay.png` 和 `hero.png` 共用
+418×984 画布与脚锚，更换衣物时不要单独裁边。
+
+在有显示服务的环境下运行以下命令可自动截屏退出。无头 Linux 可使用
+Xvfb，设置 `WGPU_BACKEND=vulkan` 并选择 Mesa Lavapipe ICD。
+
+```sh
+GALLERY_CAPTURE=/tmp/gallery-near.png cargo run --locked --example gallery
+GALLERY_WIDE=1 GALLERY_CAPTURE=/tmp/gallery-far.png cargo run --locked --example gallery
+```
+
 ## 资产方向
 
 从 `arena/art/rig-lab` 执行，工具为 Sculta 0.4.7、Blender 4.5.9 LTS：
