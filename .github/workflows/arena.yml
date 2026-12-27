@@ -8,18 +8,109 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
-    runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.ARENA_CLUSTER_CI == 'true' && 'k3s-staging-runner' || 'ubuntu-latest' }}
+  producer:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.ARENA_CLUSTER_CI == 'true'
+    runs-on: k3s-staging-runner
+    env:
+      CRATE: script-runner
+    outputs:
+      sha256: ${{ steps.transfer.outputs.sha256 }}
+      node: ${{ steps.scope.outputs.node }}
+      rust: ${{ steps.scope.outputs.rust }}
     timeout-minutes: 20
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
+        with: &checkoutOptions
           fetch-depth: 0
           persist-credentials: false
       - name: Select checks from changed paths
+        id: scope
+        run: python3 .github/scripts/arena-scope.py
+      - &registry
+        name: Select preinstalled Rust and identify registry
+        if: runner.environment == 'self-hosted' && ((env.CRATE == 'script-runner' && steps.scope.outputs.runtime == 'true') || (env.CRATE == 'server' && steps.scope.outputs.rust == 'true'))
+        id: registry
+        run: |
+          bin=/usr/local/rustup/toolchains/1.95.0-x86_64-unknown-linux-gnu/bin
+          for tool in rustc cargo cargo-clippy clippy-driver; do
+            test -x "$bin/$tool" || { echo "Missing $bin/$tool"; exit 1; }
+          done
+          echo "$bin" >> "$GITHUB_PATH"
+          echo "RUSTC=$bin/rustc" >> "$GITHUB_ENV"
+          echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
+          test -s "arena/$CRATE/Cargo.lock"
+          root="${CARGO_HOME:-$HOME/.cargo}"
+          source_id=default
+          if test -f "$root/config.toml"; then
+            source_id=$(sha256sum < "$root/config.toml" | cut -d' ' -f1)
+          fi
+          echo "path=$root/registry" >> "$GITHUB_OUTPUT"
+          echo "prefix=arena-crates-v1-$CRATE-$RUNNER_OS-$RUNNER_ARCH-$source_id-" >> "$GITHUB_OUTPUT"
+      - &compiler
+        name: Enable internal Rust compiler cache
+        if: steps.registry.outcome == 'success'
+        continue-on-error: true
+        run: bash /opt/github-ci-hooks/ci-storage.sh compiler
+      - &restore
+        id: crates
+        if: steps.registry.outcome == 'success'
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: |
+            ${{ steps.registry.outputs.path }}/index
+            ${{ steps.registry.outputs.path }}/cache
+          key: ${{ steps.registry.outputs.prefix }}${{ hashFiles(format('arena/{0}/Cargo.lock', env.CRATE)) }}
+          restore-keys: ${{ steps.registry.outputs.prefix }}
+      - &fetch
+        name: Fetch locked Arena dependencies
+        if: steps.registry.outcome == 'success'
+        run: |
+          cargo fetch --locked --manifest-path "arena/$CRATE/Cargo.toml"
+      - &save
+        if: steps.registry.outcome == 'success' && steps.crates.outputs.cache-hit != 'true'
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: |
+            ${{ steps.registry.outputs.path }}/index
+            ${{ steps.registry.outputs.path }}/cache
+          key: ${{ steps.crates.outputs.cache-primary-key }}
+      - name: Test independent V8 runner
+        if: steps.scope.outputs.core == 'true'
+        working-directory: arena/script-runner
+        run: cargo test --locked
+      - name: Build and transfer V8 runner
+        id: transfer
+        if: steps.scope.outputs.runtime == 'true'
+        working-directory: arena/script-runner
+        run: |
+          cargo build --locked
+          xz -1 -c target/debug/skyscraper-arena-script-runner > runner.xz
+          digest=$(sha256sum < runner.xz | cut -d' ' -f1)
+          bash /opt/github-ci-hooks/ci-storage.sh put runner.xz runner.xz "$digest"
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+  test:
+    needs: producer
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.producer.result == 'success' && (needs.producer.outputs.node == 'true' || needs.producer.outputs.rust == 'true') && 'k3s-staging-runner' || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    env:
+      CRATE: server
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Propagate producer failure to required check
+        if: needs.producer.result == 'failure'
+        run: exit 1
+      - name: Checkout for hosted checks or cluster builds
+        if: needs.producer.result == 'skipped' || needs.producer.outputs.node == 'true' || needs.producer.outputs.rust == 'true'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: *checkoutOptions
+      - name: Select checks from changed paths
+        if: needs.producer.result == 'skipped' || needs.producer.outputs.node == 'true' || needs.producer.outputs.rust == 'true'
         id: scope
         run: python3 .github/scripts/arena-scope.py
       - uses: dtolnay/rust-toolchain@stable
@@ -32,51 +123,23 @@ jobs:
           workspaces: |
             arena/server
             arena/script-runner
-      - name: Select preinstalled Rust and identify registry
-        if: steps.scope.outputs.rust == 'true' && runner.environment == 'self-hosted'
-        id: registry
+      - *registry
+      - *compiler
+      - *restore
+      - *fetch
+      - *save
+      - name: Restore verified V8 runner
+        if: needs.producer.result == 'success' && steps.scope.outputs.runtime == 'true'
+        env:
+          SHA256: ${{ needs.producer.outputs.sha256 }}
+        working-directory: arena/script-runner
         run: |
-          bin=/usr/local/rustup/toolchains/1.95.0-x86_64-unknown-linux-gnu/bin
-          for tool in rustc cargo cargo-clippy clippy-driver; do
-            test -x "$bin/$tool" || { echo "Missing $bin/$tool"; exit 1; }
-          done
-          echo "$bin" >> "$GITHUB_PATH"
-          echo "RUSTC=$bin/rustc" >> "$GITHUB_ENV"
-          echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
-          test -s arena/server/Cargo.lock
-          test -s arena/script-runner/Cargo.lock
-          root="${CARGO_HOME:-$HOME/.cargo}"
-          source_id=default
-          if test -f "$root/config.toml"; then
-            source_id=$(sha256sum < "$root/config.toml" | cut -d' ' -f1)
-          fi
-          echo "path=$root/registry" >> "$GITHUB_OUTPUT"
-          echo "prefix=arena-crates-v1-$RUNNER_OS-$RUNNER_ARCH-$source_id-" >> "$GITHUB_OUTPUT"
-      - name: Enable internal Rust compiler cache
-        if: steps.registry.outcome == 'success'
-        continue-on-error: true
-        run: bash /opt/github-ci-hooks/ci-storage.sh compiler
-      - id: crates
-        if: steps.registry.outcome == 'success'
-        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
-        with:
-          path: |
-            ${{ steps.registry.outputs.path }}/index
-            ${{ steps.registry.outputs.path }}/cache
-          key: ${{ steps.registry.outputs.prefix }}${{ hashFiles('arena/server/Cargo.lock', 'arena/script-runner/Cargo.lock') }}
-          restore-keys: ${{ steps.registry.outputs.prefix }}
-      - name: Fetch locked Arena dependencies
-        if: steps.registry.outcome == 'success'
-        run: |
-          cargo fetch --locked --manifest-path arena/server/Cargo.toml
-          cargo fetch --locked --manifest-path arena/script-runner/Cargo.toml
-      - if: steps.registry.outcome == 'success' && steps.crates.outputs.cache-hit != 'true'
-        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
-        with:
-          path: |
-            ${{ steps.registry.outputs.path }}/index
-            ${{ steps.registry.outputs.path }}/cache
-          key: ${{ steps.crates.outputs.cache-primary-key }}
+          [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]]
+          bash /opt/github-ci-hooks/ci-storage.sh get runner.xz runner.xz "$SHA256"
+          echo "$SHA256  runner.xz" | sha256sum --check -
+          mkdir -p target/debug
+          xz -dc runner.xz > target/debug/skyscraper-arena-script-runner
+          chmod 755 target/debug/skyscraper-arena-script-runner
       - uses: actions/setup-node@v4
         if: steps.scope.outputs.node == 'true'
         with:
@@ -115,11 +178,11 @@ jobs:
         run: npm ci
         working-directory: arena/script-toolchain
       - name: Independent V8 runner
-        if: steps.scope.outputs.core == 'true'
+        if: needs.producer.result == 'skipped' && steps.scope.outputs.core == 'true'
         run: cargo test --locked && cargo build --locked
         working-directory: arena/script-runner
       - name: Prepare V8 runner for real routes
-        if: steps.scope.outputs.runtime == 'true' && steps.scope.outputs.core != 'true'
+        if: needs.producer.result == 'skipped' && steps.scope.outputs.runtime == 'true' && steps.scope.outputs.core != 'true'
         run: cargo build --locked
         working-directory: arena/script-runner
       - name: Authority TypeScript routes and persistent V8 workers
