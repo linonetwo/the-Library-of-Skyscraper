@@ -40,9 +40,12 @@ export function spellView(ground: Container, front: Container) {
       if (!cue || !(age >= 0 && age < 1)) return;
       const t = reduced ? .38 : age;
       switch (cue.kind) {
-        case 'charge': case 'break':
-          brush.show(cue.tip, 92, 92, cue.kind === 'charge' ? 0 : 1, t);
+        case 'charge': case 'break': {
+          // The raised crystal sits close to the caster's face.
+          const radius = cue.kind === 'charge' ? 29 : 46;
+          brush.show(cue.tip, radius, radius, cue.kind === 'charge' ? 0 : 1, t);
           break;
+        }
         case 'strike': {
           const { tip, impact } = cue;
           seal.show(impact, 163, 81.5, 3, t);
