@@ -1,0 +1,7 @@
+{
+  "name": "arena-art-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {"build": "node build.mjs", "test": "node --test ruler.test.mjs"},
+  "dependencies": {"three": "0.188.0", "esbuild": "0.28.2"}
+}

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>通天书苑 · 书廊试衣间</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none}
+body{margin:0;background:#141429;color:#fff5ce;font:14px system-ui;overflow:hidden}
+canvas{display:block;touch-action:none}
+nav,header{position:fixed;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:5px;background:#15162ae6;border:1px solid #b493654f;box-shadow:0 4px 20px #15122038;border-radius:16px;white-space:nowrap}
+nav{bottom:max(16px,env(safe-area-inset-bottom))}
+header{top:max(14px,env(safe-area-inset-top));padding:7px 16px;letter-spacing:.06em;pointer-events:none}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:10px 14px;border-radius:11px}
+button[aria-pressed=true],button:active{color:#2c2330;background:#f3ce82}
+button:focus-visible,button:hover{outline:1px solid #f3ce82}
+#marks span {position:fixed;transform:translate(-50%,-100%);background:#172231dc;padding:4px 9px;border-radius:6px;font-size:12px;color:#fff1c9;pointer-events:none;white-space:nowrap}
+@media(max-width:540px){button{padding:10px 8px}nav{font-size:13px}#marks span{font-size:11px;padding:3px 4px}header{font-size:12px}}
+</style>
+<body>
+<header id="caption">正在打开书廊…</header>
+<div id="marks"></div>
+<nav aria-label="书廊视图">
+  <button id="near">近景</button><button id="cape">雨披</button>
+  <button id="walk">走动</button><button id="ruler">标尺</button>
+  <button id="clean">净景</button>
+</nav>
+<script type="module" src="./scene.js"></script>
+</body>
+</html>
