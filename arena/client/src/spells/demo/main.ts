@@ -1,6 +1,7 @@
-import { Application, Assets, Container, Graphics, Sprite } from 'pixi.js';
+import { Application, Assets, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 import { spellView } from '../SpellView';
-import { enemy, frame, nextCast, tipAt, type Mode } from './score';
+import { enemy, frame, nextCast, type Mode } from './score';
+import { cell } from './cels';
 import { hall } from './hall';
 import './stage.css';
 
@@ -8,43 +9,43 @@ const el=(id:string)=>document.getElementById(id)!;
 const range=el('time') as HTMLInputElement;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const app=new Application();
+
+async function character(url:string) {
+  const {source}=await Assets.load<Texture>(url);
+  const {width,height,x,y,scale}=cell;
+  const frames=Array.from({length:6},(_,i)=>new Texture({
+    source,frame:new Rectangle(i%3*width,Math.floor(i/3)*height,width,height),
+  }));
+  const sprite=new Sprite(frames[0]);
+  sprite.anchor.set(x/width,y/height);
+  sprite.scale.set(scale);
+  return {sprite,frames};
+}
+
 async function setup(){
   await app.init({width:1120,height:500,preference:'webgl',autoStart:false,antialias:true});
   el('scene').prepend(app.canvas);
-  const [a,b]=await Promise.all([
-    Assets.load(new URL('./hero.webp',import.meta.url).href),
-    Assets.load(new URL('./peer.webp',import.meta.url).href),
+  const [hero,guard]=await Promise.all([
+    character(new URL('./cast-cels.webp',import.meta.url).href),
+    character(new URL('./hit-cels.webp',import.meta.url).href),
   ]);
   app.stage.addChild(hall());
   const ground=app.stage.addChild(new Container()), actors=app.stage.addChild(new Container());
   const front=app.stage.addChild(new Container()), fx=spellView(ground,front);
-  const hero=new Sprite(a), guard=new Sprite(b);
-  const shadows=new Graphics(), staff=new Graphics();
+  const shadows=new Graphics();
   ground.addChildAt(shadows,0);
-  actors.addChild(hero,guard,staff);
-  // Match the gallery's ground pivots. Hair above the crown adds no stature.
-  hero.anchor.set(214/418,983/984);
-  guard.anchor.set(248/471,1002/1003);
-  hero.scale.set(189*984/983/a.height);
-  guard.scale.set(189*1003/(1002-34)/b.height);
-  guard.scale.x*=-1;
-  staff.moveTo(-40,130).lineTo(0,0).stroke({width:7,color:0x35192a})
-    .moveTo(-40,130).lineTo(0,0).stroke({width:3,color:0xefbd68})
-    .poly([0,-17,10,0,0,17,-10,0]).fill(0xbb5125).stroke({width:2,color:0xffdf87})
-    .circle(0,0,5).fill(0xfff8bd);
+  actors.addChild(hero.sprite,guard.sprite);
+  guard.sprite.position.copyFrom(enemy);
 
   let mode:Mode='combo', interrupt=false, playing=!reduced, tick=0, anchor=performance.now();
   function draw(){
-    const {actor, cue, age, phase, ink, damage}=frame(mode,interrupt,tick);
+    const {actor, cast, hit, cue, age, phase, ink, damage}=frame(mode,interrupt,tick,reduced);
     fx.sample(cue,age,reduced);
-    const kick=reduced?0:Math.sin(Math.min(1,age*4)*Math.PI);
-    hero.position.copyFrom(actor);
-    hero.scale.x=hero.scale.y*(reduced?1:cue?.kind==='fold'?1-age*.8:cue?.kind==='blink'?Math.min(1,.2+age*4):1);
-    hero.rotation=reduced ? 0 : cue?.kind==='charge' ? -.055*age
-      : cue?.kind==='break' ? -.12*kick : damage ? .085*kick : 0;
-    staff.position.copyFrom(tipAt(actor)); staff.visible=ink;
-    guard.position.copyFrom(enemy); guard.rotation=damage ? .14*kick : 0;
-    guard.tint=damage&&age<.24?0xff9878:0xffffff;
+    hero.sprite.texture=hero.frames[cast];
+    guard.sprite.texture=guard.frames[hit];
+    hero.sprite.position.copyFrom(actor);
+    hero.sprite.alpha=reduced ? 1 : cue?.kind==='fold' ? 1-age**4
+      : cue?.kind==='blink' ? Math.min(1,age*5) : 1;
     shadows.clear();
     for(const p of [actor,enemy]) shadows.ellipse(p.x,p.y,61,14).fill({color:0x010712,alpha:.68});
     el('caster').style.left=`${actor.x/11.2}%`;
