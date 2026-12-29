@@ -14,13 +14,14 @@ function face(c:Ink, points:Point[], fill:string, edge?:string) {
   c.fill();
   if (edge) {c.strokeStyle=edge; c.lineWidth=.054; c.stroke();}
 }
-export function block(c:Ink,x:number,z:number,w:number,d:number,y:number,h:number,top:string,side=walnut,end="#45363a") {
+function prism(c:Ink,x:number,z:number,w:number,d:number,y:number,h:number,top:string,side=walnut,end="#45363a") {
   const a=project(x,z,y+h), b=project(x+w,z,y+h);
   const f=project(x,z+d,y+h), g=project(x+w,z+d,y+h);
   face(c,[f,g,project(x+w,z+d,y),project(x,z+d,y)],side);
   face(c,[b,g,project(x+w,z+d,y),project(x+w,z,y)],end);
   face(c,[a,b,g,f],top);
 }
+export const block=prism;
 
 export function floor(c:Ink,color:string, selected:boolean, tiles:boolean) {
   block(c,-3,-3,6,6,-.55,.54,"#aa825b","#83644d","#503f3f");
@@ -33,7 +34,10 @@ export function floor(c:Ink,color:string, selected:boolean, tiles:boolean) {
 }
 
 export function furniture(c:Ink, item:Fitting, detail:boolean) {
-  const {x,z,kind}=item;
+  const {x,z,kind,widthScale=1}=item;
+  function block(ctx:Ink,left:number,back:number,w:number,d:number,y:number,h:number,top:string,side?:string) {
+    prism(ctx,x+(left-x)*widthScale,back,w*widthScale,d,y,h,top,side);
+  }
   if(kind==="Archive") {
     block(c,x-1,z-.3,2,.6,0,1.96,"#b47545","#48333a");
     if(detail) for(let j=0;j<4;j++) {
@@ -62,7 +66,7 @@ export function furniture(c:Ink, item:Fitting, detail:boolean) {
     if(item.lit) {
       block(c,x-.51,z-.14,.06,.06,.79,.39,brass,brass);
       block(c,x-.66,z-.29,.36,.36,1.12,.2,"#fffac5","#ffe7a8");
-      const [u,v]=project(x-.48,z-.11,1.21), glow=c.createRadialGradient(u,v,.03,u,v,1.6);
+      const [u,v]=project(x-.48*widthScale,z-.11,1.21), glow=c.createRadialGradient(u,v,.03,u,v,1.6);
       glow.addColorStop(0,"#ffefa3b8");glow.addColorStop(1,"#ffe49700");
       c.fillStyle=glow; c.fillRect(u-1.6,v-1.6,3.2,3.2);
     }

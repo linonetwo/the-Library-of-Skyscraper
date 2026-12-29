@@ -31,5 +31,11 @@ test("all four room uses produce distinct small layouts and native metre coordin
   assert.equal(new Set(plan.rooms.map(r=>r.fittings[0].kind)).size,4);
   assert.equal(plan.rooms[2].x,16);
   assert.equal(plan.rooms[3].fittings[0].lit,true);
+  for(const r of plan.rooms){
+    const f=r.fittings[0];
+    const width=(["Archive","SteamWall"].includes(f.kind)?2.08:1.6)*f.widthScale;
+    assert.ok(Math.abs(f.x)-width/2>=.5 && Math.abs(f.x)+width/2<=r.half);
+    assert.ok(Math.abs(f.z)-.4>=.5 && Math.abs(f.z)+.4<=r.half);
+  }
   assert.deepEqual(scene({rooms,links:[],floor:1},0).rooms.map(r=>r.fittings),[[],[],[],[]]);
 });
