@@ -1,6 +1,6 @@
 //! cargo run --example pcg_art_1229
 //! Set PCG_ART_CAPTURE=/tmp/pcg-art.png to save one frame and exit.
-//! ARENA_LAYOUT_FILE=layout.json replaces the demo with 6 m rooms, e.g.
+//! ARENA_LAYOUT_FILE=layout.json replaces the demo. Room half-width in metres defaults to 3.
 //! `{"rooms":[{"x":0,"z":0,"fittings":[{"kind":"WritingDesk","x":-1.65,"z":1.85,"lit":true}]}]}`
 use arena_native::pcg_art_1229::{Module, Module::*, ModuleKit};
 use bevy::{camera::ScalingMode, core_pipeline::tonemapping::Tonemapping, prelude::*};
@@ -15,6 +15,8 @@ struct Layout {
 struct Room {
     x: f32,
     z: f32,
+    #[serde(default)]
+    half: Option<u8>,
     fittings: Vec<Fitting>,
 }
 
@@ -42,6 +44,10 @@ fn module<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Module, D::Error> {
 }
 
 impl Room {
+    fn side(&self) -> usize {
+        2 * usize::from(self.half.unwrap_or(3))
+    }
+
     fn position(&self, f: &Fitting) -> Transform {
         Transform::from_xyz(self.x + f.x, 0., self.z + f.z)
     }
@@ -84,6 +90,7 @@ fn setup(
     let demo = [Room {
         x: 0.,
         z: 0.,
+        half: None,
         fittings: [
             (Archive, -2., -1.5),
             (SteamWall, 0., -1.5),
@@ -102,28 +109,30 @@ fn setup(
     let rooms = layout
         .as_ref()
         .map_or(demo.as_slice(), |l| l.rooms.as_slice());
-    let depth = if layout.is_some() { 6 } else { 4 };
     let mut lo = Vec3::splat(f32::INFINITY);
     let mut hi = -lo;
     let tile = meshes.add(Cuboid::new(0.99, 0.16, 0.99));
     let colors =
         ["d1bca8", "ccbbaf", "dfcfb9"].map(|s| materials.add(Color::from(Srgba::hex(s).unwrap())));
     for room in rooms {
+        let width = room.side();
+        let depth = if layout.is_some() { width } else { 4 };
         let center = Vec3::new(room.x, 0., room.z);
-        lo = lo.min(center);
-        hi = hi.max(center);
+        let extent = Vec3::new(width as f32, 0., depth as f32) * 0.5;
+        lo = lo.min(center - extent);
+        hi = hi.max(center + extent);
         for f in &room.fittings {
             kit.spawn_module(&mut c, f.kind, room.position(f), f.lit);
         }
-        for i in 0..6 {
+        for i in 0..width {
             for j in 0..depth {
                 c.spawn((
                     Mesh3d(tile.clone()),
                     MeshMaterial3d(colors[(i + j * 2) % 3].clone()),
                     Transform::from_xyz(
-                        room.x + i as f32 - 2.5,
+                        room.x + i as f32 + 0.5 - extent.x,
                         -0.08,
-                        room.z + j as f32 + 0.5 - depth as f32 / 2.,
+                        room.z + j as f32 + 0.5 - extent.z,
                     ),
                 ));
             }
@@ -133,7 +142,8 @@ fn setup(
     let focus = (lo + hi) * 0.5 + Vec3::Y * 0.95;
     let span = hi - lo;
     let height = if layout.is_some() {
-        (6.2 + span.x * 0.17 + span.z * 0.41).max(5.6 + span.x * 0.61 + span.z * 0.25)
+        // Project floor extents onto the camera's up/right axes; reserve space for tall shelves.
+        (2.9 + span.x * 0.17 + span.z * 0.41).max(0.5 + span.x * 0.61 + span.z * 0.25)
     } else {
         5.35
     };
