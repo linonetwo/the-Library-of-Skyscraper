@@ -2,6 +2,7 @@ import {useRef,useState} from "react";
 import {createRoot} from "react-dom/client";
 import {Dice5,Download,Redo2,Undo2} from "lucide-react";
 import {Viewport} from "./Viewport";
+import {home} from "./plan";
 import {download,useDraft} from "./useDraft";
 import {anchor, fittings, initial, scene, themes, zones, type Cell} from "./model";
 import {hallNames} from "./furniture";
@@ -11,6 +12,7 @@ function Editor(){
   const {draft,change,undo,repeat,load,map,error}=useDraft();
   const {seed,floor,center,radius,fill,recipe}=draft;
   const [selected,select]=useState<Cell>(center);
+  const [view,setView]=useState(home);
   const file=useRef<HTMLInputElement>(null);
   const active=map?.rooms.find(r=>r.x===selected.x && r.y===selected.y)??map?.rooms[Math.floor(map.rooms.length/2)];
   const move=(x:number,y:number)=>{
@@ -27,11 +29,11 @@ function Editor(){
         const f=e.currentTarget.files?.[0];if(f)void load(f);e.currentTarget.value="";
       }}/>
       <button onClick={()=>file.current?.click()}>导入</button>
-      <button className="primary" onClick={()=>download(`recipe-${seed}`,draft)}><Download size={16}/>配方</button>
+      <button className="primary" disabled={!map} onClick={()=>download(`recipe-${seed}`,draft)}><Download size={16}/>导出配方</button>
       <button disabled={!map} onClick={()=>map && download(`scene-${seed}-F${floor}`,scene(map,fill))}>导出场景</button>
     </header>
     <main>
-      {map && active && <Viewport map={map} active={active} fill={fill} select={select}
+      {map && active && <Viewport map={map} active={active} fill={fill} select={select} view={view} set={setView}
         focus={()=>move(active.x-center.x,active.y-center.y)}/>}
       {error?<output role="alert">{error}</output>:!map && <output>正在生成 {coordinates}…</output>}
     </main>
@@ -62,7 +64,7 @@ function Editor(){
           <select aria-label="预览范围" value={radius} onChange={e=>change({radius:+e.target.value})}>
             {[0,1,2,3,5,8].map(n=><option key={n} value={n}>{2*n+1} × {2*n+1}</option>)}
           </select>
-          <button onClick={()=>move(-center.x,-center.y)}>回原点</button>
+          <button onClick={()=>{move(-center.x,-center.y);setView(home)}}>回原点</button>
         </div>
         <div className="line" style={{marginTop:8}}>
           {[[0,-1],[1,0],[0,1],[-1,0]].map(([x,y],i)=>

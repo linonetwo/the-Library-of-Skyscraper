@@ -1,12 +1,11 @@
-import {useLayoutEffect, useRef, useState} from "react";
+import {useLayoutEffect, useRef} from "react";
 import {Locate, Minus, Plus} from "lucide-react";
-import {draw,home} from "./plan";
+import {draw,home,type View} from "./plan";
 import {zones, type Layout, type Room} from "./model";
 
-type Props={map:Layout; active:Room; fill:number; select:(r:Room)=>void; focus:()=>void};
-export function Viewport({map,active,fill,select,focus}:Props) {
+type Props={map:Layout; active:Room; fill:number; select:(r:Room)=>void; focus:()=>void; view:View; set:(v:View)=>void};
+export function Viewport({map,active,fill,select,focus,view,set}:Props) {
   const canvas=useRef<HTMLCanvasElement>(null);
-  const [view,set]=useState(home);
   const pick=useRef<((x:number,y:number)=>Room|undefined)|undefined>(undefined);
   const drag=useRef({x:0,y:0,view});
   useLayoutEffect(()=>{

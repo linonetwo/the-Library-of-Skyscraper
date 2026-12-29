@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {anchor,initial,request,scene,themes} from "../src/layout/model.ts";
+import {anchor,initial,readDraft,request,scene,themes} from "../src/layout/model.ts";
 
 test("the viewport overlaps a row when moving west and keeps the same recipe",()=>{
   const left=request({...initial,center:{x:-4,y:0}});
@@ -9,11 +9,21 @@ test("the viewport overlaps a row when moving west and keeps the same recipe",()
   assert.deepEqual(left.recipe,initial.recipe);
 });
 test("the same location can be pinned independently on different floors",()=>{
-  const here={x:0,y:0};
+  const here={x:0,y:0,floorHalfSize:2};
   const first=anchor({...initial,floor:1},here,"energy");
   const second=anchor(first,here,"habitat");
   assert.deepEqual(second.recipe.fixed.map(a=>a.kind),["library","habitat"]);
+  assert.equal(second.recipe.fixed[1].floorHalfSize,2);
   assert.deepEqual(anchor(second,here).recipe,initial.recipe);
+});
+test("an omitted floor means F0; only editor recipes are editable",()=>{
+  const draft=structuredClone(initial);
+  delete draft.recipe.fixed[0].floor;
+  assert.equal(anchor(draft,draft.recipe.fixed[0]).recipe.fixed.length,0);
+  assert.deepEqual(readDraft(JSON.stringify(draft)),draft);
+  delete draft.recipe.kinds;
+  assert.throws(()=>readDraft(JSON.stringify(draft)));
+  assert.throws(()=>readDraft("{"));
 });
 test("all four room uses produce distinct small layouts and native metre coordinates",()=>{
   const rooms=Object.keys(themes).map((kind,x)=>({id:String(x),x,y:0,kind,center:{x:x*8,y:0},floorHalfSize:2}));

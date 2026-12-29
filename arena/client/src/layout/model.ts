@@ -1,4 +1,5 @@
 import { furnish, type Hall } from "./furniture.ts";
+import defaultRecipe from "../../../shared/pcg-default.json" with {type:"json"};
 
 export type Cell = {x:number; y:number};
 export type Anchor = Cell & {kind:string; floor:number; floorHalfSize:number};
@@ -14,7 +15,7 @@ export const zones = {
   explore:{label:"探索",color:"#869cc6"},
 };
 export const initial:Draft = {
-  recipe:{version:1, fixed:[{x:0,y:0,kind:"library",floor:0,floorHalfSize:3}],startRadius:1,kinds:Object.keys(themes)},
+  recipe:defaultRecipe as Recipe,
   seed:1229, floor:0, center:{x:0,y:0}, radius:2, fill:4,
 };
 export function request({recipe,seed,floor,center,radius}:Draft){
@@ -22,9 +23,18 @@ export function request({recipe,seed,floor,center,radius}:Draft){
 }
 export function anchor(d:Draft, room:Room, kind?:string):Draft {
   const {x,y}=room, {floor,recipe}=d;
-  const fixed=recipe.fixed.filter(r=>r.floor!==floor || r.x!==x || r.y!==y);
-  if(kind) fixed.push({x,y,floor,kind,floorHalfSize:3});
+  const fixed=recipe.fixed.filter(r=>(r.floor??0)!==floor || r.x!==x || r.y!==y);
+  if(kind) fixed.push({x,y,floor,kind,floorHalfSize:room.floorHalfSize});
   return {...d,recipe:{...recipe,fixed}};
+}
+export function readDraft(text:string):Draft {
+  const {recipe,center,radius,seed,floor,fill}=JSON.parse(text);
+  const integers=[center.x,center.y,radius,seed,floor,fill,recipe.startRadius];
+  const uses=[...recipe.kinds,...recipe.fixed.map((r:Anchor)=>r.kind)];
+  if(recipe.version!==1 || !Array.isArray(recipe.kinds) || !recipe.kinds.length ||
+    !uses.every(kind=>Object.hasOwn(themes,kind)) || !integers.every(Number.isInteger) ||
+    ![0,1,2,3,5,8].includes(radius) || fill<0 || fill>4) throw Error("请选择当前版本的书库配方");
+  return {recipe,center,radius,seed,floor,fill};
 }
 export function fittings(r:Room,fill:number){
   return furnish(themes[r.kind]??"reading",fill,!!((r.x+r.y)&1),r.floorHalfSize);
