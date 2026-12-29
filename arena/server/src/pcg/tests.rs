@@ -11,6 +11,24 @@ fn request() -> Request {
 }
 
 #[test]
+fn shared_editor_defaults_generate_all_four_kinds() {
+    let mut input = request();
+    input.recipe = serde_json::from_str(include_str!("../../../shared/pcg-default.json")).unwrap();
+    input.bounds.width = 64;
+    let map = input.generate().unwrap();
+    assert_eq!(map.rooms[0].zone, "fixed");
+    assert_eq!(map.rooms[0].kind, "library");
+    let generated: std::collections::BTreeSet<_> = map.rooms[1..]
+        .iter()
+        .map(|room| room.kind.as_str())
+        .collect();
+    assert_eq!(
+        generated,
+        ["library", "energy", "habitat", "reading"].into()
+    );
+}
+
+#[test]
 fn editor_vector_and_seed_roundtrip() {
     let input = request();
     let mut replay: Request = serde_json::from_value(to_value(&input).unwrap()).unwrap();

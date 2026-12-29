@@ -1,11 +1,8 @@
-/** Editor client; generation and validation live in arena/server/src/pcg.rs. */
+import defaults from './pcg-default.json' with { type: 'json' };
+
+/** Return an editable copy without mutating the editor's shared JSON import. */
 export function defaultPcgRecipe() {
-  return {
-    version: 1,
-    fixed: [{ x: 0, y: 0, kind: 'library', floorHalfSize: 3 }],
-    startRadius: 1,
-    kinds: ['library', 'energy', 'farm', 'habitat'],
-  };
+  return structuredClone(defaults);
 }
 
 /** World metres -> screen pixels before camera pan and zoom. */

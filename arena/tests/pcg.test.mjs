@@ -6,12 +6,26 @@ import { mkdtemp, rmdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import defaults from '../shared/pcg-default.json' with { type: 'json' };
 import { defaultPcgRecipe, generatePcg, projectIso } from '../shared/pcg.mjs';
 
-test('editor defaults are independent; tower projection uses world metres', () => {
+test('editor JSON and helper agree on ordered defaults and isolate edits', () => {
+  assert.deepEqual(defaults, {
+    version: 1,
+    fixed: [{ floor: 0, x: 0, y: 0, kind: 'library', floorHalfSize: 3 }],
+    startRadius: 1,
+    kinds: ['library', 'energy', 'habitat', 'reading'],
+  });
   const first = defaultPcgRecipe();
+  assert.deepEqual(first, defaults);
   first.fixed[0].kind = 'other';
-  assert.equal(defaultPcgRecipe().fixed[0].kind, 'library');
+  first.kinds.reverse();
+  assert.equal(defaults.fixed[0].kind, 'library');
+  assert.equal(defaults.kinds[0], 'library');
+  assert.deepEqual(defaultPcgRecipe(), defaults);
+});
+
+test('tower projection uses world metres', () => {
   assert.deepEqual(projectIso({ x: 11, y: 12 }), { x: -64, y: 736 });
   assert.equal(projectIso({ x: 0, y: 0, z: 4 }).y, -313.536);
 });
