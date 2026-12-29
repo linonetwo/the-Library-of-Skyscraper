@@ -1,5 +1,5 @@
 created: 20261227083900000
-modified: 20261229094700000
+modified: 20261229154300000
 title: $:/arena/reader/style
 tags: $:/tags/Stylesheet
 type: text/css
@@ -23,6 +23,11 @@ type: text/css
 .arena-reader .ar-premise span { white-space:pre-wrap; overflow-wrap:anywhere; }
 .arena-reader details { scroll-margin-top:8em; }
 .arena-reader summary { cursor:pointer; padding:1em 0; font-weight:600; }
+.arena-reader .ar-names { scroll-margin-top:7em; padding:1em; background:#789e9217; border-radius:8px; }
+.arena-reader .ar-names label { display:block; margin-bottom:1.2em; }
+.arena-reader .ar-names textarea { margin-top:.4em; min-height:3em; }
+.arena-reader .ar-names summary { overflow-wrap:anywhere; }
+.arena-reader .ar-names button { margin:.5em .5em 0 0; }
 .arena-reader section p { margin: .45em 0 .7em; }
 .arena-reader section a { display: inline-block; font-size: .9em; margin-bottom: .6em; }
 .arena-reader textarea { width: 100%; display: block; min-height: 6em; padding: .7em; box-sizing: border-box; border: 1px solid #879b9899; background: #f8faf6; color: #1c3235; font: inherit; border-radius: 5px; resize: vertical; }

@@ -1,5 +1,5 @@
 created: 20261227083900000
-modified: 20261229110600000
+modified: 20261229154300000
 title: $:/arena/reader/widget.js
 type: application/javascript
 module-type: widget
@@ -45,6 +45,7 @@ class Reader extends Widget {
       return b;
     };
     const fields = [];
+    let names;
     const byId = new Map();
     const links = [];
     const appendix = doc.createElement("details");
@@ -75,9 +76,9 @@ class Reader extends Widget {
     );
     const markdown = () => ["# 通天书苑：竞技场 · v0.8 讨论意见", ...entries().map(
       e => `## ${e.id} · ${e.section}｜${e.question}\n\n${e.reference ? "依据：《"+e.reference+"》" : "上版留存"}\n\n${e.premises.map(p=>`前提 ${p.id}：${p.answer.trim()||"待讨论 · "+p.question}\n\n`).join("")}背景：${e.proposal}\n\n我的意见：\n${e.answer}`
-    )].join("\n\n");
+    ), ...names.markdown()].join("\n\n");
     const download = json => {
-      const body = json ? JSON.stringify({version:3, milestone:"v0.8", answers:entries()}, null, 2) : markdown();
+      const body = json ? JSON.stringify({version:4, milestone:"v0.8", answers:entries(), histories:names.entries()}, null, 2) : markdown();
       const a = doc.createElement("a");
       a.href = win.URL.createObjectURL(new win.Blob([body], {type:json?"application/json":"text/markdown;charset=utf-8"}));
       a.download = `竞技场讨论意见-v0.8.${json?"json":"md"}`;
@@ -141,6 +142,11 @@ class Reader extends Widget {
           win.localStorage.setItem(prefix + id, box.value);
           update();
         };
+      }
+      if (byId.has("Y5") && !names) {
+        names = require("$:/arena/reader/names.js").mount(root,win.localStorage,add,button);
+        const ledger=root.querySelector(".ar-names");
+        button(nav,"称呼沿革",()=>ledger.scrollIntoView({block:"start"}));
       }
     }
     update();
