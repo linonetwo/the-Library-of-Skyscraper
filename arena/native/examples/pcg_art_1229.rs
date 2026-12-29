@@ -142,6 +142,15 @@ fn setup(
     let focus = (lo + hi) * 0.5 + Vec3::Y * 0.95;
     let span = hi - lo;
     let height = if layout.is_some() {
+        // Front-row fittings may sit beyond every room light.
+        c.spawn((
+            DirectionalLight {
+                color: Color::srgb_u8(218, 226, 255),
+                illuminance: 16.,
+                ..default()
+            },
+            Transform::from_xyz(0.4, 0.3, 1.).looking_at(Vec3::ZERO, Vec3::Y),
+        ));
         // Project floor extents onto the camera's up/right axes; reserve space for tall shelves.
         (2.9 + span.x * 0.17 + span.z * 0.41).max(0.5 + span.x * 0.61 + span.z * 0.25)
     } else {
