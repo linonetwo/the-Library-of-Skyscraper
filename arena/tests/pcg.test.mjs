@@ -58,5 +58,32 @@ test('editor fetch against arena authority', { skip: !binary, timeout: 15000 }, 
   const map = await generatePcg(recipe, options);
   assert.deepEqual(map.rooms.map(r => r.zone), ['explore', 'start', 'fixed', 'start', 'explore']);
   assert.equal(map.links.length, 4);
+  assert.ok(!('route' in map));
+  const from = map.rooms[0].id;
+  const to = map.rooms.at(-1).id;
+  const walked = await generatePcg(recipe, { ...options, from, to });
+  assert.deepEqual(walked, { ...map, route: map.rooms.map(r => r.id) });
+  const missing = await generatePcg(recipe, { ...options, from, to: 'outside&to=bad' });
+  assert.deepEqual(missing, { ...map, route: null });
+  const partial = await request(`${origin}/api/pcg/generate?from=${from}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...options, recipe }),
+  });
+  assert.deepEqual(await partial.json(), map);
+  const maze = { ...recipe, extraLinksPct: 0 };
+  const corner = await generatePcg(maze, {
+    ...options, floor: 1, bounds: { x: -2, y: -2, width: 5, height: 5 },
+    from: 'pcg:F1:-2:2', to: 'pcg:F1:0:0',
+  });
+  assert.equal(corner.links.length, 24);
+  assert.equal(corner.route.length, 5);
+  const cropped = { ...options, bounds: { x: 1, y: 1, width: 10, height: 1 },
+    from: 'pcg:1:1', to: 'pcg:10:1' };
+  const disconnected = await generatePcg(maze, cropped);
+  assert.equal(disconnected.route, null);
+  const full = await generatePcg(recipe, cropped);
+  assert.equal(full.route.length, 10);
+  assert.deepEqual(await generatePcg({ ...recipe, extraLinksPct: 100 }, cropped), full);
+  await assert.rejects(generatePcg({ ...recipe, extraLinksPct: 101 }, options), /extraLinksPct/);
   await assert.rejects(generatePcg({ ...recipe, kinds: [] }, options), /kinds/);
 });

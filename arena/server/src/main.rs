@@ -26,12 +26,37 @@ mod script_worker;
 mod store;
 use store::{Error, Store, error};
 
-async fn generate_pcg(Json(input): Json<pcg::Request>) -> Result<Json<pcg::Map>, Error> {
-    tokio::task::spawn_blocking(move || input.generate())
-        .await
-        .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "PCG worker failed"))?
-        .map(Json)
-        .map_err(|message| error(StatusCode::BAD_REQUEST, message))
+#[derive(Deserialize)]
+struct PcgQuery {
+    from: Option<String>,
+    to: Option<String>,
+}
+
+#[derive(Serialize)]
+struct PcgPreview {
+    #[serde(flatten)]
+    map: pcg::Map,
+    // Omitted when not requested, null when there is no route in this window.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    route: Option<Option<Vec<String>>>,
+}
+
+async fn generate_pcg(
+    Query(query): Query<PcgQuery>,
+    Json(input): Json<pcg::Request>,
+) -> Result<Json<PcgPreview>, Error> {
+    tokio::task::spawn_blocking(move || {
+        let map = input.generate()?;
+        let route = query
+            .from
+            .zip(query.to)
+            .map(|(from, to)| map.route(&from, &to).ok());
+        Ok(PcgPreview { map, route })
+    })
+    .await
+    .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "PCG worker failed"))?
+    .map(Json)
+    .map_err(|message| error(StatusCode::BAD_REQUEST, message))
 }
 
 #[derive(Deserialize)]

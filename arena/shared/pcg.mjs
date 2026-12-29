@@ -11,8 +11,9 @@ export function projectIso({ x, y, z = 0 }) {
 }
 
 /** bounds is a half-open room rectangle; seed is uint32 or 16 hex digits. */
-export async function generatePcg(recipe, { seed, bounds, floor = 0, signal }) {
-  const response = await fetch('/api/pcg/generate', {
+export async function generatePcg(recipe, { seed, bounds, floor = 0, from, to, signal }) {
+  const query = from != null && to != null ? `?${new URLSearchParams({ from, to })}` : '';
+  const response = await fetch(`/api/pcg/generate${query}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ recipe, seed, bounds, floor }),

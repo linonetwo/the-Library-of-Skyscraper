@@ -49,6 +49,16 @@ pub struct Recipe {
     pub fixed: Vec<Fixed>,
     pub start_radius: u32,
     pub kinds: Vec<String>,
+    #[serde(default = "full_grid", skip_serializing_if = "is_full_grid")]
+    pub extra_links_pct: u8,
+}
+
+fn full_grid() -> u8 {
+    100
+}
+
+fn is_full_grid(pct: &u8) -> bool {
+    *pct == full_grid()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -125,6 +135,27 @@ fn valid_kind(kind: &str) -> bool {
     !kind.trim().is_empty() && kind.len() <= 64 && !kind.chars().any(char::is_control)
 }
 
+// An undirected grid edge has exactly one endpoint farther from the origin.
+// Its floor-qualified coordinate ID and the axis uniquely name the edge,
+// independent of which endpoint was visited first or which window contains it.
+fn keep_road(seed: &str, a: &Room, b: &Room, pct: u8) -> bool {
+    if pct == 100 {
+        return true;
+    }
+    let distance = |r: &Room| r.x.abs() + r.y.abs();
+    let child = if distance(a) > distance(b) { a } else { b };
+    let along_x = a.x != b.x;
+    // On either axis the only inward edge is mandatory. Else both inward
+    // candidates consult the same axis draw, even if one is outside the window.
+    let parent_along_x =
+        child.y == 0 || (child.x != 0 && sample(seed, &child.id, "parent-axis", 2) == 0);
+    if along_x == parent_along_x {
+        return true;
+    }
+    let stream = if along_x { "extra-x" } else { "extra-y" };
+    pct != 0 && sample(seed, &child.id, stream, 100) < usize::from(pct)
+}
+
 impl Request {
     pub fn generate(&self) -> Result<Map, &'static str> {
         let seed = match &self.seed {
@@ -135,6 +166,9 @@ impl Request {
             _ => return Err("seed must be uint32 or 16 hex digits"),
         };
         let recipe = &self.recipe;
+        if recipe.extra_links_pct > 100 {
+            return Err("extraLinksPct must be an integer in 0..100");
+        }
         if recipe.version != 1 || recipe.start_radius > LIMIT as u32 || self.floor > 5 {
             return Err("expected version 1, startRadius <= 100000 and floor 0..5");
         }
@@ -209,6 +243,9 @@ impl Request {
         let width = usize::from(b.width);
         for (i, room) in rooms.iter().enumerate() {
             let mut connect = |other: &Room| {
+                if !keep_road(&seed, room, other, recipe.extra_links_pct) {
+                    return;
+                }
                 links.push(Link {
                     from: room.id.clone(),
                     to: other.id.clone(),
