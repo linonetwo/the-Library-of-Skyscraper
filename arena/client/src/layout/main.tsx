@@ -3,6 +3,7 @@ import {createRoot} from "react-dom/client";
 import {Dice5,Download,Redo2,Undo2} from "lucide-react";
 import {Viewport} from "./Viewport";
 import {home} from "./plan";
+import {useWalk} from "./Walk";
 import {download,useDraft} from "./useDraft";
 import {anchor, fittings, initial, scene, themes, zones, type Cell} from "./model";
 import {hallNames} from "./furniture";
@@ -15,6 +16,7 @@ function Editor(){
   const [view,setView]=useState(home);
   const file=useRef<HTMLInputElement>(null);
   const active=map?.rooms.find(r=>r.x===selected.x && r.y===selected.y)??map?.rooms[Math.floor(map.rooms.length/2)];
+  const walk=useWalk(draft,map,active);
   const move=(x:number,y:number)=>{
     const next={x:center.x+x,y:center.y+y};
     change({center:next});select(next);
@@ -33,8 +35,12 @@ function Editor(){
       <button disabled={!map} onClick={()=>map && download(`scene-${seed}-F${floor}`,scene(map,fill))}>导出场景</button>
     </header>
     <main>
-      {map && active && <Viewport map={map} active={active} fill={fill} select={select} view={view} set={setView}
+      {map && active && <Viewport map={map} active={active} fill={fill} select={select} view={view} set={setView} path={walk.path}
         focus={()=>move(active.x-center.x,active.y-center.y)}/>}
+      {map && <div className="route">
+        <button onClick={()=>walk.start(active?.id)}>{walk.origin?"重选起点":"从选中房间试走"}</button>
+        {walk.origin && <><span>{walk.hint}</span><button onClick={()=>walk.start(undefined)}>结束</button></>}
+      </div>}
       {error?<output role="alert">{error}</output>:!map && <output>正在生成 {coordinates}…</output>}
     </main>
     <aside>
@@ -53,6 +59,9 @@ function Editor(){
             {hallNames[themes[k]]}</button>;
         })}</div>
         <label>房内模块上限 <b>{fill}</b><input type="range" min="0" max="4" value={fill} onChange={e=>change({fill:+e.target.value})}/></label>
+        <label>额外桥廊 <b>{recipe.extraLinksPct??100}%</b>
+          <input type="range" aria-label="额外桥廊" min="0" max="100" step="5" value={recipe.extraLinksPct??100}
+            onChange={e=>change({recipe:{...recipe,extraLinksPct:+e.target.value}})}/></label>
         <p>固定房间随配方保留。其余房间从选中的用途生成，外围按坐标展开。</p>
       </section>
       <section>

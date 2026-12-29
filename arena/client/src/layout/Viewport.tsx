@@ -3,19 +3,19 @@ import {Locate, Minus, Plus} from "lucide-react";
 import {draw,home,type View} from "./plan";
 import {zones, type Layout, type Room} from "./model";
 
-type Props={map:Layout; active:Room; fill:number; select:(r:Room)=>void; focus:()=>void; view:View; set:(v:View)=>void};
-export function Viewport({map,active,fill,select,focus,view,set}:Props) {
+type Props={map:Layout; active:Room; fill:number; select:(r:Room)=>void; focus:()=>void; view:View; set:(v:View)=>void; path:string[]};
+export function Viewport({map,active,fill,select,focus,view,set,path}:Props) {
   const canvas=useRef<HTMLCanvasElement>(null);
   const pick=useRef<((x:number,y:number)=>Room|undefined)|undefined>(undefined);
   const drag=useRef({x:0,y:0,view});
   useLayoutEffect(()=>{
     const node=canvas.current!;
-    const render=()=>{pick.current=draw(node,map,view,active.id,fill);};
+    const render=()=>{pick.current=draw(node,map,view,active.id,fill,path);};
     const observer=new ResizeObserver(render);
     observer.observe(node);
     render();
     return ()=>observer.disconnect();
-  },[map,view,active,fill]);
+  },[map,view,active,fill,path]);
   function zoom(multiplier:number){
     const zoom=Math.max(.5,Math.min(6,view.zoom*multiplier));
     set({zoom,panX:view.panX*zoom/view.zoom,panY:view.panY*zoom/view.zoom});

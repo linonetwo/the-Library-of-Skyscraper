@@ -3,7 +3,7 @@ import {fittings, zones, type Layout, type Cell, type Room} from "./model";
 
 export type View = {panX:number;panY:number;zoom:number};
 export const home:View={panX:0,panY:0,zoom:1};
-export function draw(canvas:HTMLCanvasElement,layout:Layout,view:View,focus:string,fill:number){
+export function draw(canvas:HTMLCanvasElement,layout:Layout,view:View,focus:string,fill:number,path:string[]){
   const c=canvas.getContext("2d")!, {clientWidth:w,clientHeight:h}=canvas;
   const ratio=Math.min(devicePixelRatio,2);
   canvas.width=w*ratio; canvas.height=h*ratio;
@@ -42,6 +42,18 @@ export function draw(canvas:HTMLCanvasElement,layout:Layout,view:View,focus:stri
       c.beginPath(); c.moveTo(0,-3*size); c.lineTo(6*size,0); c.lineTo(0,3*size); c.lineTo(-6*size,0); c.closePath(); c.stroke();
     }
     c.restore();
+  }
+  if(path.length){
+    const centers=new Map(hits.map(h=>[h.r.id,h]));
+    const steps=path.flatMap(id=>centers.get(id)??[]);
+    c.beginPath(); c.lineJoin="round";
+    for(const {x,y} of steps)c.lineTo(x,y);
+    c.strokeStyle="#114455";c.lineWidth=6/scale;c.stroke();
+    c.strokeStyle="#89fff0";c.lineWidth=3/scale;c.stroke();
+    for(const {x,y} of steps){
+      c.beginPath();c.arc(x,y,4/scale,0,2*Math.PI);
+      c.fillStyle="#fff6c5";c.fill();c.lineWidth=1.5/scale;c.strokeStyle="#114455";c.stroke();
+    }
   }
   return (clientX:number,clientY:number)=>{
     const box=canvas.getBoundingClientRect();

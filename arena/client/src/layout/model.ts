@@ -3,7 +3,7 @@ import defaultRecipe from "../../../shared/pcg-default.json" with {type:"json"};
 
 export type Cell = {x:number; y:number};
 export type Anchor = Cell & {kind:string; floor:number; floorHalfSize:number};
-export type Recipe = {version:1; fixed:Anchor[]; startRadius:number; kinds:string[]};
+export type Recipe = {version:1; fixed:Anchor[]; startRadius:number; kinds:string[]; extraLinksPct?:number};
 export type Room = Omit<Anchor,"floor"> & {id:string; center:Cell; zone:"fixed"|"start"|"explore"};
 export type Layout = {floor:number; rooms:Room[]; links:{from:string; to:string; points:Cell[]}[]};
 export type Draft = {recipe:Recipe; seed:number; floor:number; center:Cell; radius:number; fill:number};
