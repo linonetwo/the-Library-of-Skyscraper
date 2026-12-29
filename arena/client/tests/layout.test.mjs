@@ -1,0 +1,25 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {anchor,initial,request,scene,themes} from "../src/layout/model.ts";
+
+test("the viewport overlaps a row when moving west and keeps the same recipe",()=>{
+  const left=request({...initial,center:{x:-4,y:0}});
+  assert.deepEqual(left.bounds,{x:-6,y:-2,width:5,height:5});
+  assert.equal(left.bounds.x+left.bounds.width-1,request(initial).bounds.x);
+  assert.deepEqual(left.recipe,initial.recipe);
+});
+test("the same location can be pinned independently on different floors",()=>{
+  const here={x:0,y:0};
+  const first=anchor({...initial,floor:1},here,"energy");
+  const second=anchor(first,here,"habitat");
+  assert.deepEqual(second.recipe.fixed.map(a=>a.kind),["library","habitat"]);
+  assert.deepEqual(anchor(second,here).recipe,initial.recipe);
+});
+test("all four room uses produce distinct small layouts and native metre coordinates",()=>{
+  const rooms=Object.keys(themes).map((kind,x)=>({id:String(x),x,y:0,kind,center:{x:x*8,y:0},floorHalfSize:2}));
+  const plan=scene({rooms,floor:1,links:[]},4);
+  assert.equal(new Set(plan.rooms.map(r=>r.fittings[0].kind)).size,4);
+  assert.equal(plan.rooms[2].x,16);
+  assert.equal(plan.rooms[3].fittings[0].lit,true);
+  assert.deepEqual(scene({rooms,links:[],floor:1},0).rooms.map(r=>r.fittings),[[],[],[],[]]);
+});
