@@ -146,8 +146,15 @@ fn section(level: i32, x: i32, z: i32) -> bool {
     match level {
         0 => true,
         1 => z < 8,
-        _ => z < 6 && (x < 8 || z < -6 || x >= 12),
+        // Expose the west flight from above and section the camera-facing east wall.
+        _ => z < -5 || (z < 6 && (x < -16 || (10..15).contains(&x))),
     }
+}
+
+fn shown(p: Vec3) -> bool {
+    let level = (p.y / STOREY) as i32;
+    let (x, z) = (p.x.floor() as i32, p.z.floor() as i32);
+    floor_at(level, x, z) && section(level, x, z)
 }
 
 #[test]
@@ -175,6 +182,9 @@ fn atrium_and_crossings() {
 
 impl Hall<'_, '_, '_> {
     fn fitting(&mut self, kind: Module, p: Vec3, angle: f32) {
+        if !shown(p) {
+            return;
+        }
         self.kit.spawn_module(
             self.c,
             kind,
@@ -183,7 +193,11 @@ impl Hall<'_, '_, '_> {
         );
     }
     fn lantern(&mut self, p: Vec3) {
+        if !shown(p) {
+            return;
+        }
         let cool = p.z > 4. && p.z < 10. || p.z == -7.;
+        let extension = if cool { 1.35 } else { 0.65 };
         let shadow = if self.close {
             p.x.abs() < 7. && p.z > 0. && p.z < 10.
         } else {
@@ -199,11 +213,22 @@ impl Hall<'_, '_, '_> {
             (2.83, 0.32, 0.12, Deep),
             (2.98, 0.1, 0.2, Brass),
         ] {
-            self.brick(f, p + Vec3::Y * h, [w, d, w]);
+            let (h, d) = if h == 1.15 {
+                (h + extension / 2., d + extension)
+            } else if h >= 2. {
+                (h + extension, d)
+            } else {
+                (h, d)
+            };
+            self.fixture(f, p + Vec3::Y * h, [w, d, w]);
         }
         for x in [-0.17, 0.17] {
             for z in [-0.17, 0.17] {
-                self.brick(Deep, p + Vec3::new(x, 2.36, z), [0.03, 0.62, 0.03]);
+                self.fixture(
+                    Deep,
+                    p + Vec3::new(x, 2.36 + extension, z),
+                    [0.03, 0.62, 0.03],
+                );
             }
         }
         self.c.spawn((
@@ -213,12 +238,21 @@ impl Hall<'_, '_, '_> {
                 } else {
                     Color::srgb_u8(255, 193, 124)
                 },
-                intensity: if cool { 3200. } else { 2550. },
-                range: 9.,
+                intensity: if cool { 4400. } else { 2950. },
+                range: 10.,
                 shadows_enabled: shadow,
                 ..default()
             },
-            Transform::from_translation(p + Vec3::Y * 2.36),
+            Transform::from_translation(p + Vec3::Y * (2.36 + extension)),
+        ));
+    }
+    // The point represents the whole luminous volume, not a pinhole inside the cage.
+    fn fixture(&mut self, f: Finish, p: Vec3, size: [f32; 3]) {
+        self.c.spawn((
+            Mesh3d(self.cube.clone()),
+            MeshMaterial3d(self.paint[f as usize].clone()),
+            Transform::from_translation(p).with_scale(size.into()),
+            bevy::light::NotShadowCaster,
         ));
     }
     fn furnish(&mut self, level: i32) {
@@ -258,7 +292,10 @@ impl Hall<'_, '_, '_> {
                 (3., -11.),
             ] {
                 let base = at(x, z);
-                self.brick(Deep, base + Vec3::Y * 2.5, [0.58, 5., 0.58]);
+                if !shown(base + Vec3::Y * STOREY) {
+                    continue;
+                }
+                self.brick(Deep, base + Vec3::Y * 2.4, [0.58, 4.8, 0.58]);
                 for (h, w, thickness, f) in [
                     (0.25, 0.9, 0.48, Teal),
                     (0.54, 0.78, 0.1, Brass),
@@ -325,16 +362,13 @@ impl Hall<'_, '_, '_> {
         }
     }
     fn part(&mut self, f: Finish, p: Vec3, size: Vec3, rot: Quat) {
-        let mut entity = self.c.spawn((
+        self.c.spawn((
             Mesh3d(self.cube.clone()),
             MeshMaterial3d(self.paint[f as usize].clone()),
             Transform::from_translation(p)
                 .with_scale(size)
                 .with_rotation(rot),
         ));
-        if matches!(f, Light) {
-            entity.insert(bevy::light::NotShadowCaster);
-        }
     }
     fn brick(&mut self, f: Finish, p: Vec3, size: [f32; 3]) {
         self.part(f, p, size.into(), Quat::IDENTITY);
