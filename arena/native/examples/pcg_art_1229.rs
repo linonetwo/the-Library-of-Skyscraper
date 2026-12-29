@@ -33,6 +33,8 @@ struct Fitting {
     z: f32,
     #[serde(default)]
     lit: bool,
+    #[serde(rename = "widthScale")]
+    width_scale: Option<f32>,
 }
 
 fn module<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Module, D::Error> {
@@ -54,7 +56,11 @@ impl Room {
     }
 
     fn position(&self, f: &Fitting) -> Transform {
-        Transform::from_xyz(self.x + f.x, 0., self.z + f.z)
+        Transform::from_xyz(self.x + f.x, 0., self.z + f.z).with_scale(Vec3::new(
+            f.width_scale.unwrap_or(1.),
+            1.,
+            1.,
+        ))
     }
 }
 
@@ -108,6 +114,7 @@ fn setup(
             x,
             z,
             lit: true,
+            width_scale: None,
         })
         .into(),
     }];
@@ -197,10 +204,28 @@ fn editor_offsets_are_local() {
     let f = &room.fittings[0];
     assert_eq!(f.kind, WritingDesk);
     assert!(f.lit);
+    assert_eq!(room.position(f).scale, Vec3::ONE);
     assert!(
         room.position(f)
             .translation
             .abs_diff_eq(Vec3::new(4.35, 0., -4.15), 0.0001)
+    );
+}
+
+#[test]
+fn narrow_fitting_scales_only_local_width() {
+    let room: Room = serde_json::from_str(
+        r#"{
+        "x":8,"z":-8,"half":2,
+        "fittings":[{"kind":"Archive","x":-0.97,"z":-1.58,"widthScale":0.66}]
+    }"#,
+    )
+    .unwrap();
+    let pose = room.position(&room.fittings[0]);
+    assert_eq!(pose.scale, Vec3::new(0.66, 1., 1.));
+    assert!(
+        pose.translation
+            .abs_diff_eq(Vec3::new(7.03, 0., -9.58), 0.0001)
     );
 }
 
