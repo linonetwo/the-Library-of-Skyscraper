@@ -3,7 +3,33 @@ const assert = require("node:assert/strict");
 const http = require("node:http");
 const { EventEmitter, once } = require("node:events");
 const { spawn } = require("node:child_process");
-const { waitReady, stopChild } = require("./server.cjs");
+const { waitReady, stopChild, uiState, track, drain } = require("./server.cjs");
+
+test("palette saves do not restart the wiki; actual palette definitions still reload", () => {
+  for (const name of ["$:/palette", "$__palette", "$__StoryList", "$:/state/sidebar"]) {
+    assert.equal(uiState.test(name), true, name);
+  }
+  for (const name of ["$:/palettes/Vanilla", "$__palettes_Vanilla", "竞技场读本问题"]) {
+    assert.equal(uiState.test(name), false, name);
+  }
+});
+
+test("a replacement can accept traffic while the old download finishes", async () => {
+  const previous=child(), current=child();
+  const page=new EventEmitter(), save=new EventEmitter(), fresh=new EventEmitter();
+  track(previous,page);
+  track(previous,save);
+  const retiring=drain(previous).then(()=>stopChild(previous));
+  track(current,fresh);
+  save.emit("close");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(previous.signalCode,null);
+  page.emit("close");
+  await retiring;
+  assert.equal(previous.signalCode,"SIGTERM");
+  assert.equal(current.signalCode,null);
+  fresh.emit("close");
+});
 
 function child() {
   const proc = new EventEmitter();

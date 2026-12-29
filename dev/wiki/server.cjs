@@ -6,15 +6,16 @@ const { spawn } = require("node:child_process");
 const wiki = path.resolve(__dirname, "../../wiki");
 const clients = new Set();
 const uiState =
-  /^(?:\$:\/(?:StoryList|HistoryList|state\/|temp\/)|\$__?(?:StoryList|HistoryList|state_|temp_))/;
+  /^(?:\$:\/(?:StoryList|HistoryList|palette$|state\/|temp\/)|\$__?(?:StoryList|HistoryList|palette$|state_|temp_))/;
 let child,
-  ready = false,
+  candidate,
+  port = 3001,
   timer,
   restarting = false,
   pending = false,
   stopping = false,
   readiness;
-let revision = 0;
+let revision = Date.now();
 const script = `<script>(()=>{let rev;const e=new EventSource('/__wiki_events');e.onmessage=m=>{const n=JSON.parse(m.data);if(rev!==undefined&&rev!==n){try{sessionStorage.setItem('wiki-open-story',JSON.stringify($tw.wiki.getTiddlerList('$:/StoryList')))}catch(_){}location.reload()}rev=n};const t=setInterval(()=>{if(window.$tw&&$tw.boot&&$tw.rootWidget&&$tw.wiki){clearInterval(t);const s=sessionStorage.getItem('wiki-open-story');if(s){sessionStorage.removeItem('wiki-open-story');$tw.wiki.addTiddler({title:'$:/StoryList',list:JSON.parse(s)})}}},100)})()</script>`;
 function announce() {
   for (const res of clients) res.write(`data: ${JSON.stringify(revision)}\n\n`);
@@ -90,11 +91,9 @@ async function restart() {
     return;
   }
   restarting = true;
-  ready = false;
   try {
-    await stopChild(child);
-    if (stopping) return;
-    child = spawn(
+    const nextPort = child && port === 3001 ? 3002 : 3001;
+    candidate = spawn(
       process.execPath,
       [
         path.join(__dirname, "node_modules/tiddlywiki/tiddlywiki.js"),
@@ -103,32 +102,41 @@ async function restart() {
         wiki,
         "--listen",
         "host=127.0.0.1",
-        "port=3001",
+        `port=${nextPort}`,
       ],
       { stdio: "inherit" },
     );
-    const startedChild = child;
-    // Keep an error listener after readiness cleanup, without starting a supervisor.
-    child.on("error", (error) => {
-      if (child === startedChild && ready && !stopping) {
-        ready = false;
-        console.error(error);
-        process.exitCode = 1;
+    const startedChild = candidate;
+    console.log("TiddlyWiki PID", candidate.pid, "internal port", nextPort);
+    readiness = new AbortController();
+    await waitReady(candidate, {
+      signal: readiness.signal,
+      statusUrl: `http://127.0.0.1:${nextPort}/status`,
+    });
+    if (stopping) return;
+    const previous = child;
+    child = startedChild;
+    port = nextPort;
+    candidate = undefined;
+    child.on("error", console.error);
+    child.once("exit", () => {
+      if (child === startedChild && !stopping) {
+        child = undefined;
+        schedule();
       }
     });
-    console.log("TiddlyWiki PID", child.pid, "internal 127.0.0.1:3001");
-    readiness = new AbortController();
-    await waitReady(child, { signal: readiness.signal });
-    if (stopping) return;
-    ready = true;
     revision++;
     announce();
     console.log("Wiki ready; revision", revision);
-  } catch (error) {
-    if (!stopping) {
-      console.error(error);
-      process.exitCode = 1;
+    if (previous) {
+      await drain(previous);
+      await stopChild(previous);
     }
+  } catch (error) {
+    if (!stopping) console.error(error);
+    await stopChild(candidate);
+    candidate = undefined;
+    if (!child && !stopping) timer=setTimeout(restart,5000);
   } finally {
     readiness = undefined;
     restarting = false;
@@ -137,6 +145,21 @@ async function restart() {
       schedule();
     }
   }
+}
+// Keep the previous listener alive while an in-flight wiki download or save finishes.
+const inflight = new Map();
+function track(proc, res) {
+  const group = inflight.get(proc) || new Set();
+  inflight.set(proc, group);
+  group.add(res);
+  res.once("close", () => {
+    group.delete(res);
+    if (!group.size) inflight.delete(proc);
+  });
+}
+function drain(proc) {
+  return Promise.all(Array.from(inflight.get(proc) || [], res =>
+    new Promise(resolve => res.once("close", resolve))));
 }
 function schedule() {
   if (stopping) return;
@@ -172,19 +195,20 @@ function start() {
       });
       res.write(": connected\n\n");
       clients.add(res);
-      if (ready) res.write(`data: ${JSON.stringify(revision)}\n\n`);
+      if (child) res.write(`data: ${JSON.stringify(revision)}\n\n`);
       req.on("close", () => clients.delete(res));
       return;
     }
-    if (!ready) {
-      res.writeHead(503, { "Retry-After": "2" });
-      res.end("Wiki is restarting; retry shortly.");
+    if (!child) {
+      res.writeHead(503, { "Retry-After": "3", "Cache-Control":"no-store", "Content-Type":"text/html; charset=utf-8" });
+      res.end('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="3"><title>正在载入书苑</title><p>正在载入知识库，页面将自动刷新。</p>');
       return;
     }
+    track(child, res);
     const upstream = http.request(
       {
         hostname: "127.0.0.1",
-        port: 3001,
+        port,
         path: req.url,
         method: req.method,
         headers: { ...req.headers, "accept-encoding": "identity" },
@@ -222,7 +246,6 @@ function start() {
   }, 15000);
   function stop() {
     stopping = true;
-    ready = false;
     readiness?.abort();
     watcher.close();
     clearTimeout(timer);
@@ -230,6 +253,7 @@ function start() {
     for (const res of clients) res.end();
     server.close();
     if (child) child.kill("SIGTERM");
+    if (candidate) candidate.kill("SIGTERM");
   }
   process.on("SIGTERM", stop);
   process.on("SIGINT", stop);
@@ -239,4 +263,4 @@ function start() {
   restart();
 }
 if (require.main === module) start();
-module.exports = { waitReady, stopChild };
+module.exports = { waitReady, stopChild, uiState, track, drain };
