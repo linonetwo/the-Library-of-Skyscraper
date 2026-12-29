@@ -9,7 +9,7 @@ use axum::{
     routing::{get, post},
 };
 use serde::{Deserialize, Serialize};
-use skyscraper_arena_server::{Command, Mode, Session};
+use skyscraper_arena_server::{Command, Mode, Session, pcg};
 use std::time::Duration;
 use tower_http::cors::{Any, CorsLayer};
 use uuid::Uuid;
@@ -25,6 +25,15 @@ mod script_version_routes;
 mod script_worker;
 mod store;
 use store::{Error, Store, error};
+
+async fn generate_pcg(Json(input): Json<pcg::Request>) -> Result<Json<pcg::Map>, Error> {
+    tokio::task::spawn_blocking(move || input.generate())
+        .await
+        .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "PCG worker failed"))?
+        .map(Json)
+        .map_err(|message| error(StatusCode::BAD_REQUEST, message))
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Create {
@@ -188,6 +197,7 @@ async fn main() {
                 Json(serde_json::json!({"ok":true,"protocol":"arena.v1","tickMillis":500}))
             }),
         )
+        .route("/api/pcg/generate", post(generate_pcg))
         .route("/api/sessions", post(create))
         .route("/api/sessions/{id}/join", post(join))
         .route("/api/sessions/{id}/state", get(state))
