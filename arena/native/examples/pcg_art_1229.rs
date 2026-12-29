@@ -6,9 +6,14 @@ use arena_native::pcg_art_1229::{Module, Module::*, ModuleKit};
 use bevy::{camera::ScalingMode, core_pipeline::tonemapping::Tonemapping, prelude::*};
 use serde::Deserialize;
 
+#[path = "pcg_art_1229/bridges.rs"]
+mod bridges;
+
 #[derive(Resource, Deserialize)]
 struct Layout {
     rooms: Vec<Room>,
+    #[serde(default)]
+    links: Vec<bridges::Link>,
 }
 
 #[derive(Deserialize)]
@@ -137,25 +142,40 @@ fn setup(
                 ));
             }
         }
-        lights(&mut c, center, rooms.len() <= 2);
     }
-    let focus = (lo + hi) * 0.5 + Vec3::Y * 0.95;
-    let span = hi - lo;
-    let height = if layout.is_some() {
-        // Front-row fittings may sit beyond every room light.
-        c.spawn((
-            DirectionalLight {
-                color: Color::srgb_u8(218, 226, 255),
-                illuminance: 16.,
-                ..default()
-            },
-            Transform::from_xyz(0.4, 0.3, 1.).looking_at(Vec3::ZERO, Vec3::Y),
-        ));
-        // Project floor extents onto the camera's up/right axes; reserve space for tall shelves.
-        (2.9 + span.x * 0.17 + span.z * 0.41).max(0.5 + span.x * 0.61 + span.z * 0.25)
+    let gallery = bridges::Gallery::new(&mut meshes, &mut materials);
+    if let Some(layout) = &layout {
+        for link in &layout.links {
+            for (a, b) in link.spans(rooms) {
+                for p in [a, b] {
+                    let corner = Vec3::new(p.x, 0., p.y);
+                    lo = lo.min(corner);
+                    hi = hi.max(corner);
+                }
+                gallery.bridge(&mut c, a, b);
+            }
+        }
     } else {
-        5.35
-    };
+        gallery.lamp(&mut c, Vec3::new(0., 0., 0.5));
+    }
+    // One soft sky fill; all local lights belong to desks or lanterns.
+    c.spawn((
+        DirectionalLight {
+            color: Color::srgb_u8(180, 205, 255),
+            illuminance: 24.,
+            shadows_enabled: true,
+            ..default()
+        },
+        Transform::from_xyz(0.55, 1., 0.8).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    let focus = (lo + hi) * 0.5 + Vec3::Y * 1.2;
+    let span = hi - lo;
+    let camera = Transform::from_translation(
+        focus + Vec3::new(10., 8.16497, 10.).normalize() * (18. + span.length()),
+    )
+    .looking_at(focus, Vec3::Y);
+    let bounds = span + Vec3::Y * 2.8;
+    let height = (camera.up().abs().dot(bounds)).max(camera.right().abs().dot(bounds) / 1.6) * 1.06;
     c.spawn((
         Camera3d::default(),
         bevy::camera::Exposure { ev100: 2.25 },
@@ -166,30 +186,8 @@ fn setup(
             },
             ..OrthographicProjection::default_3d()
         }),
-        Transform::from_translation(
-            focus + Vec3::new(4., 5., 10.).normalize() * (12. + span.length()),
-        )
-        .looking_at(focus, Vec3::Y),
+        camera,
     ));
-}
-
-fn lights(c: &mut Commands, center: Vec3, shadows: bool) {
-    for (p, color, intensity) in [
-        ((-2., 4., 2.), (255, 202, 148), 3500.),
-        ((3., 2.8, 1.), (255, 190, 113), 1900.),
-        ((0., 5., -3.), (143, 177, 255), 8500.),
-    ] {
-        c.spawn((
-            PointLight {
-                color: Color::srgb_u8(color.0, color.1, color.2),
-                intensity,
-                range: 12.,
-                shadows_enabled: shadows,
-                ..default()
-            },
-            Transform::from_translation(center + Vec3::from(p)),
-        ));
-    }
 }
 
 #[test]
