@@ -1,12 +1,16 @@
 created: 20261227161200000
 creator: Codex
-modified: 20261227212000000
+modified: 20261228153000000
 modifier: Codex
 tags: 竞技场开发日志 竞技场目录：日报
 title: 竞技场开发日志2026-12-28
 type: text/vnd.tiddlywiki
 
 [[需求书|通天书苑：竞技场]] · [[v0.8 里程碑|竞技场v0.8.0版本计划]] · [[逐题反馈|竞技场设计讨论读本]] · [[上日实机与角色原画|竞技场开发日志2026-12-27]]
+
+!! v0.8 · Sunburst 参考图实验
+
+[[五组施法、同图受击与六格慢放|竞技场整身动作对照]]。本次 MTC 显式请求 GPT Image 2.6 Sunburst。最影响场景比例的是传入待机精灵；施法选双图作为修稿底稿。下方实机仍为早先版本，便于和新原画比较。CI 已经通过 SSH 推送至 [[PR #283|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/283]]，交由维护者手动合并。
 
 !! v0.8 · 这次是手握杖，受击者也换了全身动作
 
