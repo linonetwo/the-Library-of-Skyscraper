@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { mkdtemp, rmdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { defaultPcgRecipe, generatePcg, projectIso } from '../shared/pcg.mjs';
 
 test('editor defaults are independent; tower projection uses world metres', () => {
@@ -30,8 +31,12 @@ test('editor fetch against arena authority', { skip: !binary, timeout: 15000 }, 
     }
     await rmdir(dir);
   });
-  const [line] = await once(server.stdout, 'data');
-  const origin = line.toString().match(/http:\/\/127\.0\.0\.1:\d+/)[0];
+  let origin;
+  for await (const line of createInterface({ input: server.stdout })) {
+    origin = line.match(/Arena authority listening on (http:\/\/127\.0\.0\.1:\d+)/)?.[1];
+    if (origin) break;
+  }
+  assert.ok(origin, 'authority exited before listening');
   const request = globalThis.fetch;
   t.mock.method(globalThis, 'fetch', (path, init) => request(new URL(path, origin), init));
   const options = { seed: 42, bounds: { x: -2, y: 0, width: 5, height: 1 } };
