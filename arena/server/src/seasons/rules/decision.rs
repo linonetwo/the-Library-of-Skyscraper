@@ -1,4 +1,8 @@
-use super::super::{hex::Hex, sight::Sight};
+use super::super::{
+    economy::Study,
+    hex::Hex,
+    sight::{Kind, Sight},
+};
 use super::{Job, Outcome};
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -53,6 +57,26 @@ impl Job<'_> {
             }
         }
 
+        // A season-only action, not a new training ScriptAction or SDK task tag.
+        // Reserve one actor and one slot before accepting any memory changes.
+        let study: Option<Study> = decision
+            .remove("study")
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(|e| format!("study: {e}"))?;
+        if let Some(request) = &study
+            && (intents.len() >= self.max_intents()
+                || !self.team.actors.contains(&request.actor_id)
+                || intents
+                    .iter()
+                    .any(|intent| intent.actor_id == request.actor_id)
+                || !sight.rooms.iter().any(|room| {
+                    room.id == request.room_id && matches!(room.kind, Kind::Shelf | Kind::Core)
+                }))
+        {
+            return Err("invalid study actor, intent budget or visible shelf".into());
+        }
+
         let memory = match decision.remove("memoryPatch") {
             None => None,
             Some(patch @ Value::Object(_)) => {
@@ -73,6 +97,7 @@ impl Job<'_> {
         };
         Ok(Outcome {
             intents,
+            study,
             memory,
             error: None,
         })
