@@ -191,7 +191,15 @@ export async function request<T>(
   return result;
 }
 export const endpoint = (id: string) => "/" + encodeURIComponent(id);
-const key = (id: string) => `arena.season.seat:${id}`;
+export const seasonDate = (seconds: number) =>
+  new Date(seconds * 1000).toLocaleString("zh-CN", {
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+const seatPrefix = "arena.season.seat:";
+const key = (id: string) => seatPrefix + id;
 const active = "arena.season.active";
 export function saved(id = localStorage.getItem(active)) {
   if (!id) return null;
@@ -213,4 +221,17 @@ export function remember(seat: Seat | null) {
 export function expire(seat: Seat) {
   if (saved(seat.seasonId)?.token === seat.token)
     localStorage.removeItem(key(seat.seasonId));
+}
+export function archivedSeats(list: Directory) {
+  const activeIds = new Set(list.seasons.map((s) => s.id));
+  const result: Seat[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const name = localStorage.key(i);
+    if (!name?.startsWith(seatPrefix)) continue;
+    const id = name.slice(seatPrefix.length);
+    if (activeIds.has(id)) continue;
+    const seat = saved(id);
+    if (seat) result.push(seat);
+  }
+  return result;
 }

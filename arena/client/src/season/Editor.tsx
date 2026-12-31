@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Preview, usePreview } from "./Preview";
 import type { Project, Rollback, Seat, State } from "./api";
 import { editorProject, type SavedProject } from "./project";
 import { readProject, useProject } from "./useProject";
@@ -7,6 +8,7 @@ import { selectStyle, Versions } from "./Versions";
 
 type Props = {
   seat: Seat;
+  actors: State["actors"];
   script: State["script"];
   disabled: boolean;
   settled: boolean;
@@ -27,6 +29,7 @@ export function Editor(props: Props) {
 
 function ProjectEditor({
   seat,
+  actors,
   script,
   disabled,
   settled,
@@ -38,6 +41,17 @@ function ProjectEditor({
   const { project, draft, file, setFile, edit, replace, deployed, error } =
     useProject(seat, initial);
   const { entry, files } = project;
+  const preview = usePreview(seat, project);
+  if (preview.trial)
+    return (
+      <Preview
+        {...preview}
+        trial={preview.trial}
+        actors={actors}
+        settled={settled}
+      />
+    );
+  const unavailable = disabled || settled || !files[entry]?.trim();
   function take(next?: Project) {
     if (
       history &&
@@ -133,15 +147,26 @@ function ProjectEditor({
             claim（roomId）、gather、deliver、attack（targetId）、build（roomId，kind:
             "tower"）、repair（buildingId 为房间编号）。每刻移动一格。
           </details>
-          <button
-            className="sc-gold"
-            disabled={disabled || settled || !files[entry]?.trim()}
-            onClick={async () => {
-              if (await publish(project)) deployed(project, false);
-            }}
-          >
-            发布并启用
-          </button>
+          <div className="sp-actions">
+            <button
+              disabled={unavailable}
+              onClick={() => {
+                clearReceipt();
+                void preview.run();
+              }}
+            >
+              试跑对比
+            </button>
+            <button
+              className="sc-gold"
+              disabled={unavailable}
+              onClick={async () => {
+                if (await publish(project)) deployed(project, false);
+              }}
+            >
+              发布并启用
+            </button>
+          </div>
         </>
       )}
     </>
