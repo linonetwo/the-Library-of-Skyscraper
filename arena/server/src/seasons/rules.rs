@@ -1,5 +1,8 @@
 //! One immutable observation per published team. Only `World::advance` commits results.
-use super::world::{Program, Team, World};
+use super::{
+    economy::Study,
+    world::{Program, Team, World},
+};
 use crate::script_worker::ScriptWorkers;
 use futures_util::{StreamExt, stream::FuturesUnordered};
 use serde_json::{Map, Value};
@@ -15,6 +18,7 @@ mod tests;
 #[derive(Debug, Default)]
 pub struct Outcome {
     pub intents: Vec<ScriptIntent>,
+    pub study: Option<Study>,
     /// Full replacement after a valid patch; `None` leaves previous memory intact.
     pub memory: Option<Map<String, Value>>,
     pub error: Option<String>,

@@ -1,4 +1,5 @@
 use super::{
+    economy::{Economy, Tech},
     hex::Hex,
     schedule::{Phase, Season},
 };
@@ -19,6 +20,8 @@ pub enum Preset {
 pub struct Plan {
     pub preset: Preset,
     pub target: Option<Hex>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub study: Option<Tech>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -57,6 +60,8 @@ pub struct Report {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Team {
     pub player: Player,
+    #[serde(default)]
+    pub economy: Economy,
     pub actors: [String; 3],
     pub events: VecDeque<Event>,
     pub program: Option<Program>,
@@ -157,6 +162,7 @@ impl World {
             },
         );
         let mut team = Team {
+            economy: Economy::default(),
             player: Player {
                 id: id.clone(),
                 home,
