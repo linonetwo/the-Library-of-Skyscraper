@@ -125,7 +125,7 @@ pub struct Site {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct World {
     pub season: Season,
-    #[serde(default)]
+    #[serde(default = "super::hall::Layout::legacy")]
     pub(super) layout: super::hall::Layout,
     #[serde(skip)]
     pub(super) halls: super::hall::Cache,

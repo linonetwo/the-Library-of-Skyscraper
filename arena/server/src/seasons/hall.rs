@@ -11,7 +11,7 @@ mod cache;
 pub(super) use cache::Cache;
 mod cover;
 mod furnishing;
-pub(super) mod lines;
+mod lines;
 #[cfg(test)]
 mod tests;
 pub(super) mod walk;
@@ -37,6 +37,13 @@ impl Default for Layout {
 }
 
 impl Layout {
+    pub fn legacy() -> Self {
+        Self {
+            screens: false,
+            ..Self::default()
+        }
+    }
+
     pub fn configured() -> io::Result<Self> {
         let Some(file) = std::env::var_os("ARENA_SEASON_LAYOUT") else {
             return Ok(Self::default());
@@ -85,6 +92,7 @@ impl World {
         let digest = Sha256::digest(stamp);
         let mut furniture = Vec::new();
         let mut floors = Vec::new();
+        let mut screens = Vec::new();
         for floor in 0..3 {
             let room = self.layout.floor(id, floor, self.season.opens_at).unwrap();
             furnishing::place(
@@ -94,14 +102,12 @@ impl World {
                 self.layout.fill,
                 digest[floor as usize],
             );
+            if floor == 1 && self.layout.screens && self.layout.fill > 0 {
+                screens = cover::landings(&mut furniture, &room.kind);
+            }
             floors.push(json!({"floor": floor, "kind": room.kind, "zone": room.zone,
                 "floorHalfSize": room.floor_half_size}));
         }
-        let screens = if self.layout.screens && self.layout.fill > 0 {
-            cover::landings(&mut furniture, floors[1]["kind"].as_str().unwrap())
-        } else {
-            vec![]
-        };
         Plan {
             digest: format!("{digest:x}"),
             floors,
@@ -117,10 +123,13 @@ impl World {
     pub(super) fn hall(&self, id: Hex, owner: &str) -> Value {
         let plan = self.hall_plan(id);
         let rect = |r: a::Rect| json!({"x":r.x,"y":r.y});
-        let present = self.present(id);
-        let actors: Vec<_> = lines::occupants(&present)
-            .filter(|(actor, _)| self.spotted(owner, actor))
-            .map(|(actor, p)| {
+        let spotted = self.spotter(owner);
+        let actors: Vec<_> = self
+            .actors
+            .values()
+            .filter(|actor| actor.hp > 0 && actor.room_id == id && spotted(actor))
+            .map(|actor| {
+                let p = actor.hall_position();
                 json!({
                     "id":actor.id, "owner":actor.owner, "role":actor.role,
                     "hp":actor.hp, "state":actor.state, "x":p.x, "y":p.y, "z":p.z,

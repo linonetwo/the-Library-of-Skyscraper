@@ -22,7 +22,7 @@ impl World {
                 blocked.insert(id.clone(), "outOfRange");
             } else if b.room_id == self.teams[&b.owner].player.home {
                 blocked.insert(id.clone(), "baseProtected");
-            } else if !super::hall::lines::clear_shot(index.at(a.room_id), a, b) {
+            } else if !self.clear_shot(a, b) {
                 blocked.insert(id.clone(), "cover");
             } else {
                 let power = if a.role == "guard" { 25 } else { 15 };
@@ -41,12 +41,7 @@ impl World {
             let Some(owner) = site.owner.as_ref() else {
                 continue;
             };
-            if let Some(target) = index
-                .at(*room)
-                .iter()
-                .filter(|a| &a.owner != owner && super::hall::lines::tower_shot(index.at(*room), a))
-                .min_by_key(|a| a.hp)
-            {
+            if let Some(target) = index.weakest_enemy(*room, owner, |a| self.tower_shot(a)) {
                 *hits
                     .entry(target.id.clone())
                     .or_default()

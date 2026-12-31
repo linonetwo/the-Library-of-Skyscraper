@@ -36,6 +36,8 @@ struct Route {
     east: usize,
 }
 
+const APPROACH: usize = 5;
+
 // Three lanes share the same turns. Subdivision keeps the slope exactly 1:2
 // and stops at every corner, so a walk never cuts a chord across the well.
 fn route(lane: i64) -> Route {
@@ -50,7 +52,7 @@ fn route(lane: i64) -> Route {
     }];
     let (mut west_stop, mut bridge, mut east_stop) = (0, 0, 0);
     for (x, y, z, n) in [
-        (8_000, across, 0, 5),
+        (8_000, across, 0, APPROACH as i64),
         (8_000, 8_000, 0, 4),
         (west, 8_000, 0, 2),
         (west, 10_000, 0, 1),
@@ -87,7 +89,12 @@ fn route(lane: i64) -> Route {
             }
         }
     }
-    Route { steps, west: west_stop, bridge, east: east_stop }
+    Route {
+        steps,
+        west: west_stop,
+        bridge,
+        east: east_stop,
+    }
 }
 
 static ROUTES: LazyLock<[Route; 3]> = LazyLock::new(|| [-600, 0, 600].map(route));
@@ -126,8 +133,17 @@ fn both_approaches_hide_all_three_lanes_until_the_corner() {
                 assert!(screens[i].blocks(target, stop));
                 let corner = eye(if i == 0 { start + 4 } else { start - 4 });
                 assert!(!screens[i].blocks(corner, target));
-                let higher = Point { z: corner.z + atrium::STOREY, ..target };
-                assert!(!screens[i].blocks(Point { z: higher.z, ..stop }, higher));
+                let higher = Point {
+                    z: corner.z + atrium::STOREY,
+                    ..target
+                };
+                assert!(!screens[i].blocks(
+                    Point {
+                        z: higher.z,
+                        ..stop
+                    },
+                    higher
+                ));
             }
         }
     }
@@ -150,9 +166,30 @@ impl Actor {
         }]
     }
 
-    pub fn hall_position(&self, x: i64, y: i64) -> Point {
-        self.hall_step
-            .map_or(Point { x, y, z: 0 }, |i| self.route().steps[i])
+    // Reserve by stable seat, never by the occupants (including hidden ones).
+    // 16 columns × 16 groups of three role lanes. Bots use the half-column.
+    // The first five steps converge on the first corner in the original time.
+    pub fn hall_position(&self) -> Point {
+        let (number, bot) = match self.owner.strip_prefix("bot-") {
+            Some(id) => (id, true),
+            None => (self.owner.trim_start_matches('p'), false),
+        };
+        let seat = (number.parse::<u32>().unwrap_or(1).saturating_sub(1) % 256) as i64;
+        let route = self.route();
+        let step = self.hall_step.unwrap_or_default();
+        let mut p = route.steps[step.max(APPROACH)];
+        // A constant lateral offset keeps each lane on the stair plane and
+        // preserves the same turns and support on the return trip.
+        p.x += (seat * 73 % 256) * 2 - 256 + i64::from(bot);
+        if step < APPROACH {
+            let row = seat / 16;
+            let x = 16_800 - (seat * 5 % 16) * 500 - i64::from(bot) * 250;
+            let y = p.y + [0, 1, -1, 2][row as usize % 4] * 1800 + (row / 4) * 150;
+            let at = |a, b| a + (b - a) * step as i64 / APPROACH as i64;
+            p.x = at(x, p.x);
+            p.y = at(y, p.y);
+        }
+        p
     }
 
     pub fn walk_to(&mut self, goal: Landing) -> &'static str {

@@ -184,6 +184,15 @@ pub fn trace(a: Point3Milli, b: Point3Milli, channel: Channel) -> Result<(), Blo
     if !inside(a) || !inside(b) {
         return Err(Block::Outside);
     }
+    // Inside this convex slice neither stairs nor the shaft can intersect a
+    // same-storey ray. Keep the slab's lower boundary on the exact path.
+    // Walking still needs a support check, including over the open well.
+    let open = |p: Point3Milli| {
+        (STAIRS[0].x[1]..CASING.x[0]).contains(&p.x) && p.z % STOREY < STOREY - THICKNESS
+    };
+    if channel != Channel::Walk && a.z / STOREY == b.z / STOREY && open(a) && open(b) {
+        return Ok(());
+    }
     let (dx, dy, dz) = (b.x - a.x, b.y - a.y, b.z - a.z);
     // Slats run east-west. Looking up towards +Y (or back along the
     // same ray), admit slopes 1/10 <= dy/dz <= 1/3.

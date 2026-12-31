@@ -13,8 +13,21 @@ const HALF_DEPTH: i64 = 900;
 const HEIGHT: i64 = 2_500;
 
 pub(super) fn landings(furniture: &mut Vec<Value>, room: &str) -> Vec<Screen> {
-    let kind = if room == "energy" { "SteamWall" } else { "Archive" };
-    let screens = vec![Screen {x: 9_250, y: 21_000}, Screen {x: 26_750, y: 9_000}];
+    let kind = if room == "energy" {
+        "SteamWall"
+    } else {
+        "Archive"
+    };
+    let screens = vec![
+        Screen {
+            x: 9_250,
+            y: 21_000,
+        },
+        Screen {
+            x: 26_750,
+            y: 9_000,
+        },
+    ];
     for (s, stop) in screens.iter().zip(["hall:west", "hall:east"]) {
         furniture.push(json!({
             "kind":kind,"x":s.x,"y":s.y,"z":atrium::STOREY,"lit":false,
@@ -32,9 +45,9 @@ impl Screen {
         let mut enter = (0, 1);
         let mut exit = (1, 1);
         for (start, end, lo, hi) in [
-            (a.x, b.x, self.x-HALF_WIDTH, self.x+HALF_WIDTH),
-            (a.y, b.y, self.y-HALF_DEPTH, self.y+HALF_DEPTH),
-            (a.z, b.z, floor, floor+HEIGHT),
+            (a.x, b.x, self.x - HALF_WIDTH, self.x + HALF_WIDTH),
+            (a.y, b.y, self.y - HALF_DEPTH, self.y + HALF_DEPTH),
+            (a.z, b.z, floor, floor + HEIGHT),
         ] {
             if start.max(end) < lo || start.min(end) > hi {
                 return false;
@@ -48,13 +61,13 @@ impl Screen {
             } else {
                 (start - hi, start - lo)
             };
-            if near*enter.1 > enter.0*d {
+            if near * enter.1 > enter.0 * d {
                 enter = (near, d);
             }
-            if far*exit.1 < exit.0*d {
+            if far * exit.1 < exit.0 * d {
                 exit = (far, d);
             }
-            if enter.0*exit.1 > exit.0*enter.1 {
+            if enter.0 * exit.1 > exit.0 * enter.1 {
                 return false;
             }
         }
