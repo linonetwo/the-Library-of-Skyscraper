@@ -7,7 +7,11 @@ const ease = (t: number) => {
 
 // The old silhouette fits inside the closing leaf. Only once it is gone
 // can the new one open. The authoritative foot and hit tests never tween.
-export function foldPose({ cue }: Fold, time: number, reduced: boolean) {
+export function foldPose(
+  { cue, finish }: Fold,
+  time: number,
+  reduced: boolean,
+) {
   const elapsed = time - cue.tick;
   if (elapsed < 0) return;
   if (cue.phase === "started") {
@@ -18,6 +22,22 @@ export function foldPose({ cue }: Fold, time: number, reduced: boolean) {
       age,
       frame: Math.floor(age * 3),
       lean: reduced ? 0 : -6 * ease(age),
+      body: 1,
+      source: 0,
+    };
+  }
+  if (finish === "tail") {
+    const t = elapsed - 1;
+    if (t < 0 || t >= 0.5) return;
+    const landed = cue.phase === "released";
+    const progress = reduced ? 0 : 2 * t;
+    return {
+      phase: landed ? 3 : 1,
+      age: landed ? 0.625 + 0.375 * progress : 0.25 + 0.75 * progress,
+      frame: landed
+        ? 6 + Math.floor(2 * progress)
+        : 1 - Math.floor(2 * progress),
+      lean: 0,
       body: 1,
       source: 0,
     };
@@ -45,4 +65,15 @@ export function foldPose({ cue }: Fold, time: number, reduced: boolean) {
     body,
     source: reduced ? 0 : 1 - ease(age / 0.24),
   };
+}
+
+// Called only after painting the actor. A scheduled rAF, a cached shader
+// tile or a frame that still shows just the old silhouette isn't proof.
+export function presented(
+  fold: Fold,
+  pose: NonNullable<ReturnType<typeof foldPose>>,
+) {
+  if (fold.finish !== "pending") return;
+  if (pose.age >= (pose.phase === 3 ? 0.5 : 0.2) && pose.age < 0.9)
+    fold.finish = undefined;
 }

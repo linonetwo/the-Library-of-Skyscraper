@@ -11,10 +11,25 @@ export type Fold = {
   caster: string;
   origin: Point;
   landing?: Point;
+  // Local presentation only. Never write a completion flag into a wire cue.
+  finish?: "pending" | "tail";
 };
 
 function same(a: Point, b: Point) {
   return a.x === b.x && a.y === b.y && a.z === b.z;
+}
+
+function witnessed(previous: Fold, cue: BlinkCue, origin: Point) {
+  const start = previous.cue;
+  const goal = cue.phase === "released" ? cue.impact : cue.destination;
+  return (
+    start.phase === "started" &&
+    start.tick < cue.tick &&
+    cue.tick <= cue.releaseTick &&
+    start.releaseTick === cue.releaseTick &&
+    same(previous.origin, origin) &&
+    (!start.destination || !goal || same(start.destination, goal))
+  );
 }
 
 // The server retains four ticks of outcomes. A refreshed frame may keep an
@@ -55,18 +70,40 @@ export function folds(view: HallView, before?: HallView, playing: Fold[] = []) {
       origin.z % view.storey
     )
       continue;
+    const previous = playing.find(
+      (f) => f.cue.castId === cue.castId && f.caster === actor.id,
+    );
+    let finish: Fold["finish"];
     if (phase === "started") {
       if (releaseTick !== tick + 2 || view.tick >= releaseTick) continue;
-    } else if (
-      !before ||
-      before.roomId !== view.roomId ||
-      before.layoutId !== view.layoutId ||
-      tick !== view.tick ||
-      tick < before.tick ||
-      tick > before.tick + 2 ||
-      (tick === before.tick && !playing.some((f) => f.cue.id === cue.id))
-    )
-      continue;
+    } else {
+      if (
+        !before ||
+        before.roomId !== view.roomId ||
+        before.layoutId !== view.layoutId ||
+        view.tick < before.tick ||
+        tick > before.tick + 2
+      )
+        continue;
+      const repeat =
+        previous?.cue.id === cue.id &&
+        previous.cue.phase === phase &&
+        previous.cue.tick === tick &&
+        previous.cue.releaseTick === releaseTick &&
+        same(previous.origin, origin) &&
+        (!previous.landing || (!!impact && same(previous.landing, impact)));
+      const observed =
+        previous && before.tick < tick && witnessed(previous, cue, origin);
+      if (tick === view.tick - 1) {
+        // Either we missed the poll or the next snapshot cancelled the
+        // release frame. No tail on entry, after a visibility gap or twice.
+        if (!observed && !(repeat && previous.finish)) continue;
+        finish = "tail";
+      } else if (tick === before.tick) {
+        if (!repeat) continue;
+        finish = previous.finish;
+      } else if (observed) finish = "pending";
+    }
     if (phase === "released") {
       if (
         tick !== releaseTick ||
@@ -78,7 +115,7 @@ export function folds(view: HallView, before?: HallView, playing: Fold[] = []) {
         (destination != null && !same(destination, impact))
       )
         continue;
-      result.push({ cue, caster: actor.id, origin, landing: impact });
+      result.push({ cue, caster: actor.id, origin, landing: impact, finish });
     } else if (
       (phase === "started" ||
         phase === "rejected" ||
@@ -86,7 +123,7 @@ export function folds(view: HallView, before?: HallView, playing: Fold[] = []) {
       !impact &&
       same(actor, origin)
     ) {
-      result.push({ cue, caster: actor.id, origin });
+      result.push({ cue, caster: actor.id, origin, finish });
     }
   }
   return result;

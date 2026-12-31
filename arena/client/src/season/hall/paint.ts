@@ -122,7 +122,8 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
     }
     if (ink?.folds)
       for (const fold of ink.folds) {
-        if (!fold.landing || fold.origin.z !== z) continue;
+        if (!fold.landing || fold.finish === "tail" || fold.origin.z !== z)
+          continue;
         queue.push({
           p: fold.origin,
           depth: actorDepth(fold.origin, covers),

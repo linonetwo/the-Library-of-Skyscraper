@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { advance, sample } from "./motion.ts";
 import { folds } from "./blink/cues.ts";
-import { foldPose } from "./blink/pose.ts";
+import { foldPose, presented } from "./blink/pose.ts";
 
 // p1 guard, bridge columns enabled, hall-step:29 → hall-step:30.
 const origin = { x: 17400, y: 15600, z: 5000 };
@@ -59,7 +59,8 @@ test("blink never walks or attacks, even on a missed release poll", () => {
   const old = advance(wait, undefined, 0, 1000);
   for (const v of [arrive, view(13, [done], destination)]) {
     const next = advance(v, old, 1000, 1000);
-    assert.equal(next.folds.length, v.tick === 12 ? 1 : 0);
+    assert.equal(next.folds.length, 1);
+    assert.equal(next.folds[0].finish, v.tick === 12 ? "pending" : "tail");
     assert.deepEqual(next.casts, []);
     assert.deepEqual(next.hits, []);
     const [foot] = sample(next, 1050);
@@ -115,9 +116,78 @@ test("the old silhouette disappears before arrival; repeated ticks and low motio
   const first = advance(arrive, advance(wait, undefined, 0, 1000), 1000, 1000);
   const again = advance({ ...arrive }, first, 1500, 1000);
   assert.equal(again.start, first.start);
-  assert.deepEqual(again.folds, [f]);
+  assert.deepEqual(again.folds, first.folds);
   assert.deepEqual(
     advance({ ...arrive, actors: [] }, again, 1700, 1000).folds,
     [],
   );
+});
+
+const observe = (v, old, player = "p1") =>
+  advance(v, old, v.tick * 1000, 1000, player);
+const late = view(13, [done], destination);
+
+test("only the witnessed result gets a half-tick tail, with no second departure", () => {
+  for (const phase of ["released", "rejected", "interrupted"]) {
+    const landed = phase === "released";
+    const tick = phase === "interrupted" ? 11 : 12;
+    const before = observe(view(tick - 1, [start]));
+    const event = end(phase, tick);
+    const after = view(tick + 1, [event, event], landed ? destination : origin);
+    const next = observe(after, before);
+    assert.equal(next.folds.length, 1);
+    const [tail] = next.folds;
+    assert.equal(tail.finish, "tail");
+    assert.deepEqual(tail.landing, landed ? destination : undefined);
+    const sample = foldPose(tail, tick + 1, false);
+    assert.equal(sample.phase, landed ? 3 : 1);
+    assert.equal(sample.body, 1);
+    assert.equal(sample.source, 0);
+    assert.equal(foldPose(tail, tick + 1.5, false), undefined);
+    const again = advance({ ...after }, next, next.start + 320, 1000, "p1");
+    assert.equal(again.start, next.start);
+    assert.deepEqual(again.folds, next.folds);
+    assert.deepEqual(observe({ ...after, tick: tick + 2 }, again).folds, []);
+  }
+});
+
+test("a cancelled or early frame can finish, a painted outcome cannot replay", () => {
+  for (const phase of ["released", "rejected"]) {
+    const p = phase === "released" ? destination : origin;
+    const event = end(phase);
+    const terminal = observe(view(12, [event], p), observe(wait));
+    const [f] = terminal.folds;
+    const next = view(13, [event], p);
+    assert.equal(observe(next, terminal).folds[0].finish, "tail");
+    presented(f, foldPose(f, 12.04, false));
+    assert.equal(observe(next, terminal).folds[0].finish, "tail");
+    presented(f, foldPose(f, 12.55, false));
+    assert.deepEqual(observe(next, terminal).folds, []);
+  }
+});
+
+test("historical finishes never transfer to another observer, cast, room or foot", () => {
+  const old = observe(wait);
+  for (const before of [
+    undefined,
+    observe(view(11, [])),
+    observe({ ...wait, actors: [] }),
+    observe({ ...wait, roomId: "other" }),
+    observe({ ...wait, layoutId: "other" }),
+    observe(wait, undefined, "p2"),
+    observe(view(11, [{ ...start, castId: "else" }])),
+    observe(
+      view(11, [{ ...start, destination: { ...destination, x: 18400 } }]),
+    ),
+  ])
+    assert.deepEqual(observe(late, before).folds, []);
+  for (const next of [
+    view(14, [done], destination),
+    view(13, [done], origin),
+    view(13, [end("rejected")], destination),
+    view(13, [{ ...done, impact: null }], destination),
+    view(13, [{ ...done, origin: { ...origin, x: 17500 } }], destination),
+    { ...late, actors: [] },
+  ])
+    assert.deepEqual(observe(next, old).folds, []);
 });

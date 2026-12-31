@@ -5,7 +5,7 @@ import type { Ink } from "../ink/marks";
 import type { Pose } from "../motion";
 import { tile } from "../tiles";
 import type { Fold } from "./cues";
-import { foldPose } from "./pose";
+import { foldPose, presented } from "./pose";
 
 const height = rise * 1850;
 
@@ -86,6 +86,7 @@ export function turning(ink: Ink, art: Art, a: Pose) {
     above(c: Brush) {
       staff?.above(c);
       c.restore();
+      presented(fold, sample);
     },
   };
 }

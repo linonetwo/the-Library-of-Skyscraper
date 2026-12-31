@@ -9,6 +9,7 @@ export type Pose = Actor & {
   stride?: number;
 };
 export type Motion = {
+  observer?: string;
   folds: Fold[];
   casts: Cast[];
   hits: Impact[];
@@ -26,11 +27,12 @@ export type Motion = {
 
 export function advance(
   view: HallView,
-  previous: Motion | undefined,
+  prior: Motion | undefined,
   now: number,
   tickMs: number,
   player?: string,
 ): Motion {
+  const previous = prior?.observer === player ? prior : undefined;
   if (previous?.view === view) return previous;
   const gap = previous ? view.tick - previous.view.tick : 0;
   const sameHall =
@@ -87,6 +89,7 @@ export function advance(
   const casts = selectCasts(view, previous?.view, previous?.casts);
   return {
     view,
+    observer: player,
     casts,
     folds: folds(view, previous?.view, previous?.folds),
     hits: impacts(previous?.view, view, now, player, casts),
