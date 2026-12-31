@@ -1,10 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { createInterface } from 'node:readline';
+import { localSeason } from './mcp-season-local.mjs';
 import test from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
 import { call, connect } from './mcp-client.mjs';
@@ -31,28 +26,9 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
 }` } };
 }
 
-async function local(t) {
-  const dir = await mkdtemp(join(tmpdir(), 'mcp-bridge-'));
-  const { PATH, ARENA_SCRIPT_RUNNER, ARENA_SCRIPT_TOOLCHAIN } = process.env;
-  const proc = spawn(binary, [], { stdio: ['ignore', 'pipe', 'inherit'], env: {
-    PATH, TMPDIR: dir, ARENA_SCRIPT_RUNNER, ARENA_SCRIPT_TOOLCHAIN,
-    ARENA_BIND_ADDR: '127.0.0.1', ARENA_PORT: '0', ARENA_DATA_DIR: dir,
-    ARENA_SEASON_PROFILE: 'test', ARENA_SEASON_CAPACITY: '2', ARENA_SEASON_MIN_TEAMS: '0',
-  } });
-  t.after(async () => {
-    if (proc.kill()) await once(proc, 'exit');
-    await rm(dir, { recursive: true, force: true });
-  });
-  for await (const line of createInterface({ input: proc.stdout, signal: AbortSignal.timeout(10000) })) {
-    const url = line.match(/^Arena authority listening on (http:\/\/127\.0\.0\.1:\d+)$/)?.[1];
-    if (url) return url;
-  }
-  throw Error('bridge authority failed to start');
-}
-
 test('MCP: two published TS teams meet across an atrium and exchange fire on its bridge',
   { skip: !binary, timeout: 150000 }, async t => {
-    const { client } = await connect(await local(t));
+    const { client } = await connect((await localSeason(t, binary)).url);
     t.after(() => client.close());
     const season = (name, args) => call(client, `Season.${name}`, args);
     const seasonId = (await season('list', {})).seasons[0].id;
