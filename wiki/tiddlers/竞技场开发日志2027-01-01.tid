@@ -1,10 +1,20 @@
 created: 20261231160300000
-modified: 20261231162700000
+modified: 20261231171800000
 tags: 竞技场开发日志 竞技场目录：日报
 title: 竞技场开发日志2027-01-01
 type: text/vnd.tiddlywiki
 
 [[需求书|通天书苑：竞技场]] · [[里程碑|竞技场v0.8.0版本计划]] · [[前一日|竞技场开发日志2026-12-31]]
+
+!!! 01:18 · 桥上射击与井底引敌
+
+[img[竞技场0101穿井.jpg]]
+
+同一测试局 test-1798737240，桌面 1280×800 第 146 拍、触屏仿真 390×844 第 147 拍。49 个模拟席位中的两队各自发布 TS。第一队采集、到书架鉴定、登上 5 米高的桥。第 49 队原先走最短路线，连续倒在塔下；改走相邻一排后进入井底，把守卫引出桥板遮挡。图中下方菱形标记是此时仍在场的守卫。
+
+143 起咏、145 出手、146 飞行、147 命中。箭从 (17400,15600,6600) 经 (17328,17517,3091) 到 (17302,18222,1800) mm，80→68 HP。另一次独立服务进程重启后，个人轨迹能回读出手、飞行、命中。双箭同拍用例：16 HP 分别实扣 12 与 4。第一轮跟随镜头裁掉下层，第二轮前廊遮住守卫，图为切开前廊后的候选版。手机上方跳字避让、敌我配色继续联调。
+
+[[战报 383|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/383]] · [[弹道着色器 388|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/388]] · [[阵营与受击 389|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/389]] · [[权威结算 390|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/390]] · [[跨层镜头 391|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/391]]。本场为独立 test，常规 short 的可用能力以入场后的战区说明与脚本观测为准。
 
 !!! 00:03 · 三小时短赛两次重启，72 席读回结算
 
@@ -31,3 +41,13 @@ type: text/vnd.tiddlywiki
 * [[步法 371|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/371]]、[[书架教学 374|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/374]]：两队联调，双端第 108 拍从 (16800,15600) 落到 (14989,15600)，错配方第 116 拍留在原位。新权威端、执行器和 SDK 已配套更新至 8797。
 * [[守卫触发 375|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/375]]、[[追击 376|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/376]]、[[护送与绕行 382|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/382]]：资源开采、研究和核心阶段触发不同预警。隔离测试局护送交付 10 份，然后改采西侧资源。
 * 缓速网：[[TS 379|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/379]]、[[着色器 380|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/380]]、[[服务端与示例 385|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/385]]。第 116 拍预警、117 起咏、118 刷出守卫、119 落网，守卫两步各约 649 mm。120 重载，125 过期。补测了同坐标跨层、重叠、楼梯拐角与隐藏施法者。PvE 与地面网仍限显式开启的测试局。
+
+!!! 00:54 · 资源点实战与第三轮容量
+
+[img[竞技场0101落网.jpg]]
+
+另一场 test-1798734480，材料点 (5,0) 第 79 拍，两页 Chromium：桌面 1280×800 与手机触摸仿真 390×844。预警 76、起咏 77、守卫出现 78、落网 79。守卫移到网外时第 84 拍，速度由 650 回到 1000，第 85 拍网消失。Kimi 和 Astra 反馈：敌我提灯人同形易混，补贴身伤害、缓速归属与时长；预警三人时固定下令入口；战报独立滚动、压缩重复交付。
+
+[[书箭 TS 386|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/386]] 和 [[首碰 387|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/387]] 已合。测试局 test-1798735080 第一队鉴定后，TS 触发守卫，127 起咏、129 出手时目标 80 血，130 首碰实扣 12，重启读回 68。集成分支 162 项赛季测试通过；静止靶、移动靶的撞桥点不同，穿井、侧移躲避和跨进程个人回执分别测量。
+
+九场各 96 支模拟队、200 秒、每拍预算 5 秒。本机回环 38,054 个 200 响应，34,560 次 V8 决策、360 场次拍，HTTP、脚本、刷盘异常均为 0，九场各恢复 96 队。状态和轨迹 p95 14 ms，报告 13 ms，试跑与发布各 20 次，p95 1734／1484 ms；每拍 p95 3453 ms，最慢 4213 ms。使用同一书架脚本起跑，不能外推公网同时在线人数；官方试点仍按每窗 64 队安排跨机长测。
