@@ -109,6 +109,53 @@ fn invocation_products_cannot_cross_casts_and_records_are_bounded() {
 }
 
 #[test]
+fn blink_binds_only_registered_landings_and_local_products() {
+    let cast = json!({"type":"cast","actorId":"guard","targetId":"hall-step:21","skillId":"blink","priority":2});
+    let run = |body: &str| {
+        let code = format!(
+            r#"var __arenaRule = {{
+          decide(ctx) {{
+            ctx.world.blink.landings[0].z = 999;
+            return {{intents:[{cast}, {cast},
+              {{...{cast}, actorId:'other'}}, {{...{cast}, targetId:'unknown', x:500}},
+              {{...{cast}, skillId:'unknown'}}]}};
+          }},
+          chantBlink(input, api) {{ {body} }}
+        }};"#
+        );
+        json!({"bundle":{"sourceHash":"custom","code":code},"context":{"tick":17,"world":{
+            "blink":{"actorId":"guard","known":true,"readyTick":0,
+                "landings":[{"id":"hall-step:21","x":500,"y":600,"z":700}]}
+        }}})
+    };
+    let rows = execute(&[
+        run(
+            "const p=api.observe(); if(p.z===700 && p.id===input.targetId) api.decorator(api.pipeline(globalThis.saved ??= p));",
+        ),
+        run("api.decorator(api.pipeline({...api.observe()}));"),
+        run("api.pipeline(api.observe());"),
+        run("api.decorator(api.pipeline(api.observe())); return Promise.resolve();"),
+        run("api.decorator(api.pipeline(api.observe())); throw Error();"),
+        run("api.decorator(api.observe()); api.pipeline(api.observe());"),
+    ]);
+    for row in &rows {
+        assert_eq!(row["chants"].as_array().unwrap().len(), 4);
+        for record in &row["chants"].as_array().unwrap()[2..] {
+            assert_eq!(record["reasonCode"], "chant-mismatch");
+            assert_eq!(record["steps"], json!([]));
+        }
+    }
+    assert!(rows[0]["chants"][0].get("reasonCode").is_none());
+    assert_eq!(rows[0]["chants"][1]["reasonCode"], "chant-mismatch");
+    for i in [1, 2, 5] {
+        assert_eq!(rows[i]["chants"][0]["reasonCode"], "chant-mismatch");
+    }
+    for i in [3, 4] {
+        assert_eq!(rows[i]["chants"][0]["reasonCode"], "chant-error");
+    }
+}
+
+#[test]
 fn compiled_project_fixtures_use_the_same_worker_abi() {
     let fixture: Value = serde_json::from_str(include_str!("fixtures/chant-mixed.json")).unwrap();
     let fixtures = fixture["fixtures"].as_array().unwrap();

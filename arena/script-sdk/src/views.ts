@@ -149,7 +149,17 @@ export interface SeasonPages {
   }[];
 }
 
+/** Team-visible candidates in millimeters. Cast with the id, never coordinates. */
+export type BlinkLanding = Readonly<Point3Milli> & { readonly id: EntityId };
+export interface BlinkView {
+  readonly known: boolean;
+  readonly readyTick: number;
+  readonly actorId: EntityId;
+  readonly landings: readonly BlinkLanding[];
+}
+
 export interface AuthorizedWorldView {
+  readonly blink?: BlinkView;
   readonly pages?: SeasonPages;
   readonly shelf?: ShelfView;
   readonly tactics?: TacticalSnapshot;

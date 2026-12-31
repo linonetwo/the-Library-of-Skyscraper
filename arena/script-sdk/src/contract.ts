@@ -2,7 +2,7 @@ import type {
   AuthorizedWorldView, EntityId, PlayerScriptView, RuleMemory,
   SquadScriptView, TaskQueueView, TaskDraft,
 } from './views.ts';
-import type { ChantInkStrike } from './chant.ts';
+import type { ChantBlink, ChantInkStrike } from './chant.ts';
 
 export interface RuleExecutionLimits {
   readonly maxIntents: number;
@@ -44,7 +44,7 @@ export interface DeliverIntentDraft extends BaseIntentDraft { readonly type: 'de
 export interface AttackIntentDraft extends BaseIntentDraft { readonly type: 'attack'; readonly targetId?: EntityId }
 export interface RepairIntentDraft extends BaseIntentDraft { readonly type: 'repair'; readonly buildingId: EntityId }
 export interface ClaimIntentDraft extends BaseIntentDraft { readonly type: 'claim'; readonly roomId: EntityId }
-export interface CastIntentDraft extends BaseIntentDraft { readonly type: 'cast'; readonly skillId: 'ink-strike'; readonly targetId: EntityId }
+export interface CastIntentDraft extends BaseIntentDraft { readonly type: 'cast'; readonly skillId: 'ink-strike' | 'blink'; readonly targetId: EntityId }
 export interface CaptureIntentDraft extends BaseIntentDraft { readonly type: 'capture' }
 
 export interface BuildIntentDraft extends BaseIntentDraft {
@@ -83,4 +83,5 @@ export type ShelfRuleDecisionResult = RuleDecisionResult<ActionIntentDraft | She
 export interface ActionRuleModule {
   decide(ctx: RuleContext): ShelfRuleDecisionResult;
   chantInkStrike?: ChantInkStrike;
+  chantBlink?: ChantBlink;
 }
