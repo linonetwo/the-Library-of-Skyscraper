@@ -5,8 +5,10 @@ import { randomUUID } from 'node:crypto';
 import { registerBrowserTools } from './browser.mjs';
 
 import { serviceOrigin } from './origins.mjs';
+import { seasonAuth } from './season-auth.mjs';
 
 const base = serviceOrigin(process.env.ARENA_BASE_URL ?? 'http://127.0.0.1:8787', 'ARENA_BASE_URL');
+const admission = seasonAuth(process.env.ARENA_SEASON_AUTH_FILE, base);
 const sessions = new Map();
 const server = new McpServer({ name: 'skyscraper-arena', version: '0.1.0' });
 const identifier = z.string().min(1).max(128);
@@ -26,10 +28,10 @@ const commandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('build'), roomId: identifier, kind: z.enum(['tower', 'catalog']) }).strict(),
   z.object({ type: z.literal('rule'), preset: z.enum(['gather', 'defend', 'explore']), retreatHp: z.number().int().min(0).max(100), assignTasks: z.boolean().optional() }).strict(),
 ]);
-async function request(path, body, token, { method = body === undefined ? 'GET' : 'POST', timeout = 10000 } = {}) {
+async function request(path, body, token, { method = body === undefined ? 'GET' : 'POST', timeout = 10000, headers } = {}) {
   const response = await fetch(new URL(path, base), {
     method,
-    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { ...headers, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(timeout),
     redirect: 'error',
@@ -87,9 +89,12 @@ function seasonRequest(handle, suffix, body, options) {
   return request(`/api/seasons/${encodeURIComponent(seat.seasonId)}/${suffix}`, body, seat.token, options);
 }
 tool('Season.list', 'List seasons, clocks, occupancy and next opening.', {}, () => request('/api/seasons'), true);
-tool('Season.join', 'Take a new seat. Reuse the returned handle after a connection failure; joining again creates another player.',
+tool('Season.join', 'Anonymous: take a new seat. Edge: join or reclaim the configured account’s seat even when full. Reuse the handle after a transient connection failure.',
   { seasonId: identifier.regex(/^[\w-]+$/) }, async ({ seasonId }) => {
-    const reply = await request(`/api/seasons/${encodeURIComponent(seasonId)}/join`, undefined, undefined, { method: 'POST' });
+    if (admission && (await request('/api/seasons')).joinMode !== 'edge')
+      throw new Error('Arena authority rejected formal join: expected an edge gateway');
+    const reply = await request(`/api/seasons/${encodeURIComponent(seasonId)}/join`, undefined, undefined,
+      { method: 'POST', headers: admission });
     const { playerId, token } = z.object({ seasonId: z.literal(seasonId), playerId: identifier, token: z.string().min(1) }).parse(reply);
     const handle = randomUUID();
     seats.set(handle, { seasonId, token });

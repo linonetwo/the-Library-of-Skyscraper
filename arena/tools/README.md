@@ -27,6 +27,35 @@ events; `Replay.export` downloads recorded actions with the requesting player's 
 
 ### Multiplayer seasons
 
+Anonymous play is unchanged without `ARENA_SEASON_AUTH_FILE`. For an authenticated
+gateway (`Season.list().joinMode === "edge"`), run one trusted stdio process per
+account. Set `ARENA_BASE_URL=https://arena.example` and set `ARENA_SEASON_AUTH_FILE`
+to the absolute path of a private JSON file outside the checkout. Create it with
+owner-only access (POSIX mode 0600; use a private ACL on Windows):
+
+```json
+{"origin":"https://arena.example","cookie":"session=REPLACE_LOCALLY"}
+```
+
+Provide only the single session cookie explicitly authorized for that gateway.
+Never paste it into a prompt, tool call, command line or source control. There is no
+browser cookie discovery. The file is read once at startup; an invalid file or
+origin mismatch stops startup. Use HTTPS except for loopback development.
+Only `Season.join` sends Cookie and Origin, after checking the directory is
+`edge`. Other seat calls use an in-memory Bearer. No anonymous fallback or redirects.
+The gateway and session endpoint must share the configured public origin.
+
+On another device, provision its own session for the same account and call
+`Season.join` with the original season ID, even if full. Expect the same player
+and a new process-local handle. After a 401, renew the session locally and restart
+MCP. Existing seat handles can outlive the login session; close the process when
+done. Never share the process between users.
+
+To exercise full-seat recovery locally, point `ARENA_TEST_GATEWAY_DIR` at the
+#318 `arena/gateway` directory and `ARENA_TEST_AUTHORITY` at a compatible binary,
+then run `node --test ../tests/mcp-season-auth.test.mjs` from `arena/tools`.
+The test uses temporary keys, loopback and a simulated session endpoint.
+
 Use the same stdio server and `ARENA_BASE_URL`. Example tool calls (substitute
 values from previous results; keep the MCP process running):
 
