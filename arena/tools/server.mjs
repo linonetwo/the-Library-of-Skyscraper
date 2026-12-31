@@ -97,6 +97,17 @@ tool('Season.join', 'Take a new seat. Reuse the returned handle after a connecti
   });
 tool('Season.state', 'Read this seat’s visible rooms, actors, standings, events and script status. Poll at season.tickSeconds.',
   seatSchema, ({ handle }) => seasonRequest(handle, 'state'), true);
+tool('Season.timeline', 'Read recent decisions for this seat, oldest first within each page. Pass nextBeforeTick as beforeTick for older frames; gaps mark missing history. Unavailable after archival.',
+  { ...seatSchema, beforeTick: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+    limit: z.number().int().min(1).max(24).optional() },
+  ({ handle, beforeTick, limit }) => {
+    const query = new URLSearchParams();
+    if (beforeTick !== undefined) query.set('beforeTick', String(beforeTick));
+    if (limit !== undefined) query.set('limit', String(limit));
+    return seasonRequest(handle, query.size ? `timeline?${query}` : 'timeline');
+  }, true);
+tool('Season.report', 'Read this seat’s score breakdown, closed phases and standings. Reuse the same handle after archival, even when state and timeline return 404.',
+  seatSchema, ({ handle }) => seasonRequest(handle, 'report'), true);
 tool('Season.plan', 'Switch from script to preset. Target a visible room or omit for automatic selection. Omit study or pass null to stop research. Returns state including economy.',
   { ...seatSchema, preset: z.enum(['gather', 'expand', 'defend']), target: identifier.nullable().optional(),
     study: z.enum(['logistics', 'construction', 'catalog', 'combat', 'chant']).nullable().optional() },
