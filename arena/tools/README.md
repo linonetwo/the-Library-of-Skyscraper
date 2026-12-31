@@ -88,6 +88,42 @@ gathering, research, two revisions, seat isolation, rollback, paging and live
 reports. Append `--archive` to wait for natural rotation (about 10–12 minutes)
 and check both archived reports with the same handles.
 
+#### Two-team atrium smoke
+
+From `arena/tools`, with an authority supporting hall movement, line of sight,
+preview and timeline (tested on `7eec5f8c`), allow about 65 seconds:
+
+```sh
+ARENA_BRIDGE_AUTHORITY=/absolute/path/to/skyscraper-arena-server \
+ARENA_SCRIPT_RUNNER=/absolute/path/to/runner \
+ARENA_SCRIPT_TOOLCHAIN=/absolute/path/to/arena/script-toolchain/cli.mjs \
+node --test ../tests/mcp-season-bridge.test.mjs
+```
+
+This opt-in test starts a fresh two-seat loopback season in `TMPDIR`. All player
+actions use the real MCP stdio client. The guard and scout move to `pcg:4:-2`,
+outside either protected base. The guard climbs first. The scout checks `state`
+and `hall`, then tests a known target ID **only in preview**. After the scout
+climbs, the identical draft must lock the guard. The live TS rules select only
+visible opponents and fire once when both reach the bridge centre at full HP.
+The receipt pairs each seat's published hash, target and combat HP from
+`timeline` by decision tick. The resulting world state appears one tick later.
+The first sampled mutual sighting on the way up is informational, not proof
+that a projectile can pass or that the bridge is the first possible sightline.
+
+Example receipt (`7eec5f8c`, `test-1798717920`, positions in mm):
+
+| Tick | Observation |
+| --- | --- |
+| 136 | Scout on floor, guard on bridge. Neither scout view lists the guard. The probe rejects the guessed ID. |
+| 145 | First sampled mutual contact: scout still on the floor at `(8000,9600,0)`. |
+| 166 | Both attack orders accepted: `p1-guard` (`e6f3655350…`) → `p2-scout` and `p2-scout` (`dad1a57cfe…`) → `p1-guard`. |
+| 167 | Both on bridge at z=5000. Guard HP 100→85, scout HP 100→75. Same probe now locks the guard. |
+
+The initial blind spot does **not** cover the whole lower floor. To test cover
+separately, hold the shooter below while a teammate spots from the bridge;
+check `blockedReason` and unchanged combat HP rather than relying on visibility.
+
 ### Session scripts
 
 `Script.getState({handle})` returns the active version's memory and the player's
