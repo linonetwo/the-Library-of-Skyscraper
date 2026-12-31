@@ -20,6 +20,9 @@ use skyscraper_arena_server::{PublishedScript, SourceProject};
 
 type Reply = Result<Json<Value>, Error>;
 
+#[cfg(test)]
+mod rejoin_tests;
+
 pub fn router(hub: Hub) -> Router<crate::store::Store> {
     Router::new()
         .route("/api/seasons", get(list))
@@ -97,15 +100,20 @@ async fn join(
     headers: HeaderMap,
 ) -> Result<impl IntoResponse, Error> {
     let token = hub.identity.issue(&id, &headers, now())?;
-    let change = Change::Join(ticket(&token));
-    let credentials = mutate(
-        hub,
-        id,
-        move |_| Ok(change),
-        move |world, player| json!({"playerId":player,"seasonId":world.season.id,"token":token}),
-    )
-    .await?;
-    Ok(([(header::CACHE_CONTROL, "no-store")], credentials))
+    let digest = ticket(&token);
+    let cache = [(header::CACHE_CONTROL, "no-store")];
+    let credentials = move |world: &World, player: &str| json!({"playerId":player,"seasonId":world.season.id,"token":token});
+    // A verified rejoin needs neither a turn nor a checkpoint. In particular,
+    // don't hold the turn writer while waiting for a slow background save.
+    if matches!(hub.identity, Identity::Edge { .. }) {
+        let table = hub.table(&id).await?;
+        let game = table.game.read().await;
+        if let Some(player) = game.world.tickets.get(&digest) {
+            return Ok((cache, Json(credentials(&game.world, player))));
+        }
+    }
+    let reply = mutate(hub, id, move |_| Ok(Change::Join(digest)), credentials).await?;
+    Ok((cache, reply))
 }
 
 async fn strategy(
@@ -179,8 +187,8 @@ async fn mutate(
     tokio::task::spawn_blocking(move || {
         let _writer = writer;
         let update = change(&game.world)?;
-        // A retry or a second device is a read, not an admission. Keep the
-        // lookup and the first durable Join in the same writer critical section.
+        // Two first joins can both miss the read path. Recheck under the
+        // writer before admission so only one of them consumes a seat.
         if let Change::Join(ticket) = &update
             && let Some(player) = game.world.tickets.get(ticket)
         {
