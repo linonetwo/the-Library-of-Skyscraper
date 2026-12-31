@@ -80,11 +80,11 @@ impl World {
         }
         misses.extend(self.fight(&orders));
         trace.after_combat(self, misses);
-        let blocked = self.act(orders);
+        let mut logistics = self.act(orders);
         self.tick += 1;
         self.recover();
-        self.accrue();
-        trace.finish(self, blocked);
+        self.accrue_into(&mut logistics);
+        trace.finish(self, logistics);
         let phase = self.phase();
         if phase != Phase::Settled {
             self.fill_roster();

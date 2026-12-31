@@ -4,13 +4,14 @@ use super::{
     orders::Order,
     score::{Reason, SiteIncome},
     sight::{Index, Kind},
+    timeline::Settlement,
     world::World,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
 impl World {
-    pub fn act(&mut self, orders: BTreeMap<String, Order>) -> BTreeMap<String, &'static str> {
-        let mut blocked = BTreeMap::new();
+    pub(super) fn act(&mut self, orders: BTreeMap<String, Order>) -> Settlement {
+        let mut result = Settlement::default();
         let mut presence = BTreeMap::<Hex, BTreeSet<&str>>::new();
         for a in self.actors.values().filter(|a| a.hp > 0) {
             presence.entry(a.room_id).or_default().insert(&a.owner);
@@ -23,7 +24,7 @@ impl World {
         // Rotate first access to the last unit of a shared stockpile.
         let mut queue: Vec<_> = orders.into_iter().collect();
         if queue.is_empty() {
-            return blocked;
+            return result;
         }
         let start = self.tick as usize % queue.len();
         queue.rotate_left(start);
@@ -35,22 +36,30 @@ impl World {
             let pos = a.room_id;
             if let Order::Page(shelf, action) = order {
                 if let Some(reason) = self.read_page(&id, shelf, action) {
-                    blocked.insert(id, reason);
+                    result.blocked.insert(id, reason);
                 }
                 continue;
             }
             if let Order::Study(room, tech) = order {
                 if let Some(reason) = self.study(&id, room, tech, contested.contains(&pos)) {
-                    blocked.insert(id, reason);
+                    result.blocked.insert(id, reason);
                 }
                 continue;
             }
             let mut block = |reason| {
-                blocked.insert(id.clone(), reason);
+                result.blocked.insert(id.clone(), reason);
                 "blocked"
             };
             let can_claim = self.can_claim(pos) && !contested.contains(&pos);
-            let stock = self.room(pos).resources;
+            let room = self.room(pos);
+            let stock = room.resources;
+            let before = matches!(order, Order::Claim | Order::Build | Order::Repair).then(|| {
+                (
+                    room.owner.map(str::to_owned),
+                    room.tower,
+                    self.teams[&a.owner].player.materials,
+                )
+            });
             let a = self.actors.get_mut(&id).unwrap();
             let team = self.teams.get_mut(&a.owner).unwrap();
             let at_home = pos == team.player.home;
@@ -175,11 +184,28 @@ impl World {
                 Order::Study(..) | Order::Page(..) => unreachable!(),
             }
             .into();
+            if let Some((owner, tower, materials)) = before
+                && let Some(site) = self.sites.get(&pos)
+            {
+                result.changed(
+                    self.tick,
+                    a,
+                    site,
+                    owner,
+                    tower,
+                    materials - self.teams[&a.owner].player.materials,
+                );
+            }
         }
-        blocked
+        result
     }
 
+    #[cfg(test)]
     pub fn accrue(&mut self) {
+        self.accrue_into(&mut Settlement::default());
+    }
+
+    pub(super) fn accrue_into(&mut self, result: &mut Settlement) {
         if !self.tick.is_multiple_of(10) {
             return;
         }
@@ -194,6 +220,16 @@ impl World {
             if guarded
                 && (contested || (kind != Kind::Base && site.tower == 0 && present.is_empty()))
             {
+                let unguarded = kind != Kind::Base
+                    && site.tower == 0
+                    && !present.iter().any(|a| a.owner == *owner);
+                result.skipped(
+                    self.tick.saturating_sub(1),
+                    hex,
+                    owner,
+                    site.tower,
+                    unguarded,
+                );
                 continue;
             }
             let points = match kind {

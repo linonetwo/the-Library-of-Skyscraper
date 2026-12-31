@@ -44,6 +44,10 @@ pub(super) struct Frame {
     task_changes: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     page_receipts: Vec<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    facility_receipts: Vec<super::facilities::Receipt>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    income_skips_omitted: Option<usize>,
     actors: [Member; 3],
 }
 
@@ -227,6 +231,8 @@ impl Turn {
                     score_delta: 0,
                     spell: None,
                     page_receipts: Vec::new(),
+                    facility_receipts: Vec::new(),
+                    income_skips_omitted: None,
                     task_changes: script
                         .and_then(|s| s.tasks.as_ref())
                         .and_then(|next| team.task_changes(next)),
@@ -254,16 +260,20 @@ impl Turn {
         }
     }
 
-    pub fn finish(self, world: &mut World, blocked: BTreeMap<String, &'static str>) {
+    pub(in crate::seasons) fn finish(self, world: &mut World, mut result: super::Settlement) {
         let settled = world.phase() == Phase::Settled;
         for (owner, mut frame) in self.0 {
             for a in &mut frame.actors {
-                if let Some(&reason) = blocked.get(&a.actor_id) {
+                if let Some(&reason) = result.blocked.get(&a.actor_id) {
                     a.blocked_reason = Some(reason.into());
                 }
                 a.after = (&world.actors[&a.actor_id]).into();
             }
             let team = world.teams.get_mut(&owner).unwrap();
+            if let Some(batch) = result.receipts.remove(&owner) {
+                frame.facility_receipts = batch.rows;
+                frame.income_skips_omitted = (batch.omitted > 0).then_some(batch.omitted);
+            }
             frame.settled = settled;
             frame.spell = team.ink.receipt(world.tick);
             if team
