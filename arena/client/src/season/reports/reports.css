@@ -1,5 +1,4 @@
 .sc .sc-sheet.events {
-  width: min(420px, 100%);
   grid-template-columns: minmax(0, 1fr);
 }
 .sc .events .sr-tabs button {
