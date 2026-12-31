@@ -12,6 +12,7 @@ const code = await readFile("../script-sdk/examples/season-pages.ts", "utf8");
 const { seasons } = await fetch(`${base}/api/seasons`).then(r => r.json());
 const ids = seasons.filter(s => s.players === seats).map(s => s.id);
 assert.equal(ids.length, 9);
+assert.ok(Number.isInteger(seats) && seats > 0 && duration >= 10000);
 const samples = new Map();
 const counts = new Map();
 const latest = new Map();
@@ -39,6 +40,10 @@ async function request(id, seat, endpoint, project) {
     if (!r.ok) throw Error(`HTTP ${r.status}`);
     const data = JSON.parse(payload);
     if (endpoint === "state") assert.equal(data.player.id, `p${seat + 1}`);
+    if (endpoint === "scripts/preview") {
+      assert.equal(data.active.error, null);
+      assert.equal(data.draft.error, null);
+    }
     record(endpoint, performance.now() - start);
   } catch (err) {
     if (++failures <= 5) console.log(endpoint, err.message);
@@ -55,7 +60,8 @@ async function metrics() {
     if (name.endsWith("_total")) totals[name] = (totals[name] ?? 0) + value;
     if (name === "behind_ticks") record(name, value);
     if (name === "tick") turns.set(id, value);
-    if (name.endsWith("_milliseconds") && latest.has(id) && turns.get(id) !== latest.get(id)) record(name, value);
+    if (["turn_milliseconds","script_milliseconds"].includes(name) &&
+        latest.has(id) && turns.get(id) !== latest.get(id)) record(name, value);
   }
   for (const [id, tick] of turns) latest.set(id, tick);
   return totals;
@@ -72,6 +78,8 @@ function send(...args) {
 let cursor = 0;
 let edit = 0;
 let nextSample = 0;
+const initial = await metrics();
+const starts = new Map(latest);
 while (performance.now() - start < duration) {
   const ms = performance.now() - start;
   const count = Math.floor(ms * seats * ids.length / 5000);
@@ -101,5 +109,9 @@ for (const [name, values] of samples) {
   console.log(name, "n", values.length, "p95", values[Math.ceil(values.length * .95) - 1], "max", values.at(-1));
 }
 assert.equal(failures, 0);
+for (const id of ids) assert.ok(latest.get(id) > starts.get(id), `${id} stalled`);
+assert.ok(totals.script_calls_total - initial.script_calls_total >= ids.length * seats);
+assert.ok(samples.get("state").length >= Math.floor(duration / 5000 - 1) * seats * ids.length);
+assert.ok(samples.has("scripts/preview") && samples.has("scripts"));
 assert.equal(totals.checkpoint_errors_total, 0);
 assert.equal(totals.script_errors_total, 0);
