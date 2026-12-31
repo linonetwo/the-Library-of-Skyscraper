@@ -1,4 +1,5 @@
 import type { Season } from "./api";
+import { isEnglish, seasonLanguage } from "./language.ts";
 
 const labels = {
   zh: {
@@ -23,8 +24,8 @@ const labels = {
   },
 };
 
-export function seatLabels(language = globalThis.navigator?.language ?? "zh") {
-  const text = /^en(-|$)/i.test(language) ? labels.en : labels.zh;
+export function seatLabels(language = seasonLanguage) {
+  const text = isEnglish(language) ? labels.en : labels.zh;
   return {
     ...text,
     counts({ players, bots }: Pick<Season, "players" | "bots">) {

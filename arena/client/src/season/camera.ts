@@ -20,7 +20,8 @@ function gesture(points: Map<number, Point>) {
   };
 }
 
-export function useCamera(rooms: Room[], selected?: Room) {
+export function useCamera(rooms: Room[], selected?: Room, opening?: Room) {
+  const [entry] = useState(() => opening && position(opening));
   const viewport = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: innerWidth, h: innerHeight });
   const [view, setView] = useState<View | null>(null);
@@ -50,10 +51,10 @@ export function useCamera(rooms: Room[], selected?: Room) {
     ),
   );
   const overview = { x: (right + left) / 2, y: (bottom + top) / 2, scale: fit };
-  const current = view ?? {
-    ...overview,
-    scale: Math.max(size.w < 650 ? 0.73 : 0.82, fit),
-  };
+  const readable = size.w < 650 ? 0.8 : 0.96;
+  const current = view ?? (entry && fit < readable
+    ? { ...entry, scale: readable }
+    : overview);
   const focus = (p: Point) =>
     setView({ ...p, scale: size.w < 650 ? 0.86 : 1.08 });
   const narrow = innerWidth <= 650;
