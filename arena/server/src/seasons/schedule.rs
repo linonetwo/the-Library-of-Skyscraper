@@ -17,6 +17,9 @@ pub struct Season {
     pub ends_at: u64,
     pub tick_seconds: u64,
     pub capacity: usize,
+    // Missing in already-running seasons. Never retrofit new scoring rules.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) objective_rules: Option<super::objectives::Rules>,
 }
 
 #[derive(Clone, Copy)]
@@ -65,6 +68,7 @@ impl Schedule {
             ends_at: opens_at + self.duration,
             tick_seconds: self.tick_seconds,
             capacity: self.capacity,
+            objective_rules: Some(*super::objectives::DEFAULTS),
         }
     }
 }

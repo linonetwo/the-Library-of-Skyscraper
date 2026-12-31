@@ -12,6 +12,7 @@ pub struct Standing<'a> {
 impl World {
     pub fn summary(&self) -> Value {
         let mut summary = json!(self.season);
+        summary.as_object_mut().unwrap().remove("objectiveRules");
         summary["phase"] = json!(self.phase());
         summary["tick"] = json!(self.tick);
         summary["players"] = json!(self.teams.len());
@@ -59,6 +60,7 @@ impl World {
         };
         json!({
             "season":self.summary(), "player":team.player, "events":team.events,
+            "objectives":team.objective_views(&self.season, self.tick),
             "rooms":sight.rooms, "actors":sight.actors, "standings":standings,
             "script":script, "report":team.report, "result":result,
         })

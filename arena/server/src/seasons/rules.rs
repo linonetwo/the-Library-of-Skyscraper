@@ -43,7 +43,7 @@ impl Job<'_> {
 
     async fn execute(self, world: &World, workers: &ScriptWorkers) -> Outcome {
         let sight = world.sight(self.owner);
-        let request = self.request(world.tick, &sight);
+        let request = self.request(world, &sight);
         // A team's position in the roster must not eat its execution time.
         // V8 enforces 100ms of its own; also bound IPC and runner startup.
         match timeout(Duration::from_millis(350), workers.execute(&request)).await {

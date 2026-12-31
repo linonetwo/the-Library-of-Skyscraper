@@ -63,6 +63,8 @@ pub struct Team {
     pub report: Report,
     #[serde(default)]
     pub(super) ledger: super::score::Ledger,
+    #[serde(default)]
+    pub(super) objectives: [super::objectives::Progress; 3],
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub splits: Vec<super::archive::Split>,
 }
@@ -173,6 +175,7 @@ impl World {
             program: None,
             report: Report::default(),
             ledger: super::score::Ledger::new(self.tick),
+            objectives: Default::default(),
             splits: Vec::new(),
         };
         team.record(

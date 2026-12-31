@@ -7,6 +7,7 @@ mod disk;
 mod hex;
 mod hub;
 mod logistics;
+mod objectives;
 mod ops;
 mod orders;
 mod routes;

@@ -43,12 +43,13 @@ impl Team {
         });
     }
 
-    fn card(&self, rank: usize, season: &Season) -> Value {
+    fn card(&self, rank: usize, season: &Season, tick: u64) -> Value {
         let (breakdown, ledger) = self.score_report(season);
         json!({
             "playerId": self.player.id, "rank": rank, "score":self.player.score,
             "materials":self.player.materials, "report":self.report, "rule":self.rule(),
             "breakdown": breakdown, "scoreLedger": ledger,
+            "objectives": self.objective_views(season, tick),
             "closedPhases":self.splits
         })
     }
@@ -74,7 +75,7 @@ impl World {
     pub fn report_for(&self, player: &str) -> Value {
         let rows = self.standings();
         let rank = rows.iter().find(|r| r.id == player).unwrap().rank;
-        let mut card = self.teams[player].card(rank, &self.season);
+        let mut card = self.teams[player].card(rank, &self.season, self.tick);
         card["season"] = self.summary();
         card["standings"] = json!(rows);
         card
@@ -89,7 +90,7 @@ impl World {
             .map(|(ticket, owner)| {
                 (
                     ticket.clone(),
-                    self.teams[owner].card(ranks[owner.as_str()], &self.season),
+                    self.teams[owner].card(ranks[owner.as_str()], &self.season, self.tick),
                 )
             })
             .collect();

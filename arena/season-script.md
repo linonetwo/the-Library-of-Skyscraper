@@ -6,7 +6,7 @@
 可排查运行错误；提交 `/plan` 切回预制策略。
 
 示例：优先去计划指定的可见资源房，否则选离据点最近的资源房。满载或资源耗尽就返程，
-到家交付。`ticks` 记录脚本成功提交的次数。
+到家交付。`ticks` 记录脚本成功提交的次数，`goal` 记录观察到的本队当期目标。
 
 ```ts
 import type {
@@ -48,7 +48,8 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
     }
   }
   const n = ctx.memory.ticks;
-  return { intents, memoryPatch: { set: { ticks: typeof n === 'number' ? n + 1 : 1 } } };
+  const goal = ctx.player.objective?.objectiveId ?? null;
+  return { intents, memoryPatch: { set: { ticks: typeof n === 'number' ? n + 1 : 1, goal } } };
 }
 ```
 
