@@ -1,7 +1,32 @@
 use super::{command::unavailable, scenario::number};
-use crate::{Session, TacticalAction, TacticalPhase, TacticalValues};
+use crate::{Actor, Building, Session, TacticalAction, TacticalPhase, TacticalValues};
 
 impl Session {
+    pub(super) fn repair_blocker(
+        &self,
+        actor: &Actor,
+        building: Option<&Building>,
+    ) -> Option<&'static str> {
+        unavailable(self, actor).or_else(|| match building {
+            None => Some("building-gone"),
+            Some(b) if b.owner != actor.owner => Some("building-not-owned"),
+            Some(b) if b.hp == 0 => Some("building-destroyed"),
+            Some(b) if b.construction_ticks < b.required_ticks => Some("building-incomplete"),
+            Some(b) if b.hp >= b.max_hp => Some("building-full"),
+            Some(b) if b.room_id != actor.room_id => Some("building-outside-room"),
+            _ if self.players[&actor.owner].materials < number("repair", "materialCost") as u32 => {
+                Some("insufficient-materials")
+            }
+            _ if self.tactics.as_ref().unwrap().actor_states[&actor.id]
+                .last_repair_tick
+                .is_some_and(|t| self.tick < t + number("repair", "intervalTicks")) =>
+            {
+                Some("repair-cooldown")
+            }
+            _ => None,
+        })
+    }
+
     pub(crate) fn repair_building(
         &mut self,
         owner: &str,
@@ -10,27 +35,7 @@ impl Session {
     ) -> Result<(), String> {
         let (entity, mut actor) = self.owned_actor(owner, actor_id)?;
         let index = self.buildings.iter().position(|b| b.id == building_id);
-        let reason = unavailable(self, &actor).or_else(|| match index {
-            None => Some("building-gone"),
-            Some(i) if self.buildings[i].owner != owner => Some("building-not-owned"),
-            Some(i) if self.buildings[i].hp == 0 => Some("building-destroyed"),
-            Some(i) if self.buildings[i].construction_ticks < self.buildings[i].required_ticks => {
-                Some("building-incomplete")
-            }
-            Some(i) if self.buildings[i].hp >= self.buildings[i].max_hp => Some("building-full"),
-            Some(i) if self.buildings[i].room_id != actor.room_id => Some("building-outside-room"),
-            _ if self.players[owner].materials < number("repair", "materialCost") as u32 => {
-                Some("insufficient-materials")
-            }
-            _ if self.tactics.as_ref().unwrap().actor_states[actor_id]
-                .last_repair_tick
-                .is_some_and(|t| self.tick < t + number("repair", "intervalTicks")) =>
-            {
-                Some("repair-cooldown")
-            }
-            _ => None,
-        });
-        if let Some(reason) = reason {
+        if let Some(reason) = self.repair_blocker(&actor, index.map(|i| &self.buildings[i])) {
             self.tactical_reject(
                 &actor,
                 building_id,

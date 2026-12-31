@@ -8,6 +8,7 @@ pub const TACTICAL_SIMULATION_VERSION: u32 = 8;
 mod attack;
 mod claim;
 mod command;
+mod guard_repair;
 pub(crate) mod point_presence;
 mod repair;
 mod scenario;
