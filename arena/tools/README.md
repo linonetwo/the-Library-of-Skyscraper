@@ -120,6 +120,43 @@ gathering, research, two revisions, seat isolation, rollback, paging and live
 reports. Append `--archive` to wait for natural rotation (about 10–12 minutes)
 and check both archived reports with the same handles.
 
+#### Two-team atrium smoke
+
+From `arena/tools`, with an authority supporting hall movement, line of sight,
+preview and timeline (tested on `4916a05f` plus `5fcc8df4`), allow about 70 seconds:
+
+```sh
+ARENA_BRIDGE_AUTHORITY=/absolute/path/to/skyscraper-arena-server \
+ARENA_SCRIPT_RUNNER=/absolute/path/to/runner \
+ARENA_SCRIPT_TOOLCHAIN=/absolute/path/to/arena/script-toolchain/cli.mjs \
+node --test ../tests/mcp-season-bridge.test.mjs
+```
+
+This opt-in test starts a fresh two-seat loopback season in `TMPDIR`. All player
+actions use the real MCP stdio client. The guard and scout move to `pcg:4:-2`,
+outside either protected base. The guard climbs first. The scout checks `state`
+and `hall`, then tests a known target ID **only in preview**. After the scout
+climbs, the identical draft must lock the guard. The live TS rules select only
+visible opponents and fire once when both settle on the bridge at full HP.
+Check `surface` and `idle`, not a fixed x coordinate: each seat has its own lane.
+The receipt pairs each seat's published hash, target and combat HP from
+`timeline` by decision tick. The resulting world state appears one tick later.
+The first sampled mutual sighting on the way up is informational, not proof
+that a projectile can pass or that the bridge is the first possible sightline.
+
+Example receipt (`4916a05f` plus `5fcc8df4`, `test-1798719240`, positions in mm):
+
+| Tick | Observation |
+| --- | --- |
+| 78 | Scout at `(14300,14400,0)`, guard on bridge. Neither scout view lists the guard. The probe rejects the guessed ID. |
+| 88 | First sampled mutual contact: scout still on the floor at `(7890,9600,0)`. |
+| 110 | Both attack orders accepted: `p1-guard` (`14397e566b…`) → `p2-scout` and `p2-scout` (`253ef4d61e…`) → `p1-guard`. |
+| 111 | Guard `(17744,15600,5000)` HP 100→85, scout `(17890,14400,5000)` HP 100→75. Same probe now locks the guard. |
+
+The initial blind spot does **not** cover the whole lower floor. To test cover
+separately, hold the shooter below while a teammate spots from the bridge;
+check `blockedReason` and unchanged combat HP rather than relying on visibility.
+
 ### Session scripts
 
 `Script.getState({handle})` returns the active version's memory and the player's
