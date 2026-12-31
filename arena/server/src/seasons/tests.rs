@@ -8,6 +8,37 @@ use super::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
+#[tokio::test]
+async fn invitations_survive_empty_waves_and_recipe_changes() {
+    use super::hub::{Hub, now};
+    use tokio::sync::watch;
+    let root = std::env::temp_dir().join(format!("season-open-{}", uuid::Uuid::new_v4()));
+    let (_stop, shutdown) = watch::channel(true);
+    let schedule = Schedule::new("test", 8).unwrap();
+    let time = now();
+    let previous = schedule.current(time - schedule.interval);
+    let current = schedule.current(time);
+    {
+        let disk = Disk::open(root.join("seasons/test")).unwrap();
+        disk.save(&Game::from_world(World::new(
+            previous.clone(),
+            previous.opens_at,
+        )))
+        .unwrap();
+    }
+    let hub = Hub::open(root.clone(), Schedule::new("test", 16).unwrap(), shutdown)
+        .await
+        .unwrap();
+    let listed = hub.table(&previous.id).await.unwrap();
+    let game = listed.game.read().await;
+    assert_eq!(game.world.season.capacity, 8);
+    assert!(game.world.tick >= previous.tick_at(time));
+    let fresh = hub.disk.load(&current.id).unwrap();
+    assert!(fresh.world.teams.is_empty());
+    assert_eq!(fresh.world.season.capacity, 16);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 fn arena(teams: usize) -> World {
     let mut world = World::new(Schedule::new("test", 256).unwrap().current(0), 0);
     for i in 0..teams {
