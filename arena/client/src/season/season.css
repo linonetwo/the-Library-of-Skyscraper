@@ -1,0 +1,461 @@
+.sc {
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: max(14px, env(safe-area-inset-top)) 16px
+    max(14px, env(safe-area-inset-bottom));
+  background: radial-gradient(
+    ellipse at 50% 46%,
+    #456964,
+    #1b393e 50%,
+    #08171f 95%
+  );
+  color: var(--paper);
+  font-size: 14px;
+  --rim: 1px solid #cfa56a80;
+  --glass: linear-gradient(120deg, #203b3c, #0b2028);
+}
+.sc::before,
+.sc::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.sc::before {
+  opacity: 0.42;
+  background:
+    radial-gradient(#ffe69d 1px, transparent 1.6px) 0 0/193px 137px,
+    radial-gradient(#fff8 1px, transparent 2px) 10px 20px/83px 97px,
+    repeating-radial-gradient(circle, #e5ce9126 0 1px, transparent 2px 109px);
+}
+.sc::after {
+  inset: 9px;
+  border: 1px solid #efd88b33;
+}
+.sc button,
+.sc a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 12px;
+  color: inherit;
+  text-decoration: none;
+}
+.sc button:hover:not(:disabled),
+.sc a:hover {
+  color: #ffe0a2;
+  background-color: #edd49a12;
+}
+.sc svg {
+  width: 18px;
+  height: 18px;
+  color: var(--gold);
+}
+.sc b,
+.sc h2,
+.sc strong,
+.sc a {
+  color: #f4d396;
+}
+.sc small {
+  display: block;
+  color: #a6c5bd;
+  letter-spacing: 0.03em;
+}
+.sc p {
+  line-height: 1.7;
+  color: #c3d6cd;
+}
+.sc header,
+.sc footer,
+.sc-tools,
+.sc-squad,
+.sc-sheet,
+.sc-gate {
+  border: var(--rim);
+  background: var(--glass);
+  box-shadow:
+    0 10px 24px #040e1899,
+    inset 0 0 0 3px #142629,
+    inset 0 0 0 4px #ffe0af28;
+}
+.sc header,
+.sc footer,
+.sc-row,
+.sc-tools,
+.sc-squad,
+.sc-member {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sc header {
+  grid-area: 1/1;
+  padding: 6px 14px;
+  gap: 22px;
+}
+.sc header div {
+  flex: 1;
+}
+.sc header b {
+  font: 22px Georgia;
+}
+.sc header span,
+.sc-squad strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.sc header strong {
+  font: 600 17px serif;
+  letter-spacing: 0.06em;
+}
+.sc header button,
+.sc footer button {
+  color: #f5d399;
+}
+.sc footer,
+.sc-squad,
+.sc-tools {
+  grid-area: 3/1;
+  align-self: center;
+  gap: 0;
+  padding: 5px;
+}
+.sc footer {
+  justify-self: center;
+  white-space: nowrap;
+}
+.sc footer button {
+  min-width: 94px;
+  font-size: 16px;
+}
+.sc footer button:nth-child(2) {
+  border-inline: var(--rim);
+  padding-inline: 24px;
+  min-width: 155px;
+}
+.sc-tools {
+  justify-self: end;
+}
+.sc-tools button + button,
+.sc-squad button {
+  border-left: 1px solid var(--line);
+}
+.sc-squad {
+  justify-self: start;
+}
+.sc-squad strong {
+  flex-direction: column;
+  font-size: 11px;
+  gap: 0;
+  padding: 0 9px;
+}
+.sc-squad button {
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12px;
+  padding: 2px 10px;
+}
+.sc-squad meter {
+  display: block;
+  width: 70px;
+  height: 7px;
+}
+.sc-squad meter::-webkit-meter-optimum-value {
+  background: #75dbc1;
+}
+.sc-sheet {
+  grid-area: 2/1;
+  align-self: end;
+  justify-self: end;
+  margin-block: 10px;
+  max-height: calc(100% - 20px);
+  width: min(360px, 100%);
+  overflow: auto;
+  padding: 14px 18px;
+  display: grid;
+  gap: 10px;
+  overflow-wrap: anywhere;
+  z-index: 1;
+}
+.sc:has(.sc-sheet.plan) .sc-map {
+  margin-right: 360px;
+}
+.sc-sheet h2 {
+  font-size: 19px;
+  letter-spacing: 0.04em;
+}
+.sc-sheet .sc-row button {
+  border: var(--rim);
+  flex: 1;
+  padding: 4px 8px;
+  max-width: 100px;
+}
+.sc-sheet .sc-row:first-child button {
+  max-width: 44px;
+  border: none;
+}
+.sc-sheet button[aria-pressed="true"] {
+  color: #ffe7b0;
+  border-color: #ffc969;
+  background: #d7ac6440;
+}
+.sc .sc-gold {
+  background: linear-gradient(#f4daa2, #d0a967);
+  color: #283739 !important;
+  font-weight: bold;
+}
+.sc .sc-gold:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+.sc-sheet.code {
+  width: min(640px, 100%);
+}
+.sc textarea {
+  width: 100%;
+  height: clamp(150px, 40dvh, 600px);
+  resize: vertical;
+  color: #cae6da;
+  background: #091d24;
+  border: var(--rim);
+  padding: 12px;
+  font: 14px/1.55 monospace;
+  tab-size: 2;
+}
+.sc summary {
+  cursor: pointer;
+  color: #deb878;
+}
+.sc-alert {
+  position: absolute;
+  top: 86px;
+  left: 4%;
+  max-width: 92%;
+  background: #49211aef;
+  padding: 8px;
+  overflow: auto;
+  max-height: 18%;
+}
+.sc [role="alert"] {
+  color: #ffb09c;
+}
+.sc [role="status"] {
+  color: #ffe1a6;
+}
+.sc:has(.sc-gate)::after {
+  background:
+    url("/assets/tiles/bookcase-u.png") left 7% bottom 25% / 23% auto no-repeat,
+    url("/assets/tiles/bookcase-v.png") right 7% bottom 25% / 23% auto no-repeat;
+  filter: drop-shadow(0 18px 22px #041215);
+  opacity: 0.72;
+}
+.sc-gate {
+  grid-area: 1/1/-1/-1;
+  place-self: center;
+  width: min(490px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 36px 38px;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 15px;
+}
+.sc-gate > a {
+  justify-self: start;
+  margin: -20px;
+}
+.sc-gate > svg {
+  width: 44px;
+  height: 44px;
+  color: #d8b576;
+}
+.sc-gate h1 {
+  font-size: clamp(26px, 7vw, 40px);
+  letter-spacing: 0.15em;
+  padding-left: 0.15em;
+  color: #ffe4ae;
+}
+.sc-gate > button {
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  border-block: var(--rim);
+  background: #dcc28a0f;
+  line-height: 2;
+  font-size: 13px;
+}
+.sc-gate > button b {
+  white-space: nowrap;
+}
+.sc-gate > button:disabled {
+  opacity: 0.82;
+}
+.sc-gate > button small {
+  color: #ffcb9e;
+  overflow-wrap: anywhere;
+}
+.sc-gate strong {
+  font-size: 17px;
+}
+@media (max-width: 1220px) {
+  .sc-squad strong {
+    display: none;
+  }
+  .sc footer button {
+    min-width: 76px;
+    font-size: 14px;
+    padding: 6px;
+  }
+  .sc footer button:nth-child(2) {
+    min-width: 128px;
+    padding-inline: 8px;
+  }
+  .sc-squad button {
+    padding: 2px 6px;
+  }
+}
+@media (max-width: 910px) {
+  .sc {
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    padding: max(6px, env(safe-area-inset-top)) 7px
+      max(6px, env(safe-area-inset-bottom));
+  }
+  .sc::after {
+    inset: 3px;
+  }
+  .sc footer {
+    grid-area: 4/1;
+    margin-top: 4px;
+  }
+  .sc-squad {
+    min-width: 50%;
+    justify-content: space-around;
+  }
+  .sc-squad button {
+    flex: 1;
+  }
+  .sc-squad button:first-of-type {
+    border: none;
+  }
+  .sc header {
+    gap: 8px;
+  }
+  .sc:has(.sc-sheet.plan) .sc-map {
+    margin-right: min(44vw, 360px);
+  }
+  .sc-sheet.plan {
+    width: min(44vw, 360px);
+  }
+}
+@media (max-width: 650px) {
+  .sc {
+    font-size: 13px;
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  }
+  .sc header {
+    display: grid;
+    grid-template-columns: auto 1fr 1fr auto;
+    gap: 0;
+    padding: 4px 6px 7px;
+  }
+  .sc header div {
+    grid-column: 2/4;
+    text-align: center;
+  }
+  .sc header span {
+    grid-row: 2;
+    justify-content: center;
+  }
+  .sc header span:first-of-type {
+    grid-column: 1/3;
+  }
+  .sc header span:nth-of-type(2) {
+    grid-column: 3/5;
+  }
+  .sc header b,
+  .sc header strong {
+    font-size: 15px;
+    letter-spacing: 0;
+  }
+  .sc header button {
+    padding: 5px;
+  }
+  .sc-tools {
+    justify-self: center;
+    gap: 6px;
+    padding: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
+  }
+  .sc-tools button {
+    padding: 0;
+  }
+  .sc-squad {
+    grid-area: 4/1;
+    justify-self: stretch;
+  }
+  .sc-squad button {
+    padding: 0;
+    font-size: 13px;
+  }
+  .sc-squad small {
+    font-size: 12px;
+  }
+  .sc footer {
+    grid-area: 5/1;
+    justify-self: stretch;
+    margin-top: 0;
+    border-top: none;
+  }
+  .sc footer button {
+    flex: 1;
+  }
+  .sc footer button:nth-child(2) {
+    white-space: normal;
+    flex: 1.8;
+  }
+  .sc-sheet {
+    margin: 0;
+    width: 100%;
+    padding: 8px 14px;
+    gap: 6px;
+    max-height: 100%;
+  }
+  .sc-sheet.plan {
+    grid-area: 3/1/6/2;
+    max-height: 46dvh;
+    width: 100%;
+  }
+  .sc:has(.sc-sheet.plan) .sc-map {
+    margin-right: 0;
+  }
+  .sc:has(.sc-sheet) :is(.sc-tools, .sc-squad),
+  .sc:has(.sc-sheet.plan) footer {
+    display: none;
+  }
+  .sc-gate {
+    padding: 28px 18px;
+  }
+  .sc:has(.sc-gate)::after {
+    background-size: 45% auto;
+    background-position:
+      left -20% bottom 2%,
+      right -20% bottom 2%;
+  }
+  .sc-gate > a {
+    margin: -12px;
+  }
+}

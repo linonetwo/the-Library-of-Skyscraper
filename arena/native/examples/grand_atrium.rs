@@ -1,27 +1,37 @@
 //! cargo run --example grand_atrium
 //! ATRIUM_CLOSE=1 cuts above the ground floor. ATRIUM_CAPTURE=/path/view.png saves and exits.
+//! ATRIUM_PLAY=1 enables WASD, arrow keys, C (cape), X (cutaway), R (reset), T (walkthrough).
 use arena_native::pcg_art_1229::{Module, ModuleKit};
 use bevy::{camera::ScalingMode, core_pipeline::tonemapping::Tonemapping, prelude::*};
 use std::f32::consts::FRAC_PI_2;
+#[path = "gallery/cel.rs"]
+mod cel;
+#[path = "grand_atrium/floor.rs"]
+mod floor;
+#[path = "grand_atrium/play.rs"]
+mod play;
 
 const STOREY: f32 = 5.;
 const VIEW: Vec3 = Vec3::new(10., 8.16497, 10.);
 
 fn main() {
-    App::new()
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(Window {
-                title: "Arena · Atrium".into(),
-                resolution: (1920, 1200).into(),
-                ..default()
-            }),
+    let mut app = App::new();
+    if std::env::var("ATRIUM_PLAY").as_deref() == Ok("1") {
+        play::install(&mut app);
+    }
+    app.add_plugins(DefaultPlugins.set(WindowPlugin {
+        primary_window: Some(Window {
+            title: "Arena · Atrium".into(),
+            resolution: (1920, 1200).into(),
             ..default()
-        }))
-        .insert_resource(ClearColor(Color::srgb_u8(19, 25, 48)))
-        .insert_resource(AmbientLight::NONE)
-        .add_systems(Startup, setup)
-        .add_systems(Update, capture)
-        .run();
+        }),
+        ..default()
+    }))
+    .insert_resource(ClearColor(Color::srgb_u8(19, 25, 48)))
+    .insert_resource(AmbientLight::NONE)
+    .add_systems(Startup, setup)
+    .add_systems(Update, capture)
+    .run();
 }
 
 fn capture(mut c: Commands, mut frame: Local<u32>) {
@@ -43,8 +53,7 @@ fn capture(mut c: Commands, mut frame: Local<u32>) {
 
 #[derive(Clone, Copy)]
 enum Finish {
-    Bone,
-    Sand,
+    Paper,
     Ink,
     Deep,
     Brass,
@@ -59,16 +68,22 @@ struct Hall<'a, 'w, 's> {
     c: &'a mut Commands<'w, 's>,
     kit: ModuleKit,
     cube: Handle<Mesh>,
-    paint: [Handle<StandardMaterial>; 9],
+    paint: [Handle<StandardMaterial>; 8],
+    flooring: floor::Floor,
     close: bool,
+    playing: bool,
+    blockers: play::Blockers,
 }
 
 fn setup(
     mut c: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
+    mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    player: Option<Res<play::Walker>>,
 ) {
-    let close = std::env::var("ATRIUM_CLOSE").as_deref() == Ok("1");
+    let playing = player.is_some();
+    let close = !playing && std::env::var("ATRIUM_CLOSE").as_deref() == Ok("1");
     let (focus, height) = if close {
         (Vec3::new(3.5, 1.1, 4.7), 8.)
     } else {
@@ -87,7 +102,7 @@ fn setup(
         Transform::from_translation(focus + VIEW * 5.).looking_at(focus, Vec3::Y),
     ));
     let paint = [
-        "decdb4", "b49d88", "385468", "1c3242", "ce9349", "955838", "754039", "286664", "ffdf99",
+        "decdb4", "385468", "1c3242", "ce9349", "955838", "754039", "286664", "ffdf99",
     ]
     .map(|hex| {
         materials.add(StandardMaterial {
@@ -102,9 +117,12 @@ fn setup(
     });
     let mut hall = Hall {
         close,
+        playing,
+        blockers: default(),
         c: &mut c,
         kit: ModuleKit::new(&mut meshes, &mut materials),
         cube: meshes.add(Cuboid::default()),
+        flooring: floor::Floor::new(&mut meshes, &mut images, &mut materials),
         paint,
     };
     for level in 0..if close { 1 } else { 3 } {
@@ -114,6 +132,9 @@ fn setup(
             hall.stairs(level);
         }
         hall.vent(level);
+    }
+    if playing {
+        hall.c.insert_resource(hall.blockers);
     }
 }
 
@@ -151,10 +172,10 @@ fn section(level: i32, x: i32, z: i32) -> bool {
     }
 }
 
-fn shown(p: Vec3) -> bool {
+fn shown(p: Vec3, playing: bool) -> bool {
     let level = (p.y / STOREY) as i32;
     let (x, z) = (p.x.floor() as i32, p.z.floor() as i32);
-    floor_at(level, x, z) && section(level, x, z)
+    floor_at(level, x, z) && (playing || section(level, x, z))
 }
 
 #[test]
@@ -182,18 +203,117 @@ fn atrium_and_crossings() {
 
 impl Hall<'_, '_, '_> {
     fn fitting(&mut self, kind: Module, p: Vec3, angle: f32) {
-        if !shown(p) {
+        if !shown(p, self.playing) {
             return;
         }
-        self.kit.spawn_module(
+        let root = self.kit.spawn_module(
             self.c,
             kind,
             Transform::from_translation(p).with_rotation(Quat::from_rotation_y(angle)),
             true,
         );
+        if kind == Module::WritingDesk {
+            self.books(root, Vec3::new(0.59, 0.78, -0.08));
+        }
+        if kind == Module::Archive && angle == std::f32::consts::PI {
+            // The rear of the stack faces the outer walkway, away from its lamps.
+            // Project beyond the handrail so the same fixture lights both outward faces.
+            self.fixture(root, Brass, Vec3::new(0., 2.22, -0.63), [0.08, 0.09, 0.86]);
+            self.fixture(root, Teal, Vec3::new(0., 2.13, -1.), [0.52, 0.11, 0.31]);
+            self.fixture(root, Light, Vec3::new(0., 1.98, -1.), [0.43, 0.2, 0.22]);
+            self.fixture(root, Brass, Vec3::new(0., 1.86, -1.), [0.47, 0.04, 0.26]);
+            self.c.spawn((
+                ChildOf(root),
+                PointLight {
+                    color: Color::srgb_u8(255, 208, 154),
+                    intensity: 740.,
+                    range: 5.,
+                    ..default()
+                },
+                Transform::from_xyz(0., 1.98, -1.),
+            ));
+        }
+        if self.playing {
+            let extent = kind.footprint() * 0.5;
+            // Only quarter-turn placements exchange width and depth. In particular
+            // the stacks facing inward from the outer aisle have a half turn.
+            let extent = if angle.sin().abs() < 0.5 {
+                extent
+            } else {
+                Vec2::new(extent.y, extent.x)
+            };
+            self.blockers.add(p, extent);
+            let height = match kind {
+                Module::Archive | Module::SteamWall => 2.5,
+                Module::WritingDesk => 1.35,
+                Module::Settle => 1.12,
+            };
+            self.c
+                .entity(root)
+                .insert(play::Cut::upright(p, extent, height));
+        }
+    }
+    fn books(&mut self, root: Entity, base: Vec3) {
+        for (i, cover) in [Cedar, Teal, Ink].into_iter().enumerate() {
+            let turn = Quat::from_rotation_y([0.13, -0.17, 0.07][i]);
+            let p = base + Vec3::Y * (i as f32 * 0.059 + 0.0295);
+            self.child(root, cover, p, [0.256, 0.059, 0.326], turn);
+            self.child(
+                root,
+                Paper,
+                p + turn * Vec3::X * 0.01,
+                [0.244, 0.038, 0.328],
+                turn,
+            );
+            self.child(
+                root,
+                Brass,
+                p + turn * Vec3::new(-0.128, 0., 0.08),
+                [0.005, 0.054, 0.015],
+                turn,
+            );
+        }
+    }
+    fn end_table(&mut self, base: Vec3) {
+        if !shown(base, self.playing) {
+            return;
+        }
+        let mut root = self
+            .c
+            .spawn((Transform::from_translation(base), Visibility::default()));
+        if self.playing {
+            let half = Vec2::splat(0.35);
+            self.blockers.add(base, half);
+            root.insert(play::Cut::upright(base, half, 0.8));
+        }
+        let id = root.id();
+        for (h, d, w, f) in [
+            (0.28, 0.56, 0.59, Cedar),
+            (0.075, 0.03, 0.61, Brass),
+            (0.565, 0.07, 0.7, Oak),
+        ] {
+            self.child(id, f, Vec3::Y * h, [w, d, w], Quat::IDENTITY);
+        }
+        for y in [0.21, 0.42] {
+            self.child(
+                id,
+                Oak,
+                Vec3::new(0., y, 0.3),
+                [0.52, 0.17, 0.035],
+                Quat::IDENTITY,
+            );
+            self.child(
+                id,
+                Brass,
+                Vec3::new(0., y, 0.33),
+                [0.13, 0.036, 0.035],
+                Quat::IDENTITY,
+            );
+        }
+        self.books(id, Vec3::new(-0.06, 0.6, 0.01));
     }
     fn lantern(&mut self, p: Vec3) {
-        if !shown(p) {
+        if !shown(p, self.playing) {
             return;
         }
         let cool = p.z > 4. && p.z < 10. || p.z == -7.;
@@ -203,6 +323,16 @@ impl Hall<'_, '_, '_> {
         } else {
             p.z == -0.88 || (p.x.abs() < 6. && p.z == 1.4)
         };
+        let root = self
+            .c
+            .spawn((Transform::from_translation(p), Visibility::default()))
+            .id();
+        if self.playing {
+            self.blockers.add(p, Vec2::splat(0.2));
+            self.c
+                .entity(root)
+                .insert(play::Cut::upright(p, Vec2::splat(0.25), 3.1 + extension));
+        }
         for (h, w, d, f) in [
             (0.1, 0.42, 0.2, Deep),
             (0.25, 0.26, 0.12, Brass),
@@ -220,13 +350,14 @@ impl Hall<'_, '_, '_> {
             } else {
                 (h, d)
             };
-            self.fixture(f, p + Vec3::Y * h, [w, d, w]);
+            self.fixture(root, f, Vec3::Y * h, [w, d, w]);
         }
         for x in [-0.17, 0.17] {
             for z in [-0.17, 0.17] {
                 self.fixture(
+                    root,
                     Deep,
-                    p + Vec3::new(x, 2.36 + extension, z),
+                    Vec3::new(x, 2.36 + extension, z),
                     [0.03, 0.62, 0.03],
                 );
             }
@@ -247,8 +378,9 @@ impl Hall<'_, '_, '_> {
         ));
     }
     // The point represents the whole luminous volume, not a pinhole inside the cage.
-    fn fixture(&mut self, f: Finish, p: Vec3, size: [f32; 3]) {
+    fn fixture(&mut self, root: Entity, f: Finish, p: Vec3, size: [f32; 3]) {
         self.c.spawn((
+            ChildOf(root),
             Mesh3d(self.cube.clone()),
             MeshMaterial3d(self.paint[f as usize].clone()),
             Transform::from_translation(p).with_scale(size.into()),
@@ -292,17 +424,31 @@ impl Hall<'_, '_, '_> {
                 (3., -11.),
             ] {
                 let base = at(x, z);
-                if !shown(base + Vec3::Y * STOREY) {
+                if !shown(base + Vec3::Y * STOREY, self.playing) {
                     continue;
                 }
-                self.brick(Deep, base + Vec3::Y * 2.4, [0.58, 4.8, 0.58]);
+                let mut column = self
+                    .c
+                    .spawn((Transform::from_translation(base), Visibility::default()));
+                if self.playing {
+                    self.blockers.add(base, Vec2::splat(0.44));
+                    column.insert(play::Cut::upright(base, Vec2::splat(0.46), 4.8));
+                }
+                let column = column.id();
+                self.child(
+                    column,
+                    Deep,
+                    Vec3::Y * 2.4,
+                    [0.58, 4.8, 0.58],
+                    Quat::IDENTITY,
+                );
                 for (h, w, thickness, f) in [
                     (0.25, 0.9, 0.48, Teal),
                     (0.54, 0.78, 0.1, Brass),
                     (4.15, 0.78, 0.1, Brass),
                     (4.44, 0.92, 0.48, Teal),
                 ] {
-                    self.brick(f, base + Vec3::Y * h, [w, thickness, w]);
+                    self.child(column, f, Vec3::Y * h, [w, thickness, w], Quat::IDENTITY);
                 }
             }
         }
@@ -326,6 +472,8 @@ impl Hall<'_, '_, '_> {
                 }
                 self.fitting(SteamWall, at(s * 1.5, 1.), 0.);
                 self.fitting(Settle, at(s * 1.8, 7.5), s * FRAC_PI_2);
+                self.end_table(at(s * 1.8, 6.36));
+                self.end_table(at(s * 4.87, 2.52));
                 self.lantern(at(s * 5.6, 7.8));
                 self.lantern(at(s * 8.5, -4.));
                 self.lantern(at(s * 9.5, 3.5));
@@ -333,6 +481,22 @@ impl Hall<'_, '_, '_> {
             self.lantern(at(0., -3.));
             self.lantern(at(0., 13.8));
         } else {
+            // The static section omits this promenade. Walking restores it on both balconies.
+            if self.playing {
+                for x in [-15., -9., -4., 2., 8., 14.] {
+                    self.lantern(at(x, 11.));
+                }
+                if level == 2 {
+                    self.lantern(at(10., 2.5));
+                    self.lantern(at(11., -3.5));
+                    self.fitting(Module::WritingDesk, at(9.7, 1.45), 0.);
+                    self.fitting(Module::Settle, at(9.5, 8.8), 0.);
+                    self.end_table(at(10.85, 8.8));
+                }
+                for x in [-12., -6., 0., 6., 12.] {
+                    self.fitting(Archive, at(x, 14.45), std::f32::consts::PI);
+                }
+            }
             for x in [-10., -5., 0., 5., 11.] {
                 self.lantern(at(x, -8.6));
             }
@@ -362,13 +526,16 @@ impl Hall<'_, '_, '_> {
         }
     }
     fn part(&mut self, f: Finish, p: Vec3, size: Vec3, rot: Quat) {
-        self.c.spawn((
+        let mut entity = self.c.spawn((
             Mesh3d(self.cube.clone()),
             MeshMaterial3d(self.paint[f as usize].clone()),
             Transform::from_translation(p)
                 .with_scale(size)
                 .with_rotation(rot),
         ));
+        if self.playing {
+            entity.insert(play::Cut::new(p, rot, size));
+        }
     }
     fn brick(&mut self, f: Finish, p: Vec3, size: [f32; 3]) {
         self.part(f, p, size.into(), Quat::IDENTITY);
@@ -377,26 +544,27 @@ impl Hall<'_, '_, '_> {
         let y = level as f32 * STOREY;
         for x in -18..18 {
             for z in -15..15 {
-                if !floor_at(level, x, z) || !section(level, x, z) {
+                if !floor_at(level, x, z) || (!self.playing && !section(level, x, z)) {
                     continue;
                 }
                 let p = Vec3::new(x as f32 + 0.5, y, z as f32 + 0.5);
-                let dark = (x + z) % 2 == 0;
-                let color = if bridge(level, x, z) {
-                    if dark { Cedar } else { Oak }
-                } else if (x.abs_diff(0) <= 3 && (-7..10).contains(&z)) || level > 0 && z < -11 {
-                    if dark { Ink } else { Bone }
-                } else if x == -5 || x == 4 || z == 10 || z == -9 {
-                    Teal
-                } else if (x * 13 + z * 7).rem_euclid(5) == 0 {
-                    Sand
-                } else {
-                    Bone
-                };
-                self.brick(color, p - Vec3::Y * 0.1, [0.99, 0.2, 0.99]);
+                let center = p - Vec3::Y * 0.1;
+                let mut tile = self.c.spawn((
+                    Mesh3d(self.flooring.slab.clone()),
+                    MeshMaterial3d(self.flooring.material(level, x, z)),
+                    Transform::from_translation(center),
+                ));
                 if level == 0 {
                     continue;
                 }
+                if self.playing {
+                    tile.insert(play::Cut::new(
+                        center,
+                        Quat::IDENTITY,
+                        Vec3::new(1., 0.2, 1.),
+                    ));
+                }
+                let tile = tile.id();
                 for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                     if floor_at(level, x + dx, z + dz) || shaft(x + dx, z + dz) {
                         continue;
@@ -404,13 +572,24 @@ impl Hall<'_, '_, '_> {
                     let edge = p + Vec3::new(dx as f32, 0., dz as f32) * 0.5;
                     let left = stair_x(level - 1);
                     let landing = dz == -1 && z == 5 && (left..left + 3).contains(&x);
-                    self.rail(edge, dx != 0, landing);
+                    self.rail(tile, edge - center, dx != 0, landing);
                 }
             }
         }
     }
 
-    fn rail(&mut self, p: Vec3, along_z: bool, landing: bool) {
+    fn child(&mut self, root: Entity, f: Finish, p: Vec3, size: [f32; 3], rot: Quat) {
+        self.c.spawn((
+            ChildOf(root),
+            Mesh3d(self.cube.clone()),
+            MeshMaterial3d(self.paint[f as usize].clone()),
+            Transform::from_translation(p)
+                .with_rotation(rot)
+                .with_scale(size.into()),
+        ));
+    }
+
+    fn rail(&mut self, tile: Entity, p: Vec3, along_z: bool, landing: bool) {
         let rot = Quat::from_rotation_y(if along_z { FRAC_PI_2 } else { 0. });
         for (h, width, depth, f) in [
             (-0.17, 0.32, 0.12, Deep),
@@ -422,10 +601,16 @@ impl Hall<'_, '_, '_> {
             if h > 0. && landing {
                 continue;
             }
-            self.part(f, p + Vec3::Y * h, Vec3::new(1., width, depth), rot);
+            self.child(tile, f, p + Vec3::Y * h, [1., width, depth], rot);
         }
         if !landing {
-            self.brick(Deep, p + Vec3::Y * 0.46, [0.085, 0.93, 0.085]);
+            self.child(
+                tile,
+                Deep,
+                p + Vec3::Y * 0.46,
+                [0.085, 0.93, 0.085],
+                Quat::IDENTITY,
+            );
         }
     }
 
@@ -463,24 +648,49 @@ impl Hall<'_, '_, '_> {
 
     fn stairs(&mut self, level: i32) {
         let foot = Vec3::new(stair_x(level) as f32 + 1.5, level as f32 * STOREY, -5.);
-        for i in 0..25 {
-            let p = foot + Vec3::new(0., (i + 1) as f32 * 0.2, (i as f32 + 0.5) * 0.4);
-            self.brick(Oak, p - Vec3::Y * 0.1, [3., 0.2, 0.4]);
-            self.brick(Brass, p - Vec3::Z * 0.17, [3., 0.025, 0.055]);
-        }
-        for s in [-1., 1.] {
-            let edge = foot + Vec3::X * s * 1.43;
-            for i in 0..=10 {
-                let p = edge + Vec3::new(0., i as f32 * 0.5, i as f32);
-                self.brick(Deep, p + Vec3::Y * 0.45, [0.085, 1.1, 0.085]);
+        for bay in 0..5 {
+            let base = foot + Vec3::new(0., bay as f32, 2. * bay as f32);
+            let mut group = self
+                .c
+                .spawn((Transform::from_translation(base), Visibility::default()));
+            if self.playing {
+                group.insert((
+                    play::Flight(level),
+                    play::Cut::upright(base + Vec3::Z, Vec2::new(1.5, 1.), 2.),
+                ));
             }
-            for (h, w, f) in [(-0.11, 0.23, Deep), (1., 0.095, Brass)] {
-                self.part(
-                    f,
-                    edge + Vec3::new(0., 2.5 + h, 5.),
-                    Vec3::new(0.13, w, 125_f32.sqrt()),
-                    Quat::from_rotation_x(-0.5_f32.atan()),
+            let root = group.id();
+            for i in 0..5 {
+                let p = Vec3::new(0., (i + 1) as f32 * 0.2, (i as f32 + 0.5) * 0.4);
+                self.child(root, Oak, p - Vec3::Y * 0.1, [3., 0.2, 0.4], Quat::IDENTITY);
+                self.child(
+                    root,
+                    Brass,
+                    p - Vec3::Z * 0.17,
+                    [3., 0.025, 0.055],
+                    Quat::IDENTITY,
                 );
+            }
+            for s in [-1., 1.] {
+                let edge = Vec3::X * s * 1.43;
+                for i in 0..if bay == 4 { 3 } else { 2 } {
+                    self.child(
+                        root,
+                        Deep,
+                        edge + Vec3::new(0., i as f32 * 0.5 + 0.45, i as f32),
+                        [0.085, 1.1, 0.085],
+                        Quat::IDENTITY,
+                    );
+                }
+                for (h, w, f) in [(-0.11, 0.23, Deep), (1., 0.095, Brass)] {
+                    self.child(
+                        root,
+                        f,
+                        edge + Vec3::new(0., 0.5 + h, 1.),
+                        [0.13, w, 5_f32.sqrt()],
+                        Quat::from_rotation_x(-0.5_f32.atan()),
+                    );
+                }
             }
         }
     }
