@@ -49,7 +49,7 @@ impl World {
                 "target":target.map(|b|&b.id),
                 "destination":c.landing.map(|l|l.point),
                 "impact":result.and_then(|r|r.impact).filter(|_|known),
-                "damage":result.filter(|_|known).map(|r|r.damage)}));
+                "damage":if c.landing.is_some(){Some(0)}else{result.filter(|_|known).map(|r|r.damage)}}));
         };
         for r in &self.casts.0 {
             push(&r.cast, Some(r))

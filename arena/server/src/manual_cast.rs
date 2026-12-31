@@ -39,8 +39,16 @@ pub async fn execute(
     command: Command,
     workers: &ScriptWorkers,
 ) -> Result<(), Error> {
-    let Command::Cast { actor_id, .. } = &command else {
-        unreachable!("manual cast adapter")
+    let Command::Cast {
+        actor_id,
+        skill_id: skyscraper_arena_server::SkillId::InkStrike,
+        ..
+    } = &command
+    else {
+        return Err(error(
+            StatusCode::BAD_REQUEST,
+            "训练场使用墨印，步法在赛季书厅鉴定",
+        ));
     };
     if session.simulation_version < 8 {
         return Err(error(

@@ -53,7 +53,8 @@ impl World {
                 ink.blink.as_ref().ok_or("bookRequired")?.ready,
                 blink::COST,
                 blink::DELAY,
-                blink::RECOVERY,
+                // busyUntil is exclusive. The release tick precedes recovery.
+                blink::RECOVERY + 1,
             ),
         };
         if tick + delay > self.season.tick_at(self.season.ends_at) {

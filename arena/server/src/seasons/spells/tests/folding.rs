@@ -46,6 +46,7 @@ fn blink_locks_the_destination_and_pays_once_across_restart() {
     let point = w.landings(&w.actors[GUARD]).next().unwrap();
     let energy = w.teams["p1"].ink.energy;
     step(&mut w, fold(0, &point.id()), Outcome::default());
+    assert_eq!(w.hall(ROOM, "p1")["casts"][0]["damage"], 0);
     assert_eq!(
         w.hall(ROOM, "p1")["casts"][0]["destination"],
         json!(point.point)
@@ -134,6 +135,20 @@ fn only_supported_destinations_within_three_metres_are_exposed() {
             .unwrap()
             .walk_to(crate::seasons::hall::walk::Landing::Upper);
     }
+}
+
+#[test]
+fn recovery_after_arrival_lasts_one_full_tick_before_ink() {
+    let mut w = learned();
+    step(&mut w, fold(0, "hall-step:1"), Outcome::default());
+    wait(&mut w);
+    wait(&mut w);
+    let energy = w.teams["p1"].ink.energy;
+    step(&mut w, cast(3), Outcome::default());
+    assert_eq!(w.teams["p1"].ink.energy, energy);
+    assert!(!w.teams["p1"].ink.casting());
+    step(&mut w, cast(4), Outcome::default());
+    assert!(w.teams["p1"].ink.casting());
 }
 
 #[test]
