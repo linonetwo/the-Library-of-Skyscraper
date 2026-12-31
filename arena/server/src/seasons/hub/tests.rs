@@ -35,12 +35,12 @@ async fn failed_seal_stays_live_until_retry_and_rotation() {
     assert!(tick(&table, &hub.workers, &hub.disk, 600).await.is_err());
     assert!(table.ops.lock().unwrap().unsaved);
     assert!(!hub.disk.sealed("test-0"));
-    hub.rotate(720).await;
+    hub.rotate(720).await.unwrap();
     let live = hub.table("test-0").await.unwrap();
     let card = live.game.read().await.world.report_for("p1");
     std::fs::remove_dir(pending).unwrap();
     assert!(tick(&table, &hub.workers, &hub.disk, 720).await.unwrap());
-    hub.rotate(720).await;
+    hub.rotate(720).await.unwrap();
     assert!(hub.live("test-0").await.is_none());
     assert_eq!(
         hub.disk
