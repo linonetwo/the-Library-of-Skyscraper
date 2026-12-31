@@ -18,6 +18,9 @@ use uuid::Uuid;
 
 type Reply = Result<Json<Value>, Error>;
 
+#[cfg(test)]
+mod publication_tests;
+
 pub fn router(hub: Hub) -> Router<crate::store::Store> {
     Router::new()
         .route("/api/seasons", get(list))
@@ -113,12 +116,29 @@ async fn publish(
     headers: HeaderMap,
     Json(project): Json<SourceProject>,
 ) -> Reply {
+    let compiler = hub.compiler.clone();
+    publish_with(hub, id, headers, project, async |source| {
+        compiler.compile(source).await
+    })
+    .await
+}
+
+async fn publish_with(
+    hub: Hub,
+    id: String,
+    headers: HeaderMap,
+    project: SourceProject,
+    compile: impl AsyncFnOnce(&SourceProject) -> Result<Value, Error>,
+) -> Reply {
     let table = hub.table(&id).await?;
-    {
+    // Order by authenticated submission, not compiler completion. No game
+    // lock is held while waiting for the compiler (including cache hits).
+    let revision = {
         let game = table.game.read().await;
-        owner(&game.world, &headers)?;
-    }
-    let mut compilation = hub.compiler.compile(&project).await?;
+        let player = owner(&game.world, &headers)?;
+        game.world.teams[player].next_publication()
+    };
+    let mut compilation = compile(&project).await?;
     let Some(bundle) = compilation.as_object_mut().unwrap().remove("bundle") else {
         let message = compilation["diagnostics"][0]["message"]
             .as_str()
@@ -134,7 +154,14 @@ async fn publish(
     mutate(
         hub,
         id,
-        move |world| Ok(Change::Publish(owner(world, &headers)?.to_owned(), script)),
+        move |world| {
+            let player = owner(world, &headers)?;
+            // `mutate` holds the game write lock through the durable edit.
+            if !world.teams[player].is_current(revision) {
+                return Err(error(StatusCode::CONFLICT, "已有更新的计划或脚本请求"));
+            }
+            Ok(Change::Publish(player.to_owned(), script))
+        },
         World::state,
     )
     .await

@@ -20,6 +20,8 @@ impl World {
             Change::Join(ticket) => self.join(ticket),
             Change::Strategy(id, plan) => {
                 let team = self.teams.get_mut(&id).unwrap();
+                // Even re-selecting the same preset cancels older compiles.
+                team.next_publication();
                 team.player.plan = plan;
                 team.program = None;
                 team.record(self.tick, "plan", "小队改用预制规则");

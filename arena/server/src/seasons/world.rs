@@ -5,6 +5,7 @@ use super::{
 use serde::{Deserialize, Serialize};
 use skyscraper_arena_server::PublishedScript;
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -61,9 +62,20 @@ pub struct Team {
     pub events: VecDeque<Event>,
     pub program: Option<Program>,
     pub report: Report,
+    // Only protects in-flight compiles. No request survives a restart.
+    #[serde(skip)]
+    publication: AtomicU64,
 }
 
 impl Team {
+    pub fn next_publication(&self) -> u64 {
+        self.publication.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    pub fn is_current(&self, revision: u64) -> bool {
+        self.publication.load(Ordering::Relaxed) == revision
+    }
+
     pub fn record(&mut self, tick: u64, kind: &str, message: impl Into<String>) {
         if self.events.len() >= 40 {
             self.events.pop_front();
@@ -168,6 +180,7 @@ impl World {
             events: VecDeque::new(),
             program: None,
             report: Report::default(),
+            publication: AtomicU64::new(0),
         };
         team.record(
             self.tick,
