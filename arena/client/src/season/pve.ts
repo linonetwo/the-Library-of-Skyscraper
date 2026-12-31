@@ -23,6 +23,12 @@ export function pveText(language = globalThis.navigator?.language ?? "zh") {
       : "示例草稿独立保存，发布后才接管小队。",
     open: en ? "Open escort draft" : "确认切换到护送草稿",
     cancel: en ? "Back to my rules" : "返回我的规则",
+    conflict: en
+      ? "Draft changed or unreadable. Copy your edits and reopen the editor."
+      : "草稿已在其他页面更新或无法读取，请先复制本页修改，再重新打开编辑器。",
+    saveFailed: en
+      ? "Cannot save the draft. Copy the source before closing."
+      : "本地草稿保存失败，请在关闭前复制源码。",
     failed: en
       ? "Cannot save the full draft. Switch cancelled."
       : "完整草稿保存失败，已停止切换。",

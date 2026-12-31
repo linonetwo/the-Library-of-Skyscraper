@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Project, Seat } from "./api";
 import { editorProject, type SavedProject } from "./project.ts";
 import { pveText } from "./pve.ts";
@@ -15,18 +15,28 @@ export function readProject(data?: SavedProject | null): {
   }
 }
 
-function restore(key: string, base: Project): Project | undefined {
+function snapshot(key: string) {
+  return {
+    stored: localStorage.getItem(`${key}:project`),
+    legacy: localStorage.getItem(key),
+  };
+}
+
+function restore(key: string, base: Project) {
   try {
-    const stored = localStorage.getItem(`${key}:project`);
-    if (stored) {
-      return editorProject(JSON.parse(stored));
-    }
+    const saved = snapshot(key);
+    const { stored, legacy } = saved;
+    if (stored !== null)
+      return { saved, draft: editorProject(JSON.parse(stored)) };
     // Legacy drafts contain just the entry text.
-    const legacy = localStorage.getItem(key);
-    if (legacy !== null)
-      return { ...base, files: { ...base.files, [base.entry]: legacy } };
+    const draft =
+      legacy === null
+        ? undefined
+        : { ...base, files: { ...base.files, [base.entry]: legacy } };
+    return { saved, draft };
   } catch {
     // The published project is still editable without local storage.
+    return { saved: undefined, draft: undefined };
   }
 }
 
@@ -38,37 +48,49 @@ export function useProject(
   const seatKey = `arena.season.draft:${seat.seasonId}:${seat.playerId}`;
   const key = scope ? `${seatKey}:${scope}` : seatKey;
   const [current, setCurrent] = useState(initial);
-  const [draft, setDraft] = useState(() => restore(key, initial));
+  const [loaded] = useState(() => restore(key, initial));
+  const saved = useRef(loaded.saved);
+  const pending = useRef(false);
+  const [draft, setDraft] = useState(loaded.draft);
   const project = draft ?? current;
   const [file, setFile] = useState(project.entry);
   const [error, setError] = useState("");
-  // A legacy entry depends on the current published files. Snapshot them
-  // before a sample or rollback can replace that base.
-  function preserve() {
+  // A different tab can change either key while a confirmation is open.
+  function persist(next: Project | undefined, switching: boolean) {
     try {
-      if (draft) {
-        localStorage.setItem(`${key}:project`, JSON.stringify(draft));
-        localStorage.removeItem(key);
-      } else if (localStorage.getItem(key) !== null) {
-        throw new Error("Unread draft");
+      const previous = saved.current;
+      const now = snapshot(key);
+      if (
+        !previous ||
+        previous.stored !== now.stored ||
+        previous.legacy !== now.legacy
+      ) {
+        setError(pveText().conflict);
+        return false;
       }
+      // Only a legacy entry needs its original published files attached.
+      const migrate = now.stored === null && now.legacy !== null;
+      if (switching && !pending.current && !migrate) return true;
+      const stored = next ? JSON.stringify(next) : null;
+      if (stored !== null) localStorage.setItem(`${key}:project`, stored);
+      else localStorage.removeItem(`${key}:project`);
+      if (now.legacy !== null) localStorage.removeItem(key);
+      saved.current = { stored, legacy: null };
+      pending.current = false;
       setError("");
       return true;
     } catch {
-      setError(pveText().failed);
+      setError(switching ? pveText().failed : pveText().saveFailed);
       return false;
     }
   }
+  function preserve() {
+    return persist(draft, true);
+  }
   function save(next?: Project) {
     setDraft(next);
-    try {
-      if (next) localStorage.setItem(`${key}:project`, JSON.stringify(next));
-      else localStorage.removeItem(`${key}:project`);
-      localStorage.removeItem(key);
-      setError("");
-    } catch {
-      setError("本地草稿保存失败，请在关闭前复制源码。");
-    }
+    pending.current = true;
+    persist(next, false);
   }
   function replace(next?: Project) {
     save(next);

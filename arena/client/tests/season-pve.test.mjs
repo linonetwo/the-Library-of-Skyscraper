@@ -16,16 +16,15 @@ test("visible guards supersede warnings in both languages", () => {
   assert.match(encounter(site, [guard], "zh").label, /守卫已出现/);
 });
 
-test("legacy entry survives sample deployment and remount with its original imports", (t) => {
-  const key = "arena.season.draft:test-1:p1";
-  const source = "import './lib'";
-  const storage = new Map([[key, source]]);
+const key = "arena.season.draft:test-1:p1";
+function draftTabs(t) {
+  const storage = new Map();
   const old = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   t.after(() => {
     if (old) Object.defineProperty(globalThis, "localStorage", old);
     else delete globalThis.localStorage;
   });
-  let full = true;
+  let full = false;
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
     value: {
@@ -46,11 +45,49 @@ test("legacy entry survives sample deployment and remount with its original impo
     renderToStaticMarkup(createElement(Editor));
     return hook;
   }
+  return { storage, mount, quota: (value) => (full = value) };
+}
+
+for (const format of ["legacy", "project"]) {
+  test(`stale ${format} tab cannot overwrite a newer draft on switch`, (t) => {
+    const { storage, mount } = draftTabs(t);
+    const initial = { entry: "main.ts", files: { "main.ts": "D1" } };
+    if (format === "legacy") storage.set(key, "D1");
+    else storage.set(`${key}:project`, JSON.stringify(initial));
+    const a = mount(initial);
+    const b = mount(initial);
+    b.edit("D2");
+    assert.equal(b.preserve(), true);
+    assert.equal(a.preserve(), false);
+    assert.equal(mount(initial).project.files["main.ts"], "D2");
+  });
+}
+
+test("switch skips clean projects and a failed retry checks both keys", (t) => {
+  const { storage, mount, quota } = draftTabs(t);
+  const initial = { entry: "main.ts", files: { "main.ts": "D1" } };
+  storage.set(`${key}:project`, JSON.stringify(initial));
+  const a = mount(initial);
+  quota(true);
+  assert.equal(a.preserve(), true);
+  a.edit("unsaved");
+  quota(false);
+  storage.set(key, "another tab");
+  assert.equal(a.preserve(), false);
+  assert.equal(storage.get(key), "another tab");
+  assert.equal(storage.get(`${key}:project`), JSON.stringify(initial));
+});
+
+test("legacy entry survives sample deployment and remount with its original imports", (t) => {
+  const { storage, mount, quota } = draftTabs(t);
+  const source = "import './lib'";
+  storage.set(key, source);
+  quota(true);
   const files = { "src/app.ts": "// live", "src/lib.ts": "export {}" };
   const personal = mount({ entry: "src/app.ts", files });
   assert.equal(personal.preserve(), false);
   assert.equal(storage.get(key), source);
-  full = false;
+  quota(false);
   assert.equal(personal.preserve(), true);
   assert.equal(storage.has(key), false);
   const sample = { entry: "main.ts", files: { "main.ts": "// escort" } };
