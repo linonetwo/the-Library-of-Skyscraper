@@ -3,6 +3,7 @@
 mod combat;
 mod compiler;
 mod disk;
+mod hall;
 mod hex;
 mod hub;
 mod logistics;
