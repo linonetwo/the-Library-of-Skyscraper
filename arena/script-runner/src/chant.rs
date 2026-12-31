@@ -7,7 +7,7 @@ use std::{cell::RefCell, rc::Rc};
 
 const STEP_LIMIT: usize = 8;
 
-// Both synchronous recipes consume the previous product in a single linear chain.
+// Each synchronous recipe consumes the previous product in a single linear chain.
 struct Recipe {
     export: &'static str,
     official: &'static str,
@@ -41,6 +41,12 @@ const SLOW_NET: Recipe = Recipe {
     official: include_str!("../../script-sdk/skills/slow-net.js"),
     ops: POINT_OPS,
     observe: |world, actor, target| observe_point(&world["slowNet"], "anchors", actor, target),
+};
+const FOLIO_BOLT: Recipe = Recipe {
+    export: "chantFolioBolt",
+    official: include_str!("../../script-sdk/skills/folio-bolt.js"),
+    ops: POINT_OPS,
+    observe: |world, actor, target| observe_point(&world["folioBolt"], "targets", actor, target),
 };
 
 fn observe_point(view: &Value, points: &str, actor: &str, target: &str) -> Option<Value> {
@@ -160,13 +166,14 @@ pub fn collect(
         .flatten()
         .enumerate()
         .filter(|(_, intent)| intent["type"] == "cast");
-    let (mut ink, mut blink, mut slow_net) = (None, None, None);
+    let (mut ink, mut blink, mut slow_net, mut bolt) = (None, None, None, None);
     let mut records = Vec::new();
     for (intent_index, intent) in casts {
         let (recipe, cached) = match intent["skillId"].as_str() {
             Some("ink-strike") => (&INK, &mut ink),
             Some("blink") => (&BLINK, &mut blink),
             Some("slow-net") => (&SLOW_NET, &mut slow_net),
+            Some("folio-bolt") => (&FOLIO_BOLT, &mut bolt),
             _ => continue,
         };
         let skill = match cached {
