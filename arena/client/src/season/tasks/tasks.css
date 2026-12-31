@@ -1,0 +1,43 @@
+.sq-legacy {
+  display: contents;
+}
+.sq-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+.sq-list article {
+  border-top: var(--rim);
+  padding-block: 8px;
+  display: grid;
+  gap: 4px;
+}
+.sc .sq-list button {
+  background: #091d2466;
+  padding-inline: 8px;
+  flex: 1;
+}
+.sc .sq-list .sc-row button {
+  max-width: none;
+  padding-inline: 4px;
+}
+.sc .sq-list .sc-row button:last-child {
+  flex: 1.5;
+}
+.sq-list small {
+  line-height: 1.55;
+}
+.sq-list summary {
+  line-height: 44px;
+}
+.sq-list code {
+  user-select: all;
+  font-size: 12px;
+}
+.sc .sq-samples {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.sc .sq-samples button {
+  padding-inline: 6px;
+}

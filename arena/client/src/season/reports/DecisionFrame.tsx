@@ -44,6 +44,12 @@ export function DecisionFrame({
         {plan?.study && ` · 研读${techNames[plan.study]}`}
       </small>
       {frame.failure && <p role="alert">脚本失败：{frame.failure}</p>}
+      {frame.taskChanges && (
+        <small>
+          队列变动 · 写入 {frame.taskChanges.upserted}（其中标记受阻{" "}
+          {frame.taskChanges.blocked}）· 移除 {frame.taskChanges.removed}
+        </small>
+      )}
       {frame.actors.map((d) => {
         const actor = actors.find((a) => a.id === d.actorId);
         return (

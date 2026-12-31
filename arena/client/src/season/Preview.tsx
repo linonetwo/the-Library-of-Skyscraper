@@ -10,6 +10,7 @@ import {
   type State,
 } from "./api";
 import { compareOrders, type Comparison, type Side } from "./compareOrders";
+import { TaskPreview } from "./tasks/TaskQueue";
 import "./preview.css";
 
 type Trial = { data?: Comparison; error?: string };
@@ -101,9 +102,12 @@ export function Preview({
             !Object.keys(data.draft.orders ?? {}).length && (
               <p>本拍没有存活成员。</p>
             )}
-          <small>
-            只对比本拍指令，不发布、不写入脚本记忆。实际结果请查战报。
-          </small>
+          <TaskPreview
+            active={data.active.tasks}
+            draft={data.draft.tasks}
+            actors={actors}
+          />
+          <small>只试跑本拍，不发布、不写入。实际结果请查战报。</small>
         </>
       )}
       {(data || error) && (

@@ -37,6 +37,7 @@ import {
 } from "./api";
 import { Board } from "./Map";
 import { Assignments } from "./duties/Assignments";
+import { TaskQueue } from "./tasks/TaskQueue";
 import { Editor } from "./Editor";
 import { CopyInvite } from "./Invite";
 import { JoinList } from "./JoinList";
@@ -47,7 +48,8 @@ import { Research } from "./Research";
 import "./season.css";
 import "./reports/objectives.css";
 
-type Panel = "plan" | "duties" | "rank" | "events" | "code" | "research" | null;
+type Panel =
+  "plan" | "duties" | "tasks" | "rank" | "events" | "code" | "research" | null;
 function Battle({
   seat,
   leave,
@@ -292,6 +294,7 @@ function Battle({
                     : "小队策略",
                   events: "战报",
                   duties: "小队分工",
+                  tasks: "任务队列",
                   rank: "赛季排行",
                   research: "科技研究",
                   code: "规则编辑",
@@ -344,6 +347,7 @@ function Battle({
           {panel === "code" && (
             <Editor
               seat={seat}
+              tasksEnabled={!!state.tasks}
               actors={squad}
               script={script}
               disabled={busy}
@@ -365,11 +369,30 @@ function Battle({
               clearReceipt={() => setReceipt("")}
             />
           )}
+          {panel === "tasks" && (
+            <TaskQueue
+              state={state}
+              locate={(id) => show("plan", id)}
+              example={() => show("code")}
+            />
+          )}
           {panel === "plan" && (
             <>
-              <button className="sd-entry" disabled={busy} onClick={() => show("duties", target)}>
-                <Swords /> 小队分工 <small>逐人安排策略</small>
-              </button>
+              <div className={state.tasks ? "sp-actions" : "sq-legacy"}>
+                <button
+                  className="sd-entry"
+                  disabled={busy}
+                  onClick={() => show("duties", target)}
+                >
+                  <Swords /> 小队分工{" "}
+                  {!state.tasks && <small>逐人安排策略</small>}
+                </button>
+                {state.tasks && (
+                  <button disabled={busy} onClick={() => show("tasks")}>
+                    任务队列 · {state.tasks.items.length}
+                  </button>
+                )}
+              </div>
               {room && (
                 <>
                   <p className="sc-row">

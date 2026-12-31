@@ -33,6 +33,7 @@ export type Decision = {
 };
 export type Frame = {
   tick: number;
+  taskChanges?: { upserted: number; removed: number; blocked: number };
   phase: Season["phase"];
   settled: boolean;
   source:
@@ -52,6 +53,10 @@ export type Page = {
   frames: Frame[];
 };
 const actions: Record<string, string> = {
+  run: "奔跑",
+  jump: "跳跃",
+  capture: "占领",
+  cast: "施法",
   move: "移动",
   climb: "厅内移动",
   claim: "占领",
