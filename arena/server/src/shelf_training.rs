@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 mod view;
 pub use view::ShelfView;
 #[cfg(test)]
+mod script_tests;
+#[cfg(test)]
 mod tests;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -50,10 +52,8 @@ impl Shelf {
         }
     }
 
-    fn check_reach(&self, session: &Session, actor: &Actor, shelf_id: &str) -> Result<(), String> {
-        if shelf_id != self.rules.shelf_id {
-            return Err("unknown shelf".into());
-        }
+    // Both the rule observation and the authoritative reach check use this prop.
+    fn location(&self, session: &Session) -> Result<(String, Position), String> {
         let prop = travel_map::world_map(session.simulation_version)["props"]
             .as_array()
             .unwrap()
@@ -63,8 +63,18 @@ impl Shelf {
                     && matches!(p["asset"].as_str(), Some("bookcase-u" | "bookcase-v"))
             })
             .ok_or("unknown shelf")?;
-        let position: Position = serde_json::from_value(prop["position"].clone()).unwrap();
-        if prop["roomId"] != actor.room_id
+        let room_id = prop["roomId"].as_str().ok_or("missing shelf room")?;
+        let position = serde_json::from_value(prop["position"].clone())
+            .map_err(|_| "invalid shelf position")?;
+        Ok((room_id.to_owned(), position))
+    }
+
+    fn check_reach(&self, session: &Session, actor: &Actor, shelf_id: &str) -> Result<(), String> {
+        if shelf_id != self.rules.shelf_id {
+            return Err("unknown shelf".into());
+        }
+        let (room_id, position) = self.location(session)?;
+        if room_id != actor.room_id
             || travel::distance(actor.world_position, position) > self.rules.reach_milli
         {
             return Err("out of reach".into());
