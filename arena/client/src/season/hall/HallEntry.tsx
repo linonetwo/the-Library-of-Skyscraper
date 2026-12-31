@@ -7,16 +7,16 @@ import {
   RequestError,
   saved,
   type Room,
-  type Season,
 } from "../api";
 import type { HallView } from "./model";
+import type { HallState } from "./pages/shelf";
 import "./hall.css";
 
 const Hall = lazy(() => import("./Hall"));
 
-type Props = { room: Room; season: Season; player: string };
+type Props = { room: Room; state: HallState };
 
-export function HallEntry({ room, season, player }: Props) {
+export function HallEntry({ room, state }: Props) {
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState("");
   useEffect(() => {
@@ -36,8 +36,7 @@ export function HallEntry({ room, season, player }: Props) {
       {open && (
         <RoomDialog
           room={room}
-          season={season}
-          player={player}
+          state={state}
           leave={(message = "") => {
             setOpen(false);
             setNotice(message);
@@ -50,10 +49,13 @@ export function HallEntry({ room, season, player }: Props) {
 
 function RoomDialog({
   room,
-  season,
-  player,
+  state,
   leave,
 }: Props & { leave: (message?: string) => void }) {
+  const {
+    season,
+    player: { id: player },
+  } = state;
   const dialog = useRef<HTMLDialogElement>(null);
   const [view, setView] = useState<HallView>();
   const [error, setError] = useState("");
@@ -130,7 +132,7 @@ function RoomDialog({
           <Hall
             key={view.layoutId}
             view={view}
-            player={player}
+            state={state}
             tickMs={season.tickSeconds * 1000}
           />
         </Suspense>
