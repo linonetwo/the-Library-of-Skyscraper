@@ -1,4 +1,5 @@
 import { project, type Rect } from "./model";
+import ready from "../../spells/demo/cast-cels.webp";
 
 export type Brush = CanvasRenderingContext2D;
 type Texture =
@@ -31,12 +32,57 @@ function portrait(
   return image(url);
 }
 
+// The first cell is a side-on resting pose with a wand, not an attack.
+// Recolour only the copper hair and ochre mantle; keep skin, ink and the
+// original light/shade relationships. Never edit the shared sheet.
+function scoutPose(sheet: HTMLImageElement) {
+  const cel = document.createElement("canvas");
+  cel.width = 180;
+  cel.height = 380;
+  const c = cel.getContext("2d")!;
+  c.drawImage(sheet, 153, 40, 180, 380, 0, 0, 180, 380);
+  const pixels = c.getImageData(0, 0, 180, 380);
+  const p = pixels.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const x = (i / 4) % 180,
+      y = Math.floor(i / 720);
+    const r = p[i],
+      g = p[i + 1],
+      b = p[i + 2];
+    if (!p[i + 3] || r < 68) continue;
+    if (
+      y < 105 &&
+      r > 1.29 * g &&
+      r > b * 1.4 &&
+      (x < 88 || y < 44 || g < 108)
+    ) {
+      p[i] = g * 0.84;
+      p[i + 1] = g * 1.27;
+      p[i + 2] = g * 1.5;
+    } else if (
+      y >= 99 &&
+      y < 196 &&
+      g > 1.26 * b &&
+      r > g &&
+      r < 1.52 * g &&
+      b < 0.56 * r
+    ) {
+      p[i] = 0.42 * g;
+      p[i + 1] = g;
+      p[i + 2] = 0.98 * r;
+    }
+  }
+  c.putImageData(pixels, 0, 0);
+  return cel;
+}
+
 export async function loadArt(canvas: HTMLCanvasElement) {
-  const [atlas, scout, guard, cape] = await Promise.all([
+  const [atlas, gatherer, guard, cape, sheet] = await Promise.all([
     image("/assets/iso-v080-library/library-atlas.webp"),
     portrait(canvas, "gatherer", "--figure"),
     portrait(canvas, "guard", "--figure"),
     portrait(canvas, "gatherer", "--cape"),
+    image(ready),
   ]);
   // Unproject three hand-painted diamonds per material into a repeating
   // square swatch once, not thousands of drawImage calls per gesture.
@@ -84,7 +130,48 @@ export async function loadArt(canvas: HTMLCanvasElement) {
     cache.set(name, pattern);
     return pattern;
   }
-  return { atlas, scout, guard, cape, stone };
+  // Register a narrow ink contour and a warm reflected edge on each whole
+  // silhouette once. Do not blur or offset the three bodies while walking.
+  function outlined(
+    body: HTMLImageElement | HTMLCanvasElement,
+    accessory?: HTMLImageElement,
+  ) {
+    const fig = document.createElement("canvas");
+    fig.height = 380;
+    fig.width = Math.round((body.width * fig.height) / body.height);
+    const ink = fig.getContext("2d")!;
+    ink.imageSmoothingQuality = "high";
+    function outline(width: number, tint: string) {
+      const layer = document.createElement("canvas");
+      layer.width = fig.width;
+      layer.height = fig.height;
+      const brush = layer.getContext("2d")!;
+      for (let i = 0; i < 8; i++) {
+        const theta = (i * Math.PI) / 4;
+        const dx = Math.cos(theta) * width;
+        const dy = Math.sin(theta) * width;
+        brush.drawImage(body, dx, dy, fig.width, fig.height);
+        if (accessory)
+          brush.drawImage(accessory, dx, dy, fig.width, fig.height);
+      }
+      brush.globalCompositeOperation = "source-in";
+      brush.fillStyle = tint;
+      brush.fillRect(0, 0, fig.width, fig.height);
+      ink.drawImage(layer, 0, 0);
+    }
+    outline(3.0, "#221421ba");
+    outline(1.9, "#ffde9ab0");
+    ink.drawImage(body, 0, 0, fig.width, fig.height);
+    if (accessory) ink.drawImage(accessory, 0, 0, fig.width, fig.height);
+    return fig;
+  }
+  return {
+    atlas,
+    scout: outlined(scoutPose(sheet)),
+    gatherer: outlined(gatherer, cape),
+    guard: outlined(guard),
+    stone,
+  };
 }
 
 export function path(c: Brush, ...points: number[]) {

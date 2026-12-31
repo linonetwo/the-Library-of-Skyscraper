@@ -1,4 +1,5 @@
 import { clamp, project, type Actor, type HallView } from "./model.ts";
+import { impacts, type Impact } from "./combat.ts";
 
 // Pure presentation history: never advance beyond a received pair of samples.
 export type Pose = Actor & {
@@ -6,6 +7,7 @@ export type Pose = Actor & {
   stride?: number;
 };
 export type Motion = {
+  hits: Impact[];
   view: HallView;
   start: number;
   duration: number;
@@ -23,13 +25,9 @@ export function advance(
   previous: Motion | undefined,
   now: number,
   tickMs: number,
+  player?: string,
 ): Motion {
-  if (
-    previous?.view.tick === view.tick &&
-    previous.view.roomId === view.roomId &&
-    previous.view.layoutId === view.layoutId
-  )
-    return previous;
+  if (previous?.view === view) return previous;
   const gap = previous ? view.tick - previous.view.tick : 0;
   const consecutive =
     previous &&
@@ -64,6 +62,7 @@ export function advance(
   });
   return {
     view,
+    hits: impacts(previous?.view, view, now, player),
     start: now,
     duration: tracks.some((t) => t.distance) ? Math.min(tickMs, 1250) : 0,
     tracks,
