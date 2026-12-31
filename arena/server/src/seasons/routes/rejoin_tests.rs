@@ -40,6 +40,17 @@ async fn existing_seat_is_a_read_even_while_writer_is_busy() {
     let body = to_bytes(first.into_body(), 4096).await.unwrap();
 
     let writer = table.writer.lock().await;
+    // A new account has already missed the read path and is queued behind
+    // another write when the operator pauses the shard.
+    let newcomer = enter("new");
+    tokio::pin!(newcomer);
+    assert!(
+        timeout(Duration::from_millis(50), &mut newcomer)
+            .await
+            .is_err()
+    );
+    let marker = hub.disk.root.join("admission.paused");
+    std::fs::write(&marker, []).unwrap();
     let read = timeout(Duration::from_secs(1), enter("existing"))
         .await
         .expect("an existing seat waited for the writer")
@@ -48,15 +59,13 @@ async fn existing_seat_is_a_read_even_while_writer_is_busy() {
     assert_eq!(read.status(), StatusCode::OK);
     assert_eq!(read.headers()[header::CACHE_CONTROL], "no-store");
     assert!(to_bytes(read.into_body(), 4096).await.unwrap() == body);
-    let newcomer = enter("new");
-    tokio::pin!(newcomer);
-    assert!(
-        timeout(Duration::from_millis(50), &mut newcomer)
-            .await
-            .is_err()
-    );
     drop(writer);
-    assert!(newcomer.await.is_ok());
+    let (status, Json(reason)) = newcomer.await.err().expect("admitted a queued newcomer");
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(reason["admission"], "paused");
+    assert_eq!(table.game.read().await.world.tickets.len(), 1);
+    std::fs::remove_file(marker).unwrap();
+    assert!(enter("new").await.is_ok());
     assert_eq!(table.game.read().await.world.tickets.len(), 2);
     stop.send_replace(true);
     std::fs::remove_dir_all(dir).unwrap();

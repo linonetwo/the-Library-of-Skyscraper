@@ -39,11 +39,12 @@ export function JoinList({
   return choices.map((s) => {
     const resume = saved(s.id);
     const restriction = joinRestriction(s, list.now);
+    const recover = list.joinMode === "edge" && s.admissionPaused;
     return (
       <div className="sc-entry" key={s.id}>
         <button
           className="sc-join"
-          disabled={joining || (!resume && !!restriction)}
+          disabled={joining || (!resume && !recover && !!restriction)}
           onClick={() => join(s.id, resume)}
         >
           <span>
@@ -56,7 +57,7 @@ export function JoinList({
             {seats(s)}
             {s.reason && <small>{s.reason}</small>}
           </span>
-          <b>{resume ? "继续" : (restriction ?? "加入战区")}</b>
+          <b>{resume ? "继续" : recover ? "恢复席位" : (restriction ?? "加入战区")}</b>
         </button>
         {!restriction && <CopyInvite id={s.id} compact />}
       </div>

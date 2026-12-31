@@ -66,6 +66,20 @@ async fn pending(
 }
 
 #[tokio::test]
+async fn a_pause_during_compilation_only_restricts_new_seats() {
+    let (hub, id, root) = table().await;
+    let headers = seat(&hub, &id).await;
+    let (resume, task) = pending(&hub, &id, &headers).await;
+    std::fs::write(hub.disk.root.join("admission.paused"), []).unwrap();
+    resume.send(()).unwrap();
+    let Json(published) = task.await.unwrap().unwrap();
+    assert_eq!(published["script"]["sourceHash"], "slow");
+    let Json(saved) = project(State(hub), Path(id), headers).await.unwrap();
+    assert_eq!(saved["files"]["main.ts"], "slow");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
 async fn same_preset_supersedes_only_its_own_teams_pending_compilation() {
     let (hub, id, root) = table().await;
     let a = seat(&hub, &id).await;

@@ -16,6 +16,21 @@
 
 `season-alerts.yml` 可交给 Prometheus 规则加载器。每个数据目录的进程应使用不同 `instance` 标签。未结算的赛局须保留相同版本的规则执行器、工具链和模拟核心，冷迁移时先停止原进程再复制整个存档并启动新进程。验证 `arena_season_ready` 和现有席位重连后才把流量切回。模拟进程中途退出的恢复测试为 `cargo test --locked --test season_recovery`。
 
+## 在线停招与恢复（单片）
+
+只在权威机操作持久卷，无管理 HTTP 接口。先核对进程使用的 `ARENA_DATA_DIR`、赛制、片号和已有的 `writer.lock`。例如 `official` 第 11 片（片号 0 用 `official`，不加 `-0`）：
+
+```sh
+shard_dir="${ARENA_DATA_DIR:?}/seasons/official-11"
+test -f "$shard_dir/writer.lock" && touch "$shard_dir/admission.paused"
+```
+
+标记存在即停招，内容无关，重启、换窗仍生效；检查出错时保守停招。无需重启、摘路由或改容量。`GET /api/seasons` 的本片各场均带 `admissionPaused:true`，原本开放的场次变为 `admission:"paused"`，其余保留满员、锁定、恢复等原因。本片不报 `nextOpen`；网关从其他片取最早时间，没有则为 `null`。核对本片 `arena_season_admitting` 全为 0，`ready` 仍反映追拍和存档。
+
+匿名新席和 edge 新账号直接 `/join` 返回 409（原有恢复期仍为 503）。已通过准入检查的在途写入可能完成；核对人数稳定。匿名老席沿用原 Bearer，edge 老账号可经原网关重新 `/join`。不影响推进、在局发布、战报与签收；赛程照常开新场，**停招不是停写或停机许可**。
+
+恢复时只移除该片标记 `rm -- "$shard_dir/admission.paused"`，重新核对目录和指标。只有满足原准入条件的场次会回到 `open`。
+
 ## 九个重叠场次的容量试跑
 
 在实际候选主机先跑九场，而非只开满一场。将 `TMPDIR` 指向与存档盘性能相当的临时目录；
