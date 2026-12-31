@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 #[derive(Debug)]
 struct Hit {
+    owner: String,
     room: Hex,
     source: Option<String>,
     target: String,
@@ -78,6 +79,7 @@ impl Volley {
         *totals.entry(owner.to_string()).or_default() += power;
         if damage > 0 {
             self.hits.push(Hit {
+                owner: owner.to_owned(),
                 room: b.room_id,
                 source,
                 target: b.id.clone(),
@@ -109,7 +111,7 @@ impl Impacts {
             for h in hits.iter().filter(|h| h.room == room) {
                 let target = &world.actors[&h.target];
                 let source = h.source.as_ref().map(|id| &world.actors[id]);
-                if target.owner != owner && !source.is_some_and(|a| a.owner == owner) {
+                if target.owner != owner && h.owner != owner {
                     continue;
                 }
                 if !visible(target) {
