@@ -31,10 +31,13 @@ export function decide(ctx: RuleContext): RuleDecisionResult<ActionIntentDraft |
     if (reader.roomId !== stock.id) return move(stock.id);
     return {intents: [{type: 'gather', actorId, priority}]};
   }
-  // The base lattice has a shelf room on each side. Visit the next one
-  // when this floor has machinery instead of a bookcase.
-  const candidates = ctx.world.rooms.filter(r => r.q === base.q && Math.abs(r.r - base.r) === 1);
-  const next = candidates.find(r => r.id !== reader.roomId && r.r > base.r)
-    ?? candidates.find(r => r.id !== reader.roomId);
-  return next ? move(next.id) : {intents: []};
+  // Legacy halls can have machinery on both landings. Remember exhausted
+  // destinations even while crossing the base to the opposite side.
+  const nearby = ctx.world.rooms.filter(r => r.q === base.q && Math.abs(r.r - base.r) === 1);
+  const empty = nearby.find(r => r.id === reader.roomId);
+  const next = nearby.filter(r => r.id !== empty?.id && !ctx.memory['empty:' + r.id])
+    .sort((a, b) => b.r - a.r)[0];
+  const result = next ? move(next.id) : reader.roomId !== home ? move(base.id)
+    : {intents: [{type:'deliver' as const, actorId, priority}]};
+  return empty ? {...result, memoryPatch: {set: {['empty:' + empty.id]: true}}} : result;
 }

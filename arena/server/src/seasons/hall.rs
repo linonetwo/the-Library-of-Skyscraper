@@ -24,6 +24,8 @@ pub(super) struct Layout {
     fill: u8,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     screens: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    reading_desk: bool,
 }
 
 impl Default for Layout {
@@ -33,6 +35,7 @@ impl Default for Layout {
             seed: None,
             fill: 4,
             screens: true,
+            reading_desk: true,
         }
     }
 }
@@ -41,6 +44,7 @@ impl Layout {
     pub fn legacy() -> Self {
         Self {
             screens: false,
+            reading_desk: false,
             ..Self::default()
         }
     }
@@ -51,6 +55,7 @@ impl Layout {
         };
         let mut layout: Self = serde_json::from_slice(&std::fs::read(file)?)?;
         layout.screens = true;
+        layout.reading_desk = true;
         layout.floor(Hex(0, 0), 0, 0).map_err(io::Error::other)?;
         Ok(layout)
     }
@@ -104,7 +109,12 @@ impl World {
                 digest[floor as usize],
             );
             if floor == 1 && self.layout.screens && self.layout.fill > 0 {
-                screens = cover::landings(&mut furniture, &room.kind);
+                // A strategic reading room must still support research when
+                // the decor generator selects a steam workshop on this floor.
+                use super::sight::Kind;
+                let reserved =
+                    self.layout.reading_desk && matches!(self.kind(id), Kind::Shelf | Kind::Core);
+                screens = cover::landings(&mut furniture, &room.kind, reserved);
             }
             floors.push(json!({"floor": floor, "kind": room.kind, "zone": room.zone,
                 "floorHalfSize": room.floor_half_size}));
