@@ -2,6 +2,7 @@ import type { HitEvent } from "./combat";
 import type { Cue } from "./ink/cues";
 import type { BlinkCue } from "./blink/cues";
 import type { Net } from "./net/field";
+import type { BoltCue } from "./bolt/cues";
 export type Rect = { x: [number, number]; y: [number, number] };
 export type Point = { x: number; y: number; z: number };
 export type Actor = Point & {
@@ -39,7 +40,7 @@ export type HallView = {
   furniture: Furniture[];
   actors: Actor[];
   events?: HitEvent[];
-  casts?: (Cue | BlinkCue | NetCue)[];
+  casts?: (Cue | BlinkCue | NetCue | BoltCue)[];
   nets?: Net[];
 };
 export type NetCue = Omit<BlinkCue, "skillId"> & { skillId: "slow-net" };
