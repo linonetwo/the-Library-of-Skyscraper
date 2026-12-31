@@ -14,6 +14,7 @@ pub enum ScenarioId {
 pub enum SkillId {
     InkStrike,
     Blink,
+    SlowNet,
 }
 
 /// Private authority state, saved once in the checkpoint. Public views exclude

@@ -52,6 +52,7 @@ impl Job<'_> {
                     "maxHp":actor.max_hp,"worldPosition":{"x":p.x,"y":p.y},"state":actor.state});
                 if actor.owner == super::super::pve::OWNER {
                     enemy["pve"] = json!(true);
+                    enemy["speedMilli"] = json!(world.pve_speed(actor));
                 }
                 enemies.push(enemy);
             }
@@ -84,7 +85,7 @@ impl Job<'_> {
                 "squad": {"actors": squad},
                 "world": {"rooms": rooms, "actors": actors, "buildings": buildings, "enemies": enemies,
                     "economy": self.team.economy_view(), "pages":world.pages_view(self.owner),
-                    "blink":world.blink_view(self.owner)},
+                    "blink":world.blink_view(self.owner), "slowNet":world.net_view(self.owner)},
                 "memory": self.program.memory,
                 "tasks": self.team.task_view(None),
                 "limits": {

@@ -113,6 +113,7 @@ impl World {
     pub(super) fn configure_resource_pve(&mut self, enabled: bool) {
         if enabled && self.season.id.starts_with("test-") {
             self.resource_pve = Some(ResourcePoint::default());
+            self.nets = Some(Default::default());
         }
     }
 

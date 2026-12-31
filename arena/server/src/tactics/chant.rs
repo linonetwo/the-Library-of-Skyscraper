@@ -45,7 +45,9 @@ impl ChantRecord {
         }
         let (middle, end) = match skill {
             super::SkillId::InkStrike => (ChantOp::Channel, ChantOp::Seal),
-            super::SkillId::Blink => (ChantOp::Pipeline, ChantOp::Decorator),
+            super::SkillId::Blink | super::SkillId::SlowNet => {
+                (ChantOp::Pipeline, ChantOp::Decorator)
+            }
         };
         if !matches!(
             self.steps.as_slice(),

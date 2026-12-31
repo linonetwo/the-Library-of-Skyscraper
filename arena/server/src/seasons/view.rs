@@ -66,6 +66,7 @@ impl World {
             "economy":team.economy_view(),
             "ink":team.ink.status(),
             "blink":self.blink_view(owner),
+            "slowNet":self.net_view(owner),
             "tasks":team.task_view(None),
             "pages":self.pages_view(owner),
             "objectives":team.objective_views(&self.season, self.tick),

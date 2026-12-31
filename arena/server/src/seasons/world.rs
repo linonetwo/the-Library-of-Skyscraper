@@ -157,6 +157,8 @@ pub struct World {
     pub(super) halls: super::hall::Cache,
     #[serde(skip)]
     pub(super) casts: super::spells::Cues,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) nets: Option<super::spells::Nets>,
     pub tick: u64,
     pub teams: BTreeMap<String, Team>,
     pub actors: BTreeMap<String, Actor>,
@@ -199,6 +201,7 @@ impl World {
             impacts: Default::default(),
             halls: Default::default(),
             casts: Default::default(),
+            nets: None,
             frontline_bots: season.id.starts_with("short-") && season.minimum_teams > 1,
             season,
             teams: Default::default(),
