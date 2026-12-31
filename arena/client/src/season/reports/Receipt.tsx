@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { request, type Directory, type Seat } from "../api";
-import { claimSettlement, readSettlement, type Settlement } from "./settlement";
+import {
+  ClaimChanged,
+  claimSettlement,
+  readSettlement,
+  type Settlement,
+} from "./settlement";
 
 const labels = { pending: "待领取", claimed: "已领取", blocked: "待复核" };
 
@@ -55,12 +60,12 @@ function Lookup({ seat, initial }: { seat?: Seat; initial?: string }) {
   const [id, setId] = useState(seat?.seasonId ?? initial ?? "");
   const [data, setData] = useState<Settlement>();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<Error>();
 
   async function run(shown?: Settlement) {
     if (busy) return;
     setBusy(true);
-    setError("");
+    setError(undefined);
     setData(undefined);
     try {
       setData(
@@ -69,7 +74,7 @@ function Lookup({ seat, initial }: { seat?: Seat; initial?: string }) {
           : await readSettlement(id.trim(), seat?.playerId),
       );
     } catch (e) {
-      setError((e as Error).message);
+      setError(e as Error);
     } finally {
       setBusy(false);
     }
@@ -95,7 +100,7 @@ function Lookup({ seat, initial }: { seat?: Seat; initial?: string }) {
             onChange={(e) => {
               setId(e.target.value);
               setData(undefined);
-              setError("");
+              setError(undefined);
             }}
           />
         )}
@@ -103,7 +108,12 @@ function Lookup({ seat, initial }: { seat?: Seat; initial?: string }) {
           {busy ? "请稍候…" : seat ? "查询本人凭据" : "查询"}
         </button>
       </form>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert">
+          {error instanceof ClaimChanged && <b>{labels.pending}</b>}{" "}
+          {error.message}
+        </p>
+      )}
       {data && <Proof data={data} />}
       {data?.state === "pending" && (
         <>

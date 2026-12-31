@@ -20,15 +20,15 @@ const failure: Record<number, string> = {
   403: "请从官服页面查询本人凭据。",
   404: "未找到本账号在该场的成绩，请核对账号和场次编号。",
   409: "本场尚未完成结算，请稍后再查。",
-  412: "当前官服账号与待领取席位不符，请重新查询。",
   503: "本场服务暂不可用，请稍后用同一场次编号重新查询。",
 };
 
-// Only the gateway identifies the account. The POST body is a precondition,
-// never a choice of account. A legacy authority rejects it; never retry empty.
+export class ClaimChanged extends Error {}
+
+// Only a POST carries a condition. Never retry a failed write without it.
 async function requestSettlement(
   id: string,
-  claim?: { expectedPlayerId: string },
+  claim?: Pick<Settlement, "receiptId" | "evidenceId">,
 ): Promise<Settlement> {
   if (!/^(official|short|test)-(?:\d+-)?\d+$/.test(id))
     throw Error(failure[400]);
@@ -38,8 +38,7 @@ async function requestSettlement(
   const res = await fetch(`/api/seasons/${id}/settlement`, {
     method: claim ? "POST" : "GET",
     ...(claim && {
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(claim),
+      headers: { "If-Match": `"${claim.receiptId}.${claim.evidenceId}"` },
     }),
     credentials: "same-origin",
     redirect: "error",
@@ -48,16 +47,18 @@ async function requestSettlement(
   }).catch(() => {
     throw Error(retry);
   });
-  if (claim && res.status === 400)
-    throw Error("本场服务不支持校验领取席位，暂不能领取。");
+  if (claim && res.status === 412)
+    throw new ClaimChanged("账号或结算依据已变化，请重新查询后再确认。");
   if (!res.ok) throw Error(failure[res.status] ?? retry);
   const data: Settlement = await res.json().catch(() => {
     throw Error(retry);
   });
   if (
     data?.seasonId !== id ||
-    ![data.playerId, data.receiptId, data.evidenceId].every(
-      (value) => typeof value === "string" && value.trim(),
+    typeof data.playerId !== "string" ||
+    !data.playerId.trim() ||
+    ![data.receiptId, data.evidenceId].every(
+      (value) => typeof value === "string" && /^[a-zA-Z0-9_-]+$/.test(value),
     ) ||
     !data.breakdown ||
     !["pending", "claimed", "blocked"].includes(data.state)
@@ -84,9 +85,7 @@ export async function claimSettlement(shown: Settlement) {
   const fresh = await readSettlement(seasonId, playerId);
   if (fresh.state !== "pending" || !matches(fresh)) throw Error(changed);
   // A session switch after the GET must still fail before the authority writes.
-  const result = await requestSettlement(seasonId, {
-    expectedPlayerId: playerId,
-  });
+  const result = await requestSettlement(seasonId, { receiptId, evidenceId });
   if (!matches(result) || result.state === "pending") throw Error(changed);
   return result;
 }

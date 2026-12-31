@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  ClaimChanged,
   claimSettlement,
   readSettlement,
 } from "../src/season/reports/settlement.ts";
@@ -22,13 +23,11 @@ test("recheck the displayed receipt, then condition the write on that exact seat
     assert.equal(init.credentials, "same-origin");
     assert.equal(init.redirect, "error");
     assert.equal(init.cache, "no-store");
-    if (init.method === "POST") {
-      assert.deepEqual(init.headers, { "Content-Type": "application/json" });
-      assert.deepEqual(JSON.parse(init.body), { expectedPlayerId: "p1" });
-    } else {
-      assert.equal(init.headers, undefined);
-      assert.equal(init.body, undefined);
-    }
+    assert.equal(init.body, undefined);
+    assert.deepEqual(
+      init.headers,
+      init.method === "POST" ? { "If-Match": '"receipt.evidence"' } : undefined,
+    );
     methods.push(init.method);
     return Response.json({
       ...proof,
@@ -61,6 +60,7 @@ test("switching account before the click or changing evidence never sends POST",
     { state: "claimed" },
     { state: "blocked" },
     { evidenceId: undefined },
+    { receiptId: 'other", "*' },
   ]) {
     current = { ...proof, ...change };
     await assert.rejects(claimSettlement(shown), /重新查询/);
@@ -73,17 +73,17 @@ test("account changes between GET and POST: never retarget or retry without a co
   let response;
   t.mock.method(globalThis, "fetch", async (_, init) => {
     if (init.method === "GET") return Response.json(proof);
-    writes.push(JSON.parse(init.body));
+    writes.push([init.headers["If-Match"], init.body]);
     if (!response) throw Error("timeout");
     return new Response(null, { status: response });
   });
   for (const [status, error] of [
-    [412, /席位不符/],
-    [400, /暂不能领取/],
+    [412, ClaimChanged],
+    [400, /完整场次/],
     [0, /重新查询/],
   ]) {
     response = status;
     await assert.rejects(claimSettlement(proof), error);
   }
-  assert.deepEqual(writes, Array(3).fill({ expectedPlayerId: "p1" }));
+  assert.deepEqual(writes, Array(3).fill(['"receipt.evidence"', undefined]));
 });
