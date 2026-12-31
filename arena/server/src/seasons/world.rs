@@ -75,6 +75,8 @@ pub struct Team {
     pub actors: [String; 3],
     pub events: VecDeque<Event>,
     pub program: Option<Program>,
+    #[serde(default)]
+    pub(super) script_health: super::script_health::Health,
     #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
     pub versions: VecDeque<ScriptVersionMetadata>,
     pub report: Report,
@@ -262,6 +264,7 @@ impl World {
             },
             actors,
             events: VecDeque::new(),
+            script_health: Default::default(),
             program: None,
             versions: VecDeque::new(),
             report: Report::default(),

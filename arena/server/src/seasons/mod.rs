@@ -21,6 +21,7 @@ mod routes;
 mod rules;
 mod schedule;
 mod score;
+mod script_health;
 mod sight;
 mod spells;
 #[cfg(test)]

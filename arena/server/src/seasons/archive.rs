@@ -52,6 +52,7 @@ impl Team {
             "playerId": self.player.id, "rank": rank, "score":self.player.score,
             "materials":self.player.materials, "report":self.report, "rule":self.rule(),
             "breakdown": breakdown, "scoreLedger": ledger,
+            "scriptHealth": self.script_health,
             "objectives": self.objective_views(season, tick),
             "closedPhases":self.splits
         })
