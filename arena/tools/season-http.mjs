@@ -5,7 +5,7 @@ export function check(condition, reason) {
 }
 class Failure extends Error {}
 
-function exchange(server, method, path, token, body) {
+function exchange(server, method, path, token, body, expected) {
   const signal = AbortSignal.any([server.signal, AbortSignal.timeout(30000)]);
   const headers = {};
   if (token) headers.authorization = `Bearer ${token}`;
@@ -21,7 +21,8 @@ function exchange(server, method, path, token, body) {
       res.on('data', chunk => { text += chunk; });
       res.on('end', () => {
         try {
-          check(res.statusCode >= 200 && res.statusCode < 300, `http${res.statusCode}`);
+          check(expected ? res.statusCode === expected : res.statusCode >= 200 && res.statusCode < 300,
+            `http${res.statusCode}`);
           resolve(JSON.parse(text));
         } catch (error) {
           reject(error);
@@ -35,12 +36,12 @@ function exchange(server, method, path, token, body) {
 
 export function metrics() {
   const groups = new Map();
-  async function send(server, name, method, path, validate, token, body) {
+  async function send(server, name, method, path, validate, token, body, expected) {
     if (!groups.has(name)) groups.set(name, { times: [], failures: {} });
     const { times, failures } = groups.get(name);
     const start = performance.now();
     try {
-      return validate(await exchange(server, method, path, token, body));
+      return validate(await exchange(server, method, path, token, body, expected));
     } catch (error) {
       const key = error instanceof Failure ? error.message :
         error instanceof SyntaxError ? 'json' :
