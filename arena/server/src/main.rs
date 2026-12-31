@@ -9,7 +9,7 @@ use axum::{
     routing::{get, post},
 };
 use serde::{Deserialize, Serialize};
-use skyscraper_arena_server::{Command, Mode, Session};
+use skyscraper_arena_server::{Command, Mode, Session, pcg};
 use std::time::Duration;
 use tower_http::cors::{Any, CorsLayer};
 use uuid::Uuid;
@@ -26,6 +26,40 @@ mod script_worker;
 mod seasons;
 mod store;
 use store::{Error, Store, error};
+
+#[derive(Deserialize)]
+struct PcgQuery {
+    from: Option<String>,
+    to: Option<String>,
+}
+
+#[derive(Serialize)]
+struct PcgPreview {
+    #[serde(flatten)]
+    map: pcg::Map,
+    // Omitted when not requested, null when there is no route in this window.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    route: Option<Option<Vec<String>>>,
+}
+
+async fn generate_pcg(
+    Query(query): Query<PcgQuery>,
+    Json(input): Json<pcg::Request>,
+) -> Result<Json<PcgPreview>, Error> {
+    tokio::task::spawn_blocking(move || {
+        let map = input.generate()?;
+        let route = query
+            .from
+            .zip(query.to)
+            .map(|(from, to)| map.route(&from, &to).ok());
+        Ok(PcgPreview { map, route })
+    })
+    .await
+    .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "PCG worker failed"))?
+    .map(Json)
+    .map_err(|message| error(StatusCode::BAD_REQUEST, message))
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Create {
@@ -189,6 +223,7 @@ async fn main() {
                 Json(serde_json::json!({"ok":true,"protocol":"arena.v1","tickMillis":500}))
             }),
         )
+        .route("/api/pcg/generate", post(generate_pcg))
         .route("/api/sessions", post(create))
         .route("/api/sessions/{id}/join", post(join))
         .route("/api/sessions/{id}/state", get(state))

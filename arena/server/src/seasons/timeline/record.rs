@@ -1,0 +1,238 @@
+use super::super::{
+    economy::Tech,
+    hex::Hex,
+    orders::{Order, selected},
+    rules::Outcome,
+    schedule::Phase,
+    world::{Actor, Plan, World},
+};
+use serde::{Deserialize, Serialize};
+use skyscraper_arena_server::ScriptAction;
+use std::collections::BTreeMap;
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+enum Source {
+    Preset {
+        plan: Plan,
+    },
+    Script {
+        source_hash: Option<String>,
+        published_at_tick: u64,
+    },
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Frame {
+    pub tick: u64,
+    phase: Phase,
+    pub settled: bool,
+    source: Source,
+    failure: Option<String>,
+    score_before: u32,
+    score_after: u32,
+    score_delta: i64,
+    actors: [Member; 3],
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Snapshot {
+    hp: u32,
+    room_id: Hex,
+    cargo: u32,
+    state: String,
+    revive_at: Option<u64>,
+}
+
+impl From<&Actor> for Snapshot {
+    fn from(a: &Actor) -> Self {
+        Self {
+            hp: a.hp,
+            room_id: a.room_id,
+            cargo: a.cargo,
+            state: a.state.clone(),
+            revive_at: a.revive_at,
+        }
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Member {
+    actor_id: String,
+    intent: Option<Intent>,
+    priority: Option<f64>,
+    blocked_reason: Option<String>,
+    before: Snapshot,
+    hp_after_combat: u32,
+    after: Snapshot,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+enum Intent {
+    Wait,
+    Move { room_id: Hex },
+    Gather,
+    Deliver,
+    Attack { target_id: String },
+    Claim { room_id: Hex },
+    Build { room_id: Hex },
+    Repair { building_id: Hex },
+    LoadForStudy { room_id: Hex, tech: Tech },
+    Study { room_id: Hex, tech: Tech },
+}
+
+impl Intent {
+    fn adopted(order: &Order, here: Hex) -> Self {
+        match order {
+            Order::Wait => Self::Wait,
+            Order::Move(to) => Self::Move { room_id: *to },
+            Order::Gather => Self::Gather,
+            Order::Deliver => Self::Deliver,
+            Order::Attack(id) => Self::Attack {
+                target_id: id.clone(),
+            },
+            Order::Claim => Self::Claim { room_id: here },
+            Order::Build => Self::Build { room_id: here },
+            Order::Repair => Self::Repair { building_id: here },
+            Order::LoadForStudy(room, tech) => Self::LoadForStudy {
+                room_id: *room,
+                tech: *tech,
+            },
+            Order::Study(room, tech) => Self::Study {
+                room_id: *room,
+                tech: *tech,
+            },
+        }
+    }
+
+    // The visibility check passed but a local-only action became Wait in orders.
+    // Store canonical, bounded room IDs, never the raw script payload.
+    fn rejected(action: &ScriptAction) -> Option<Self> {
+        match action {
+            ScriptAction::Claim { room_id } => Some(Self::Claim {
+                room_id: room_id.clone().try_into().ok()?,
+            }),
+            ScriptAction::Build { room_id, .. } => Some(Self::Build {
+                room_id: room_id.clone().try_into().ok()?,
+            }),
+            ScriptAction::Repair { building_id } => Some(Self::Repair {
+                building_id: building_id.clone().try_into().ok()?,
+            }),
+            _ => None,
+        }
+    }
+}
+
+impl Member {
+    fn begin(actor: &Actor, order: Option<&Order>, script: Option<&Outcome>) -> Self {
+        let choice = script.and_then(|outcome| selected(actor, &outcome.intents));
+        let rejected = match (order, choice) {
+            (Some(Order::Wait), Some(i)) => Intent::rejected(&i.action),
+            _ => None,
+        };
+        let blocked_reason = if order.is_none() {
+            Some("downed".into())
+        } else if rejected.is_some() {
+            Some("notAtTarget".into())
+        } else {
+            None
+        };
+        Self {
+            actor_id: actor.id.clone(),
+            intent: rejected.or_else(|| order.map(|o| Intent::adopted(o, actor.room_id))),
+            priority: order.and(choice).map(|i| i.priority),
+            blocked_reason,
+            before: actor.into(),
+            hp_after_combat: actor.hp,
+            after: Snapshot::default(),
+        }
+    }
+}
+
+/// Ephemeral evidence for the current turn only. No world clone, runner memory,
+/// source project, observation, opponent snapshot or losing priority candidates.
+pub(crate) struct Turn(Vec<(String, Frame)>);
+
+impl Turn {
+    pub fn begin(
+        world: &World,
+        scripts: &BTreeMap<String, Outcome>,
+        orders: &BTreeMap<String, Order>,
+    ) -> Self {
+        let mut frames = Vec::with_capacity(world.teams.len());
+        for (owner, team) in &world.teams {
+            let script = scripts.get(owner);
+            let source = match (&team.program, script) {
+                (Some(p), Some(_)) => Source::Script {
+                    source_hash: p.script.bundle["sourceHash"].as_str().map(str::to_owned),
+                    published_at_tick: p.published,
+                },
+                _ => Source::Preset {
+                    plan: team.player.plan,
+                },
+            };
+            let actors = team
+                .actors
+                .each_ref()
+                .map(|id| Member::begin(&world.actors[id], orders.get(id), script));
+            frames.push((
+                owner.clone(),
+                Frame {
+                    tick: world.tick,
+                    phase: world.phase(),
+                    settled: false,
+                    source,
+                    failure: script.and_then(|s| s.error.clone()),
+                    score_before: team.player.score,
+                    score_after: 0,
+                    score_delta: 0,
+                    actors,
+                },
+            ));
+        }
+        Self(frames)
+    }
+
+    pub fn after_combat(&mut self, world: &World, blocked: BTreeMap<String, &'static str>) {
+        for (_, frame) in &mut self.0 {
+            for a in &mut frame.actors {
+                a.hp_after_combat = world.actors[&a.actor_id].hp;
+                if matches!(a.intent, Some(Intent::Attack { .. })) {
+                    // A fatal hit does not cancel the victim's simultaneous attack.
+                    a.blocked_reason = blocked.get(&a.actor_id).map(|&r| r.into());
+                } else if a.before.hp > 0 && a.hp_after_combat == 0 {
+                    a.blocked_reason = Some("downedInCombat".into());
+                }
+            }
+        }
+    }
+
+    pub fn finish(self, world: &mut World, blocked: BTreeMap<String, &'static str>) {
+        let settled = world.phase() == Phase::Settled;
+        for (owner, mut frame) in self.0 {
+            for a in &mut frame.actors {
+                if let Some(&reason) = blocked.get(&a.actor_id) {
+                    a.blocked_reason = Some(reason.into());
+                }
+                a.after = (&world.actors[&a.actor_id]).into();
+            }
+            let team = world.teams.get_mut(&owner).unwrap();
+            frame.settled = settled;
+            frame.score_after = team.player.score;
+            frame.score_delta = i64::from(frame.score_after) - i64::from(frame.score_before);
+            team.timeline.push(frame);
+        }
+    }
+}

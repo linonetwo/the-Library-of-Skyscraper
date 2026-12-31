@@ -29,6 +29,16 @@ pub struct Schedule {
 }
 
 impl Schedule {
+    pub fn past_retention(self, id: &str, time: u64) -> bool {
+        let Some((profile, opened)) = id.rsplit_once('-') else {
+            return false;
+        };
+        profile == self.name
+            && opened
+                .parse::<u64>()
+                .is_ok_and(|at| time.saturating_sub(at) >= self.duration + self.interval)
+    }
+
     pub fn new(name: &str, capacity: usize) -> Result<Self, &'static str> {
         let (name, interval, duration, tick_seconds) = match name {
             "official" => ("official", 8 * 3600, 72 * 3600, 5),
@@ -58,6 +68,15 @@ impl Schedule {
 }
 
 impl Season {
+    pub fn locks_at(&self) -> u64 {
+        let window = if self.id.starts_with("official-") {
+            8 * 3600
+        } else {
+            (self.ends_at - self.opens_at) * 2 / 3
+        };
+        self.opens_at + window
+    }
+
     pub fn tick_at(&self, now: u64) -> u64 {
         now.min(self.ends_at).saturating_sub(self.opens_at) / self.tick_seconds
     }

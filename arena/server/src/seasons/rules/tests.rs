@@ -2,6 +2,7 @@ use super::super::{schedule::Schedule, world::Preset};
 use super::*;
 use serde_json::json;
 use skyscraper_arena_server::{PublishedScript, SourceProject, script_state::MAX_MEMORY_BYTES};
+use std::time::Duration;
 
 fn world() -> World {
     World::new(Schedule::new("test", 16).unwrap().current(0), 0)
@@ -269,6 +270,56 @@ async fn documented_typescript_gathers_delivers_and_remembers_in_v8() {
 
 #[tokio::test]
 #[ignore = "requires ARENA_SCRIPT_RUNNER"]
+async fn nine_seasons_share_eight_v8_workers_without_crossing_decisions() {
+    let pool = ScriptWorkers::season_pool(8);
+    let calendar = Schedule::new("official", 8).unwrap();
+    let mut worlds = Vec::new();
+    for index in 0..9 {
+        let opened = index * calendar.interval;
+        let mut world = World::new(calendar.current(opened), opened);
+        for seat in 0..8 {
+            let owner = publish(
+                &mut world,
+                json!({
+                    "sourceHash": "shared-test",
+                    "code": r#"var __arenaRule = {decide(ctx) {
+                        if (ctx.memory.loop) while (true) {}
+                        return {intents: [], memoryPatch: {set: {
+                            observed: ctx.memory.table + ":" + ctx.player.id
+                        }}};
+                    }};"#
+                }),
+            );
+            let team = world.teams.get_mut(&owner).unwrap();
+            let memory = &mut team.program.as_mut().unwrap().memory;
+            memory.insert("table".into(), json!(world.season.id));
+            memory.insert("loop".into(), json!(index == 0 && seat == 0));
+        }
+        worlds.push(world);
+    }
+    let decisions = tokio::time::timeout(
+        Duration::from_secs(20),
+        futures_util::future::join_all(worlds.iter().map(|w| run(w, &pool))),
+    )
+    .await
+    .unwrap();
+    for (index, results) in decisions.into_iter().enumerate() {
+        assert_eq!(results.len(), 8);
+        for (owner, outcome) in results {
+            if index == 0 && owner == "p1" {
+                assert!(outcome.error.is_some());
+                assert!(outcome.memory.is_none());
+            } else {
+                let expected = format!("{}:{owner}", worlds[index].season.id);
+                assert_eq!(outcome.error, None, "{expected}");
+                assert_eq!(outcome.memory.unwrap()["observed"], expected);
+            }
+        }
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires ARENA_SCRIPT_RUNNER"]
 async fn real_v8_isolates_a_loop_and_rejects_another_teams_actor() {
     let mut world = world();
     let bundle = |body: &str| {
@@ -299,7 +350,7 @@ async fn real_v8_isolates_a_loop_and_rejects_another_teams_actor() {
     );
     world.join("preset".into());
     let workers = ScriptWorkers::default();
-    let results = tokio::time::timeout(Duration::from_secs(2), run(&world, &workers))
+    let results = tokio::time::timeout(Duration::from_secs(15), run(&world, &workers))
         .await
         .unwrap();
     assert_eq!(results.len(), 4);

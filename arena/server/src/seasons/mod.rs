@@ -7,6 +7,7 @@ mod economy;
 mod hex;
 mod hub;
 mod logistics;
+mod ops;
 mod orders;
 mod routes;
 mod rules;
@@ -14,6 +15,7 @@ mod schedule;
 mod sight;
 #[cfg(test)]
 mod tests;
+mod timeline;
 mod turn;
 mod view;
 mod world;

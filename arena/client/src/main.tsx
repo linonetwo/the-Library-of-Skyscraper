@@ -6,6 +6,7 @@ import AnimationLab from "./AnimationLab";
 import "./style.css";
 import "./styles/game-hud.css";
 import "./styles/character-dialog.css";
+const Season = React.lazy(() => import("./season/Season"));
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
@@ -13,6 +14,8 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <CameraSample />
     ) : window.location.pathname === "/animation-lab" ? (
       <AnimationLab />
+    ) : new URLSearchParams(location.search).get("view") === "season" ? (
+      <React.Suspense fallback="正在展开战区…"><Season /></React.Suspense>
     ) : (
       <App />
     )}
