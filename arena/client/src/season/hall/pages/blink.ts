@@ -2,7 +2,7 @@ import type { State } from "../../api";
 import type { Point } from "../model";
 
 export const blinkCode = `import type {
-  RuleContext, RuleDecisionResult, ChantInput, BlinkChantApi
+  RuleContext, BlinkRuleDecisionResult, ChantInput, BlinkChantApi
 } from "@skyscraper/arena-script-sdk";
 
 export function chantBlink(input: ChantInput, api: BlinkChantApi): void {
@@ -11,11 +11,11 @@ export function chantBlink(input: ChantInput, api: BlinkChantApi): void {
 }
 
 // 只尝试一次。守卫与墨印共用能量，步法有自己的冷却。
-export function decide(ctx: RuleContext): RuleDecisionResult {
+export function decide(ctx: RuleContext): BlinkRuleDecisionResult {
   const b = ctx.world.blink, ink = ctx.player.ink;
   if (ctx.memory.blinked || !b?.known || !ink || ink.energy < 1 ||
-      ink.releaseTick != null || ctx.tick < ink.busyUntil ||
-      ctx.tick < b.readyTick || !b.landings.length) return { intents: [] };
+      ink.releaseTick != null || ctx.tick + 1 < ink.busyUntil ||
+      ctx.tick + 1 < b.readyTick || !b.landings.length) return { intents: [] };
   const target = b.landings[b.landings.length - 1];
   return {
     memoryPatch: { set: { blinked: true } },

@@ -96,13 +96,17 @@ test("the copied lesson waits for a real step and only tries once", async () => 
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   });
   const rule = await import(`data:text/javascript,${encodeURIComponent(outputText)}`);
-  const ctx = { world: { blink: learned.blink }, player: { ink: learned.ink }, tick: 67, memory: {} };
+  // Decision 66 settles on tick 67, exactly at both exclusive end ticks.
+  const ink = { ...learned.ink, busyUntil: 67, releaseTick: null };
+  const ctx = { world: { blink: learned.blink }, player: { ink }, tick: 66, memory: {} };
   const { intents, memoryPatch } = rule.decide(ctx);
   assert.equal(intents[0].targetId, "hall-step:3");
   assert.equal(intents[0].actorId, guard.id);
   assert.equal(intents[0].skillId, "blink");
   for (const change of [
-    { tick: 66 }, { memory: memoryPatch.set }, { world: {} },
+    { tick: 65 }, { memory: memoryPatch.set }, { world: {} },
+    { world: { blink: { ...learned.blink, readyTick: 68 } } },
+    { player: { ink: { ...ink, releaseTick: 67 } } },
     { world: { blink: { ...learned.blink, landings: [] } } },
     { player: { ink: { ...learned.ink, energy: 0 } } },
     { player: { ink: { ...learned.ink, busyUntil: 68 } } },
