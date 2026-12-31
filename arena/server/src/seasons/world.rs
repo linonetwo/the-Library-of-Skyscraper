@@ -3,7 +3,7 @@ use super::{
     schedule::{Phase, Season},
 };
 use serde::{Deserialize, Serialize};
-use skyscraper_arena_server::PublishedScript;
+use skyscraper_arena_server::{PublishedScript, ScriptVersionMetadata};
 use std::collections::{BTreeMap, VecDeque};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -60,6 +60,8 @@ pub struct Team {
     pub actors: [String; 3],
     pub events: VecDeque<Event>,
     pub program: Option<Program>,
+    #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
+    pub versions: VecDeque<ScriptVersionMetadata>,
     pub report: Report,
 }
 
@@ -167,6 +169,7 @@ impl World {
             actors,
             events: VecDeque::new(),
             program: None,
+            versions: VecDeque::new(),
             report: Report::default(),
         };
         team.record(

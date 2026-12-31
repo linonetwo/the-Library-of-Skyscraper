@@ -4,6 +4,7 @@ mod combat;
 mod compiler;
 mod disk;
 mod hex;
+mod history;
 mod hub;
 mod logistics;
 mod orders;

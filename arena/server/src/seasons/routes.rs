@@ -16,6 +16,8 @@ use sha2::{Digest, Sha256};
 use skyscraper_arena_server::{PublishedScript, SourceProject};
 use uuid::Uuid;
 
+mod versions;
+
 type Reply = Result<Json<Value>, Error>;
 
 pub fn router(hub: Hub) -> Router<crate::store::Store> {
@@ -25,6 +27,15 @@ pub fn router(hub: Hub) -> Router<crate::store::Store> {
         .route("/api/seasons/{id}/state", get(state))
         .route("/api/seasons/{id}/plan", post(strategy))
         .route("/api/seasons/{id}/scripts", get(project).post(publish))
+        .route("/api/seasons/{id}/scripts/versions", get(versions::list))
+        .route(
+            "/api/seasons/{id}/scripts/versions/{hash}",
+            get(versions::source),
+        )
+        .route(
+            "/api/seasons/{id}/scripts/rollback",
+            post(versions::rollback),
+        )
         .with_state(hub)
 }
 

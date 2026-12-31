@@ -1,5 +1,6 @@
-use super::{turn::Change, world::World};
+use super::{history, turn::Change, world::World};
 use serde::{Deserialize, Serialize};
+use skyscraper_arena_server::PublishedScript;
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, Write},
@@ -74,6 +75,11 @@ impl Disk {
 
     pub fn edit(&self, game: &mut Game, change: Change) -> io::Result<String> {
         let id = &game.world.season.id;
+        if let Change::Strategy(owner, _) | Change::Publish(owner, _) = &change
+            && let Some(program) = &game.world.teams[owner].program
+        {
+            self.archive(id, &program.script)?;
+        }
         let log = self.root.join(format!("{id}.log"));
         let mut file = OpenOptions::new().create(true).append(true).open(log)?;
         let mut row = serde_json::to_vec(&(game.seq + 1, &change))?;
@@ -82,6 +88,31 @@ impl Disk {
         file.sync_data()?;
         game.seq += 1;
         Ok(game.world.apply(change))
+    }
+
+    // Keep old source out of the hot checkpoint. Save it before the journal
+    // commits the change that replaces it, including on the first edit of an old game.
+    fn archive(&self, id: &str, script: &PublishedScript) -> io::Result<()> {
+        let dir = self.root.join(id);
+        let path = dir.join(history::hash(script));
+        if path.exists() {
+            return Ok(());
+        }
+        fs::create_dir_all(&dir)?;
+        let pending = dir.join("program.pending");
+        let mut file = File::create(&pending)?;
+        file.write_all(&serde_json::to_vec(script)?)?;
+        file.sync_all()?;
+        fs::rename(pending, path)?;
+        #[cfg(unix)]
+        File::open(dir)?.sync_all()?;
+        Ok(())
+    }
+
+    pub fn archived(&self, id: &str, hash: &str) -> io::Result<PublishedScript> {
+        Ok(serde_json::from_slice(&fs::read(
+            self.root.join(id).join(hash),
+        )?)?)
     }
 
     pub fn save(&self, game: &Game) -> io::Result<()> {
