@@ -8,6 +8,8 @@ import { localSeason } from './mcp-season-local.mjs';
 // ARENA_SCRIPT_TOOLCHAIN paths. Both authority and SDK must support season pages.
 // node --test arena/tests/mcp-season-pages.test.mjs
 const binary = process.env.ARENA_PAGES_AUTHORITY;
+const wrong = '  错页 / β  ①  ';
+const recipeAt = tick => ({ cargo: 1, compute: 1, supplies: tick % 120 < 60 ? 2 : 1 });
 
 function rule({ id, q, r }, mode) {
   return { files: { 'main.ts': `
@@ -38,7 +40,7 @@ export function decide(ctx: RuleContext): RuleDecisionResult<ActionIntentDraft |
       status:'running', priority, blockedReason:null } }] };
   // Do not spend the only experiment load just before rollover.
   if (mode === 'identify' && page.expiresAtTick - ctx.tick < 48) return { intents: [] };
-  if (mode === 'bad') return { intents: [], invokePage: { actorId, shelfId, key: 'wrong' } };
+  if (mode === 'bad') return { intents: [], invokePage: { actorId, shelfId, key: ${JSON.stringify(wrong)} } };
   if (mode !== 'blind' && !page.recipe)
     return { intents: [{ type: 'identifyShelf', actorId, priority, shelfId }] };
   if (mode === 'identify') return { intents: [] };
@@ -103,8 +105,14 @@ test('MCP: shared upper archive, independent notebooks and exact production cost
     const { frames } = await a.run('timeline', { limit: 24 });
     const identify = first.pages.receipts[0];
     assert.equal(identify.action, 'identifyShelf');
+    assert.equal(identify.submittedKey, null);
+    assert.equal(identify.key, before.key);
+    assert.deepEqual(identify.recipe, recipeAt(identify.tick));
     assert.deepEqual(identify.spent, { cargo: 3, compute: 0 });
-    assert.ok(frames.some(f => f.pageReceipts?.some(r => r.action === 'scanShelf' && r.key === before.key)));
+    const scan = frames.flatMap(f => f.pageReceipts ?? []).find(r => r.action === 'scanShelf' && r.key === before.key);
+    assert.ok(scan);
+    assert.equal(scan.submittedKey, null);
+    assert.equal(scan.recipe, null);
     assert.deepEqual(frames.find(f => f.tick === identify.tick).pageReceipts, [identify]);
     console.log(seasonId, room.id, identify.tick, 'identified', before.key, 'expires', before.expiresAtTick);
     await publish(b, 'blind');
@@ -121,8 +129,13 @@ test('MCP: shared upper archive, independent notebooks and exact production cost
     await publish(a, 'bad');
     const bad = await until(a, s => s.pages.receipts[0]?.blockedReason === 'pageChanged');
     assert.equal(actor(bad, a).cargo, 2);
-    for (const s of [second, bad]) {
+    for (const [team, s] of [[b, second], [a, bad]]) {
       const r = s.pages.receipts[0];
+      assert.equal(r.key, before.key);
+      assert.equal(r.submittedKey, team === b ? before.key : wrong);
+      assert.deepEqual(r.recipe, team === b ? null : recipeAt(r.tick));
+      const history = await team.run('timeline', { limit: 24 });
+      assert.deepEqual(history.frames.find(f => f.tick === r.tick).pageReceipts, [r]);
       assert.deepEqual(r.spent, { cargo: 0, compute: 0 });
       assert.equal(r.supplies, 0);
       console.log(r.tick, r.blockedReason, 'no charge');
@@ -133,8 +146,10 @@ test('MCP: shared upper archive, independent notebooks and exact production cost
     assert.equal(r.action, 'invokePage');
     assert.equal(r.blockedReason, null);
     assert.equal(r.key, before.key);
+    assert.equal(r.submittedKey, before.key);
+    assert.deepEqual(r.recipe, recipeAt(r.tick));
     assert.deepEqual(r.spent, { cargo: 1, compute: 1 });
-    assert.equal(r.supplies, r.tick % 120 < 60 ? 2 : 1);
+    assert.equal(r.supplies, r.recipe.supplies);
     assert.equal(made.economy.supplies, bad.economy.supplies + r.supplies);
     assert.equal(actor(made, a).cargo, 1);
     assert.equal(actor(made, a).hp, 100);
