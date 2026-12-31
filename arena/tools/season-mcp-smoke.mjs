@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkPreview } from './season-preview-smoke.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -59,6 +60,11 @@ try {
   assert.equal(second.economy.tech.logistics, 0);
   const handle = a.handle;
   const files = { 'main.ts': source };
+  const presetTrial = await call('preview', { handle: b.handle, files });
+  assert.equal(presetTrial.active.preset, 'expand');
+  assert.equal(presetTrial.draft.error, null);
+  assert(Object.keys(presetTrial.draft.orders).every(id => id.startsWith(`${b.playerId}-`)));
+  console.log('Preset trial:', presetTrial.tick, presetTrial.active.preset, presetTrial.draft.sourceHash);
   const published = await call('publish', { handle, files });
   assert(published.script.sourceHash);
   assert.deepEqual(await call('source', { handle }), { files, entry: 'main.ts' });
@@ -78,6 +84,8 @@ try {
     assert(i < 19, 'No gathering observed');
   }
   const sourceHash = published.script.sourceHash;
+  assert.equal(presetTrial.draft.sourceHash, sourceHash);
+  await checkPreview(call, a, b, files, sourceHash);
   const next = await call('publish', { handle, files: { 'main.ts': `${source}\n// revision 2` } });
   assert.notEqual(next.script.sourceHash, sourceHash);
   const history = await call('versions', { handle });
