@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Crosshair, Maximize, Minus, Plus } from "lucide-react";
 import { roleNames } from "../../roleTerms";
 import { activity } from "../api";
 import { loadArt, type Art } from "./art";
 import type { HallView } from "./model";
 import { useLens } from "./useLens";
+import { ShelfEntry } from "./pages/ShelfEntry";
+import { shelfIn, type HallState } from "./pages/shelf";
 
 let art: Promise<Art> | undefined;
 const names: Record<string, string> = {
@@ -14,22 +16,27 @@ const names: Record<string, string> = {
   reading: "阅览",
 };
 const spellStates: Record<string, string> = {
+  reading: "研读",
   casting: "咏唱",
   recovering: "收势",
 };
 export default function Hall({
   view,
-  player,
+  state,
   tickMs,
 }: {
   view: HallView;
-  player: string;
+  state: HallState;
   tickMs: number;
 }) {
   const [assets, setAssets] = useState<Art>();
   const [failed, setFailed] = useState(false);
+  const player = state.player.id;
+  const shelf = useMemo(() => shelfIn(view, state), [view, state]);
   const {
     canvas,
+    pin,
+    locateShelf,
     events,
     following,
     floor,
@@ -37,7 +44,7 @@ export default function Hall({
     changeFloor,
     adjust,
     fitAll,
-  } = useLens(view, player, tickMs, assets);
+  } = useLens(view, player, tickMs, assets, shelf);
   useEffect(() => {
     art ??= loadArt(canvas.current!);
     art.then(setAssets, () => {
@@ -54,6 +61,15 @@ export default function Hall({
         <i className="sc-portrait gatherer" aria-hidden />
         <i className="sc-portrait guard" aria-hidden />
       </canvas>
+      {assets && shelf && (
+        <ShelfEntry
+          key={shelf.id}
+          info={shelf}
+          pin={pin}
+          locate={locateShelf}
+          following={following?.id}
+        />
+      )}
       {!assets && (
         <div className="sh-message">
           {failed ? "书厅贴图加载失败" : "正在展开书厅…"}

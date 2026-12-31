@@ -22,6 +22,13 @@ import { advance, sample, type Motion, type Pose } from "./motion";
 import { duration } from "./combat";
 import type { Art } from "./art";
 import { loadStaff, type Staff } from "./ink/staff";
+import {
+  nextReading,
+  pinAt,
+  readingMs,
+  type ShelfInfo,
+  type Reading,
+} from "./pages/shelf";
 
 type XY = Omit<Point, "z">;
 type Target = { id: string } | Point;
@@ -41,8 +48,13 @@ export function useLens(
   player: string,
   tickMs: number,
   art?: Art,
+  shelf?: ShelfInfo,
 ) {
+  const rack = shelf?.rack;
+  const previous = useRef<ShelfInfo | undefined>(undefined);
+  const turning = useRef<Reading | undefined>(undefined);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const pin = useRef<HTMLButtonElement>(null);
   const motion = useRef<Motion | undefined>(undefined);
   const [staff, setStaff] = useState<Staff>();
   const display = useRef<{ focus: Point; actors: Pose[] } | undefined>(
@@ -108,16 +120,28 @@ export function useLens(
     if (!art) return;
     const track = motion.current!;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reading = (turning.current = reduced
+      ? undefined
+      : nextReading(
+          previous.current,
+          shelf,
+          turning.current,
+          performance.now(),
+        ));
+    previous.current = shelf;
     const spell = track.casts.length > 0;
     const action = Math.max(track.duration, track.hits.length ? duration : 0);
-    const end = track.start + Math.max(action, spell ? tickMs : 0);
+    const end = Math.max(
+      track.start + Math.max(action, spell ? tickMs : 0),
+      reading ? reading.start + readingMs : 0,
+    );
     let frame: number,
       last = -Infinity;
     const draw = (now: number) => {
       // The ink alone has at most 16 samples per band. Don't repaint the
       // whole hall at display frequency for a stationary party.
       if (
-        spell &&
+        (spell || reading) &&
         now < end &&
         now >= track.start + action &&
         now - last < 1000 / 24
@@ -132,6 +156,12 @@ export function useLens(
       const tracked = following && actors.find((a) => a.id === following.id);
       const eye = tracked ? framing(v, actors, tracked) : focus;
       display.current = { focus: eye, actors };
+      if (rack && pin.current) {
+        const anchor = pinAt(rack, eye, zoom, size.w, size.h);
+        pin.current.hidden = !anchor;
+        if (anchor)
+          pin.current.style.transform = `translate(${anchor.x}px, ${anchor.y}px) translate(-50%, -100%)`;
+      }
       paint(
         c,
         art,
@@ -142,6 +172,10 @@ export function useLens(
           scale: zoom,
           following: following?.id,
           hits: track.hits,
+          reading:
+            reading && rack && eye.z === rack.z
+              ? { ...reading, rack }
+              : undefined,
           ink: spell
             ? {
                 staff,
@@ -157,10 +191,29 @@ export function useLens(
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [art, v, lens, size, player, tickMs, staff]);
+  }, [art, v, lens, size, player, tickMs, staff, shelf]);
 
   const follow = (a?: Actor) =>
     setLens({ target: a ? { id: a.id } : center(v, 0), scale: 1 });
+  function locateShelf() {
+    if (!rack) return;
+    // Leave room for a bottom sheet on narrow screens. Stay in the real
+    // section, not on a synthetic elevated point above the cupboard.
+    const narrow = size.w < 760;
+    const base = clamp(size.h * (narrow ? 0.44 : 0.62), 200, size.h - 86);
+    const mag = Math.min(
+      near,
+      (base - 135) / (rack.size[2] * rise),
+      narrow ? size.w / 365 : 1.5,
+    );
+    const offset = narrow
+      ? Math.min(0.15 * size.w, size.w / 2 - 110)
+      : clamp(620 - size.w / 2, 112, 225);
+    setLens({
+      target: pan(v, rack, -offset / mag, (size.h / 2 - base) / mag),
+      scale: mag / near,
+    });
+  }
   const changeFloor = (n: number) =>
     setLens((l) => ({
       ...l,
@@ -256,6 +309,8 @@ export function useLens(
   };
   return {
     canvas,
+    pin,
+    locateShelf,
     events,
     following,
     floor,

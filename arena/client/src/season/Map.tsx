@@ -163,8 +163,7 @@ export function Board({
         <HallEntry
           key={`${state.season.id}:${player.id}:${selected.id}`}
           room={selected}
-          season={state.season}
-          player={player.id}
+          state={state}
         />
       )}
       <div className="sc-tools">
