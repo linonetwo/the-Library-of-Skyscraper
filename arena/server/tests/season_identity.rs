@@ -91,6 +91,18 @@ fn signed(
     path: &str,
     body: Value,
 ) -> (u16, Value) {
+    signed_with_match(server, signing, account, method, path, body, None)
+}
+
+fn signed_with_match(
+    server: &Server,
+    signing: u8,
+    account: &str,
+    method: &str,
+    path: &str,
+    body: Value,
+    expected: Option<&str>,
+) -> (u16, Value) {
     let operation = path.rsplit('/').next().unwrap();
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -102,17 +114,15 @@ fn signed(
         format!("arena-season-{operation}-v1\n{method}\n{path}\n{timestamp}\n{account}").as_bytes(),
     );
     let signature = B64.encode(mac.finalize().into_bytes());
-    server.request_with_headers(
-        method,
-        path,
-        "",
-        body,
-        &[
-            ("X-Arena-Account", account),
-            ("X-Arena-Timestamp", &timestamp),
-            ("X-Arena-Signature", &signature),
-        ],
-    )
+    let mut headers = vec![
+        ("X-Arena-Account", account),
+        ("X-Arena-Timestamp", &timestamp),
+        ("X-Arena-Signature", &signature),
+    ];
+    if let Some(tag) = expected {
+        headers.push(("If-Match", tag));
+    }
+    server.request_with_headers(method, path, "", body, &headers)
 }
 
 #[test]
