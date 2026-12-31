@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
-import { directory, shardFor } from "./directory.mjs";
+import { directory, listing, shardFor } from "./directory.mjs";
+import { identityFromEnv, joinSigner } from "./identity.mjs";
 
 const root = "/api/seasons";
 
@@ -11,11 +12,10 @@ function answer(res, status, value) {
 
 // Scene ownership comes from the season id, not a browser session or load.
 // In particular POST is never retried on a second authority.
-async function forward(req, res, url, target) {
-  const headers = {};
-  for (const key of ["authorization", "content-type"]) {
-    if (req.headers[key]) headers[key] = req.headers[key];
-  }
+async function forward(req, res, url, target, assertion) {
+  const headers = assertion ?? {};
+  if (!assertion && req.headers.authorization) headers.authorization = req.headers.authorization;
+  if (req.headers["content-type"]) headers["content-type"] = req.headers["content-type"];
   const response = await fetch(new URL(url.pathname + url.search, target), {
     method: req.method,
     body: req.method === "POST" ? req : undefined,
@@ -31,25 +31,36 @@ async function forward(req, res, url, target) {
   Readable.fromWeb(response.body).on("error", () => res.destroy()).pipe(res);
 }
 
-export function gateway(nodes) {
-  let listing;
+export function gateway(nodes, identity) {
+  const sign = identity && joinSigner(identity);
+  const joinMode = sign ? "edge" : undefined;
+  let pending;
   return createServer(async (req, res) => {
     res.setHeader("cache-control", "no-store");
     const url = new URL(req.url, "http://local");
     if (url.pathname === "/healthz") return answer(res, 200, { ok: true });
     if (req.method === "GET" && [root, "/readyz"].includes(url.pathname)) {
-      listing ??= directory(nodes).finally(() => { listing = null; });
-      const report = await listing;
+      pending ??= directory(nodes, joinMode).finally(() => { pending = null; });
+      const report = await pending;
       return answer(res, report.shards.available ? 200 : 503,
         url.pathname === root ? report : report.shards);
     }
     const id = /^\/api\/seasons\/([^/]+)\//.exec(url.pathname)?.[1];
-    const target = id && nodes.get(shardFor(id));
+    const shard = id && shardFor(id);
+    const target = shard && nodes.get(shard);
     if (!target || !["POST", "GET"].includes(req.method)) {
       return answer(res, 404, { error: "找不到对应战区" });
     }
     try {
-      await forward(req, res, url, target);
+      let assertion;
+      if (sign && req.method === "POST" && url.pathname === `${root}/${id}/join`) {
+        assertion = await sign(req, id);
+        if (!assertion) return answer(res, 401, { error: "需要已认证的战区账号" });
+        // A direct rejoin need not have visited the directory. Never send an
+        // assertion to a legacy anonymous node, even after a node replacement.
+        await listing(shard, target, joinMode);
+      }
+      await forward(req, res, url, target, assertion);
     } catch {
       answer(res, 503, { error: "本场服务暂时离线，请保留席位稍后重连" });
     }
@@ -58,6 +69,6 @@ export function gateway(nodes) {
 
 if (import.meta.main) {
   const nodes = new Map(Object.entries(JSON.parse(process.env.ARENA_SEASON_NODES)));
-  gateway(nodes).listen(Number(process.env.ARENA_GATEWAY_PORT ?? 8798),
+  gateway(nodes, identityFromEnv(process.env)).listen(Number(process.env.ARENA_GATEWAY_PORT ?? 8798),
     process.env.ARENA_GATEWAY_BIND ?? "127.0.0.1");
 }

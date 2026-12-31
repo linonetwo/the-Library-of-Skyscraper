@@ -12,7 +12,7 @@ ARENA_SEASON_NODES='{"1":"http://127.0.0.1:8811","2":"http://127.0.0.1:8812"}' n
 
 部署入口把同源 `/api/seasons` 及下级路径转给 `127.0.0.1:8798`；监听地址和端口分别用
 `ARENA_GATEWAY_BIND` 和 `ARENA_GATEWAY_PORT` 设置。权威进程、`/metrics/seasons` 和
-存档卷留在内网。这里是匿名试玩网关，正式身份由部署方认证层接入。
+存档卷留在内网。以上默认是匿名试玩，不需要认证配置。
 
 * `ARENA_SEASON_SHARD=0` 或省略时保留原 `short-<秒>` 和目录，映射到 `"0"`。
   其他正整数得到 `short-<分片>-<秒>`，归档也按原编号路由。编号跟随存档卷，
@@ -24,3 +24,21 @@ ARENA_SEASON_NODES='{"1":"http://127.0.0.1:8811","2":"http://127.0.0.1:8812"}' n
 
 `ARENA_TEST_AUTHORITY=/绝对路径/skyscraper-arena-server node --test cluster.test.mjs`
 启动两个临时进程，测试席位隔离、单侧中断、另一场换策和原场重新接入。
+
+## 正式席位（可选，需支持 #312 的节点）
+
+正式入口与匿名入口分别运行，各自配置 `ARENA_SEASON_NODES`，不混用节点和存档。
+正式节点设置 `ARENA_SEASON_EDGE_KEY` 和仅节点持有的稳定 `ARENA_SEASON_SEAT_KEY`。
+正式网关只设置以下两项身份配置：
+
+* `ARENA_SEASON_EDGE_KEY`：与这些节点共享的 32 字节随机签名密钥，Base64URL 无填充。
+* `ARENA_GATEWAY_AUTH_URL`：运营者提供的同源会话查询地址，如 `https://arena.example/session`。
+  浏览器在该源 POST `/api/seasons/{id}/join`；网关核对 Origin，仅带 Cookie 向固定地址
+  GET，不跟随重定向。认证成功返回 `200 {"subject":"issuer:stable-id"}`，未认证返回 401。
+  也可直接调用 `gateway(nodes, { edgeKey, resolveSubject })`，解析器从可信会话取得
+  稳定标识或返回 `null`，不可直接使用来客自报的账号头。
+
+目录只计入模式匹配的节点，正式目录顶层为 `joinMode:"edge"`。即使已满，换设备也可
+通过原 `/join` 恢复席位；后续仍用 Bearer。只在内网向节点发送签名三头，不记录凭据。
+用含 #312 与 #315 的 `ARENA_TEST_AUTHORITY` 运行 `node --test cluster.test.mjs identity.test.mjs`，
+身份测试只访问本机模拟会话端点。
