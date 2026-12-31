@@ -265,6 +265,9 @@ impl World {
             spent,
         });
         if blocked_reason.is_none() {
+            if let Some(points) = &mut self.resource_pve {
+                points.studied(self.tick, room, &self.season);
+            }
             team.record(
                 self.tick,
                 "study",

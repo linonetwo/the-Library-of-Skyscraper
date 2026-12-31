@@ -82,7 +82,11 @@ export interface SquadScriptView {
 
 export interface RoomScriptView {
   readonly id: EntityId;
-  readonly pve?: { readonly trigger: 'resource_pressure'; readonly threshold: number; readonly spawnAtTick?: number };
+  readonly pve?: {
+    readonly trigger: 'resource_pressure' | 'research_started' | 'time';
+    readonly threshold: number;
+    readonly spawnAtTick?: number;
+  };
   readonly q: number;
   readonly r: number;
   readonly name: string;
@@ -150,7 +154,17 @@ export interface SeasonPages {
   }[];
 }
 
+/** Team-visible candidates in millimeters. Cast with the id, never coordinates. */
+export type BlinkLanding = Readonly<Point3Milli> & { readonly id: EntityId };
+export interface BlinkView {
+  readonly known: boolean;
+  readonly readyTick: number;
+  readonly actorId: EntityId;
+  readonly landings: readonly BlinkLanding[];
+}
+
 export interface AuthorizedWorldView {
+  readonly blink?: BlinkView;
   readonly pages?: SeasonPages;
   readonly shelf?: ShelfView;
   readonly tactics?: TacticalSnapshot;

@@ -3,10 +3,12 @@ import { project, rise, type HallView } from "../model";
 import type { Pose } from "../motion";
 import { pose, type Cast } from "./cues";
 import { pigment } from "./pigment";
-import type { Staff } from "./staff";
+import { palm, type Staff } from "./staff";
+import type { Fold } from "../blink/cues";
 
 export type Ink = {
   casts: Cast[];
+  folds?: Fold[];
   time: number;
   reduced: boolean;
   staff?: Staff;
@@ -80,13 +82,7 @@ export function held(
     dy = goal ? goal.y - foot.y : 0;
   const facing = Math.sign(dx) || a.facing || -1;
   const lean = ink.reduced ? 0 : [0, -3, -5, 10, 8, 4, 2, 0][frame];
-  const h = 1850 * rise;
-  const w = (h * art.guard.width) / art.guard.height;
-  const palm = {
-    x: foot.x + facing * (w * 0.415 + (lean * 0.09) / 0.66),
-    y: foot.y - h * 0.43,
-  };
-  const staff = ink.staff(palm, frame, dx, dy);
+  const staff = ink.staff(palm(art, foot, facing, lean), frame, dx, dy);
   return {
     reaction: { lean, facing },
     underneath: staff.underneath,

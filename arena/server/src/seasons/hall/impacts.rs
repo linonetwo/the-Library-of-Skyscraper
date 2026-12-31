@@ -35,16 +35,23 @@ impl Volley {
         )
     }
     pub fn spell(&mut self, caster: &Actor, target: &Actor, power: u32) -> u32 {
-        let actual = self.remaining(target).min(power);
+        self.debit(&caster.owner, target, power).0
+    }
+
+    // Attribution and receipts use the same HP budget, including overkill
+    // from a later attacker in this simultaneous volley.
+    fn debit(&mut self, owner: &str, target: &Actor, power: u32) -> (u32, u32) {
+        let remaining = self.remaining(target);
+        let actual = remaining.min(power);
         if actual > 0 {
             *self
                 .power
                 .entry(target.id.clone())
                 .or_default()
-                .entry(caster.owner.clone())
+                .entry(owner.to_owned())
                 .or_default() += actual;
         }
-        actual
+        (actual, remaining)
     }
 
     pub fn strike(&mut self, world: &World, a: &Actor, b: &Actor, power: u32) {
@@ -74,10 +81,7 @@ impl Volley {
         power: u32,
         kind: &'static str,
     ) {
-        let totals = self.power.entry(b.id.clone()).or_default();
-        let remaining = b.hp.saturating_sub(totals.values().sum());
-        let damage = power.min(remaining);
-        *totals.entry(owner.to_string()).or_default() += power;
+        let (damage, remaining) = self.debit(owner, b, power);
         if damage > 0 {
             self.hits.push(Hit {
                 owner: owner.to_owned(),
@@ -96,16 +100,15 @@ impl Volley {
 pub(in crate::seasons) struct Impacts(VecDeque<(u64, Vec<Hit>)>);
 
 impl Impacts {
-    // At most one guard and one strike. Reuse the actual capped hit and
-    // its visibility at impact, even if either participant has since fallen.
-    pub(in crate::seasons) fn guard_hit(&self) -> Option<(&str, &str, u32)> {
-        let hit = self
-            .0
-            .back()?
-            .1
-            .iter()
-            .find(|h| h.owner == super::super::pve::OWNER)?;
-        Some((&hit.target, hit.source.as_deref()?, hit.damage))
+    // One guard per room; a victim can receive at most one such hit.
+    pub(in crate::seasons) fn guard_hits(&self) -> BTreeMap<&str, (&str, u32)> {
+        self.0
+            .back()
+            .into_iter()
+            .flat_map(|(_, hits)| hits)
+            .filter(|h| h.owner == super::super::pve::OWNER)
+            .filter_map(|h| Some((h.target.as_str(), (h.source.as_deref()?, h.damage))))
+            .collect()
     }
 
     pub fn finish(&mut self, tick: u64, volley: Volley) -> BTreeMap<String, BTreeMap<String, u32>> {

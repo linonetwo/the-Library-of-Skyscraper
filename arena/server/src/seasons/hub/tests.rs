@@ -1,6 +1,7 @@
 use super::*;
 use tokio::time::timeout;
 mod cadence;
+mod rotation;
 mod traffic;
 
 #[tokio::test]

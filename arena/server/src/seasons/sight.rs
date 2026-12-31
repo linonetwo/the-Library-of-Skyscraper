@@ -75,7 +75,7 @@ impl World {
                 0
             },
             tower: site.map_or(0, |s| s.tower),
-            pve: self.resource_pve.as_ref().and_then(|p| p.warning(id)),
+            pve: self.resource_pve.as_ref().and_then(|p| p.warning(id, kind)),
         }
     }
 
@@ -111,7 +111,7 @@ pub struct Index<'a>(BTreeMap<Hex, Vec<&'a Actor>>);
 impl<'a> Index<'a> {
     pub fn combat(world: &'a World) -> Self {
         let mut index = Self::new(world);
-        if let Some(guard) = world.guard() {
+        for guard in world.guards() {
             index.0.entry(guard.room_id).or_default().push(guard);
         }
         index

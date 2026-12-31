@@ -2,11 +2,11 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 
-export async function authority(binary, data, shard, capacity = 256, keys = {}) {
+export async function authority(binary, data, shard, capacity = 256, options = {}) {
   const proc = spawn(binary, [], {
-    env: { ...process.env, ARENA_SEASON_EDGE_KEY: keys.edgeKey, ARENA_SEASON_SEAT_KEY: keys.seatKey,
+    env: { ...process.env, ARENA_SEASON_EDGE_KEY: options.edgeKey, ARENA_SEASON_SEAT_KEY: options.seatKey,
       ARENA_DATA_DIR: data, ARENA_BIND_ADDR: "127.0.0.1",
-      ARENA_PORT: "0", ARENA_SEASON_PROFILE: "test", ARENA_SEASON_SHARD: String(shard),
+      ARENA_PORT: options.port ?? "0", ARENA_SEASON_PROFILE: "test", ARENA_SEASON_SHARD: String(shard),
       ARENA_SEASON_CAPACITY: String(capacity), ARENA_SEASON_MIN_TEAMS: "0" },
     stdio: ["ignore", "pipe", "inherit"],
   });

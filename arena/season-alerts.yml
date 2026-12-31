@@ -21,3 +21,29 @@ groups:
           severity: warning
         annotations:
           summary: '战区 {{ $labels.season }} 规则执行错误占比持续高于 5%'
+  - name: arena-gateway
+    interval: 10s
+    rules:
+      - alert: ArenaShardUnavailable
+        expr: arena_gateway_shard_available == 0
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: '网关 {{ $labels.instance }} 无法发现分片 {{ $labels.shard }}'
+      - alert: ArenaGatewayNoShards
+        expr: max without (shard) (arena_gateway_shard_available) == 0
+        for: 10s
+        labels:
+          severity: critical
+        annotations:
+          summary: '网关 {{ $labels.instance }} 所有分片不可用'
+      - alert: ArenaGatewayObservationLost
+        expr: |
+          (up{job="arena-gateway"} == 0)
+          or (up{job="arena-gateway"} unless arena_gateway_directory_timestamp_seconds)
+          or (time() - arena_gateway_directory_timestamp_seconds > 30)
+        labels:
+          severity: critical
+        annotations:
+          summary: '网关 {{ $labels.instance }} 分片观测中断，不能判定恢复'

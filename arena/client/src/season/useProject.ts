@@ -29,8 +29,9 @@ function restore(key: string, base: Project): Project | undefined {
   }
 }
 
-export function useProject(seat: Seat, initial: Project) {
-  const key = `arena.season.draft:${seat.seasonId}:${seat.playerId}`;
+export function useProject(seat: Seat, initial: Project, scope?: "team") {
+  const seatKey = `arena.season.draft:${seat.seasonId}:${seat.playerId}`;
+  const key = scope ? `${seatKey}:${scope}` : seatKey;
   const [current, setCurrent] = useState(initial);
   const [draft, setDraft] = useState(() => restore(key, initial));
   const project = draft ?? current;
@@ -51,9 +52,9 @@ export function useProject(seat: Seat, initial: Project) {
     save(next);
     setFile((next ?? current).entry);
   }
-  function deployed(next: Project, rollback: boolean) {
+  function deployed(next: Project, keepDraft: boolean) {
     setCurrent(next);
-    if (!rollback) save();
+    if (!keepDraft) save();
     else if (!draft) setFile(next.entry);
   }
   function edit(text: string) {

@@ -247,15 +247,14 @@ impl Turn {
     }
 
     pub fn after_combat(&mut self, world: &World, blocked: BTreeMap<String, &'static str>) {
-        let hit = world
+        let hits = world
             .resource_pve
             .as_ref()
-            .and_then(|_| world.impacts.guard_hit());
+            .map(|_| world.impacts.guard_hits())
+            .unwrap_or_default();
         for (_, frame) in &mut self.0 {
             for a in &mut frame.actors {
-                if let Some((target, source, damage)) = hit
-                    && target == a.actor_id
-                {
+                if let Some((source, damage)) = hits.get(a.actor_id.as_str()) {
                     a.pve_hit = Some(serde_json::json!({"source":source,"damage":damage}));
                 }
                 a.hp_after_combat = world.actors[&a.actor_id].hp;

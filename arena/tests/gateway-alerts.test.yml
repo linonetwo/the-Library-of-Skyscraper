@@ -1,0 +1,47 @@
+rule_files:
+  - ../season-alerts.yml
+evaluation_interval: 10s
+tests:
+  - interval: 10s
+    input_series:
+      # The 10s flicker clears. The next outage starts at 30s, total loss at 50s.
+      - series: 'arena_gateway_shard_available{job="arena-gateway",instance="gw",shard="1"}'
+        values: '1 0 1 0 0 0 0 1'
+      - series: 'arena_gateway_shard_available{job="arena-gateway",instance="gw",shard="2"}'
+        values: '1 1 1 1 1 0 0 1'
+      - series: 'arena_gateway_shard_available{job="arena-gateway",instance="peer",shard="1"}'
+        values: '1+0x7'
+    alert_rule_test:
+      - {eval_time: 50s, alertname: ArenaShardUnavailable, exp_alerts: []}
+      - {eval_time: 50s, alertname: ArenaGatewayNoShards, exp_alerts: []}
+      - eval_time: 60s
+        alertname: ArenaShardUnavailable
+        exp_alerts:
+          - exp_labels: {job: arena-gateway, instance: gw, shard: "1", severity: warning}
+            exp_annotations: {summary: '网关 gw 无法发现分片 1'}
+      - eval_time: 60s
+        alertname: ArenaGatewayNoShards
+        exp_alerts:
+          - exp_labels: {job: arena-gateway, instance: gw, severity: critical}
+            exp_annotations: {summary: '网关 gw 所有分片不可用'}
+      - {eval_time: 70s, alertname: ArenaShardUnavailable, exp_alerts: []}
+      - {eval_time: 70s, alertname: ArenaGatewayNoShards, exp_alerts: []}
+  - interval: 10s
+    input_series:
+      - series: 'up{job="arena-gateway",instance="gw"}'
+        values: '1 1 1 1 1 1 0 1 1'
+      - series: 'arena_gateway_directory_timestamp_seconds{job="arena-gateway",instance="gw"}'
+        values: '0 0 0 0 0 50 stale _ 80'
+      - series: 'up{job="unrelated",instance="gw"}'
+        values: '0+0x8'
+    alert_rule_test:
+      - {eval_time: 30s, alertname: ArenaGatewayObservationLost, exp_alerts: []}
+      - eval_time: 40s
+        alertname: ArenaGatewayObservationLost
+        exp_alerts: &lost
+          - exp_labels: {job: arena-gateway, instance: gw, severity: critical}
+            exp_annotations: {summary: '网关 gw 分片观测中断，不能判定恢复'}
+      - {eval_time: 50s, alertname: ArenaGatewayObservationLost, exp_alerts: []}
+      - {eval_time: 60s, alertname: ArenaGatewayObservationLost, exp_alerts: *lost}
+      - {eval_time: 70s, alertname: ArenaGatewayObservationLost, exp_alerts: *lost}
+      - {eval_time: 80s, alertname: ArenaGatewayObservationLost, exp_alerts: []}
