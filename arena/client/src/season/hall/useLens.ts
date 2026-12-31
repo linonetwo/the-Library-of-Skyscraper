@@ -195,6 +195,7 @@ export function useLens(
         { ...v, actors },
         {
           focus: eye,
+          window: shot?.window,
           player,
           scale: zoom,
           following: following?.id,

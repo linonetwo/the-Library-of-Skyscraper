@@ -21,5 +21,8 @@ export function flightFrame(
   const dy = (top+bottom)/2-origin.y;
   const fade = clamp(Math.min(time-cue.startedTick,cue.tick+2-time)*2.5,0,1);
   const t = reduced ? 1 : fade*fade*(3-2*fade);
-  return { focus: pan(view, eye, dx*t, dy*t), zoom: zoom+(scale-zoom)*t };
+  const window = actor.surface === "bridge" ? {
+    x: view.well.x[0], y: view.bridge.y[1] + 1200, z: actor.z,
+  } : undefined;
+  return { focus: pan(view, eye, dx*t, dy*t), zoom: zoom+(scale-zoom)*t, window };
 }

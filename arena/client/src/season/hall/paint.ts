@@ -21,6 +21,7 @@ import type { Reading } from "./pages/shelf";
 
 export type Camera = {
   focus: Point;
+  window?: Cut;
   scale: number;
   player: string;
   following?: string;
@@ -240,12 +241,24 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
         cue.draw(c);
   }
   for (let level = 0; level <= active; level++) {
+    const aperture = level === active && camera.window;
+    if (aperture) {
+      c.save();
+      const transform = c.getTransform();
+      plane(c, aperture.z);
+      c.beginPath();
+      c.rect(-v.width, -v.depth, v.width + aperture.x, 3 * v.depth);
+      c.rect(aperture.x, -v.depth, 2 * v.width, v.depth + aperture.y);
+      c.clip();
+      c.setTransform(transform);
+    }
     layer(c, level);
+    if (aperture) c.restore();
     if (level < active) {
       columns(c, v, level);
       c.save();
       c.resetTransform();
-      c.fillStyle = "#09112198";
+      c.fillStyle = camera.window ? "#0911213a" : "#09112198";
       c.fillRect(0, 0, width, height);
       c.restore();
     }
@@ -296,6 +309,7 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
         {
           view: v,
           active,
+          window: camera.window,
           cut,
           pieces: bodies.pieces,
           railings: bodies.railings,
