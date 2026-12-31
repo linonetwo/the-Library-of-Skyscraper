@@ -9,6 +9,7 @@ use std::{io, sync::Arc};
 
 mod cache;
 pub(super) use cache::Cache;
+mod cover;
 mod furnishing;
 pub(super) mod lines;
 #[cfg(test)]
@@ -20,6 +21,8 @@ pub(super) struct Layout {
     recipe: pcg::Recipe,
     seed: Option<pcg::Seed>,
     fill: u8,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    screens: bool,
 }
 
 impl Default for Layout {
@@ -28,6 +31,7 @@ impl Default for Layout {
             recipe: serde_json::from_str(include_str!("../../../shared/pcg-default.json")).unwrap(),
             seed: None,
             fill: 4,
+            screens: true,
         }
     }
 }
@@ -37,7 +41,8 @@ impl Layout {
         let Some(file) = std::env::var_os("ARENA_SEASON_LAYOUT") else {
             return Ok(Self::default());
         };
-        let layout: Self = serde_json::from_slice(&std::fs::read(file)?)?;
+        let mut layout: Self = serde_json::from_slice(&std::fs::read(file)?)?;
+        layout.screens = true;
         layout.floor(Hex(0, 0), 0, 0).map_err(io::Error::other)?;
         Ok(layout)
     }
@@ -66,6 +71,7 @@ struct Plan {
     digest: String,
     floors: Vec<Value>,
     furniture: Vec<Value>,
+    screens: Vec<cover::Screen>,
 }
 
 impl World {
@@ -91,10 +97,16 @@ impl World {
             floors.push(json!({"floor": floor, "kind": room.kind, "zone": room.zone,
                 "floorHalfSize": room.floor_half_size}));
         }
+        let screens = if self.layout.screens && self.layout.fill > 0 {
+            cover::landings(&mut furniture, floors[1]["kind"].as_str().unwrap())
+        } else {
+            vec![]
+        };
         Plan {
             digest: format!("{digest:x}"),
             floors,
             furniture,
+            screens,
         }
     }
 

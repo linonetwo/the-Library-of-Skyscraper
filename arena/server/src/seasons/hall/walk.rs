@@ -10,7 +10,9 @@ use std::sync::LazyLock;
 #[serde(rename_all = "camelCase")]
 pub enum Landing {
     Ground,
+    West,
     Bridge,
+    East,
     Upper,
 }
 
@@ -18,7 +20,9 @@ impl Landing {
     pub fn from_edge(edge: &str) -> Option<Self> {
         match edge {
             "hall:ground" => Some(Self::Ground),
+            "hall:west" => Some(Self::West),
             "hall:bridge" => Some(Self::Bridge),
+            "hall:east" => Some(Self::East),
             "hall:upper" => Some(Self::Upper),
             _ => None,
         }
@@ -27,7 +31,9 @@ impl Landing {
 
 struct Route {
     steps: Vec<Point>,
+    west: usize,
     bridge: usize,
+    east: usize,
 }
 
 // Three lanes share the same turns. Subdivision keeps the slope exactly 1:2
@@ -42,7 +48,7 @@ fn route(lane: i64) -> Route {
         y: across,
         z: 0,
     }];
-    let mut bridge = 0;
+    let (mut west_stop, mut bridge, mut east_stop) = (0, 0, 0);
     for (x, y, z, n) in [
         (8_000, across, 0, 5),
         (8_000, 8_000, 0, 4),
@@ -71,11 +77,17 @@ fn route(lane: i64) -> Route {
                 z: at(start.z, z),
             });
         }
-        if x == 18_000 && z == middle {
-            bridge = steps.len() - 1
+        let end = steps.len() - 1;
+        if z == middle {
+            match (x, y) {
+                (8_000, 22_000) => west_stop = end,
+                (18_000, _) => bridge = end,
+                (28_000, 8_000) => east_stop = end,
+                _ => {}
+            }
         }
     }
-    Route { steps, bridge }
+    Route { steps, west: west_stop, bridge, east: east_stop }
 }
 
 static ROUTES: LazyLock<[Route; 3]> = LazyLock::new(|| [-600, 0, 600].map(route));
@@ -88,6 +100,34 @@ fn all_lanes_have_continuous_support_both_ways() {
         for pair in path.steps.windows(2) {
             for (a, b) in [(pair[0], pair[1]), (pair[1], pair[0])] {
                 assert_eq!(atrium::trace(a, b, Walk), Ok(()), "{a:?} to {b:?}");
+                for screen in super::cover::landings(&mut vec![], "reading") {
+                    assert!(!screen.blocks(a, b), "screen clips route {a:?} to {b:?}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn both_approaches_hide_all_three_lanes_until_the_corner() {
+    let screens = super::cover::landings(&mut vec![], "energy");
+    for path in ROUTES.iter() {
+        let eye = |i: usize| {
+            let mut p = path.steps[i];
+            p.z += 1600;
+            p
+        };
+        for (i, start) in [path.west, path.east].into_iter().enumerate() {
+            for enemy in ROUTES.iter() {
+                let mut target = enemy.steps[enemy.bridge];
+                target.z += 1600;
+                let stop = eye(start);
+                assert!(screens[i].blocks(stop, target));
+                assert!(screens[i].blocks(target, stop));
+                let corner = eye(if i == 0 { start + 4 } else { start - 4 });
+                assert!(!screens[i].blocks(corner, target));
+                let higher = Point { z: corner.z + atrium::STOREY, ..target };
+                assert!(!screens[i].blocks(Point { z: higher.z, ..stop }, higher));
             }
         }
     }
@@ -119,7 +159,9 @@ impl Actor {
         let route = self.route();
         let end = match goal {
             Landing::Ground => 0,
+            Landing::West => route.west,
             Landing::Bridge => route.bridge,
+            Landing::East => route.east,
             Landing::Upper => route.steps.len() - 1,
         };
         let i = self.hall_step.unwrap_or_default();
