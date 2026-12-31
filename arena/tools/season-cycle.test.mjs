@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import test from 'node:test';
-import { auditBoard, auditState, summarize } from './season-cycle-audit.mjs';
+import { auditBoard, auditState, cyclePassed, scriptMonitor, summarize } from './season-cycle-audit.mjs';
 import { projects } from './season-cycle-rules.mjs';
 import { metrics } from './season-http.mjs';
 
@@ -26,6 +26,42 @@ function frame(tick = 600, phase = 'settled') {
     script: null, report, result: tick === 600 ? { rank: 1, score: 55, report: { ...report } } : null,
   };
 }
+
+test('one missed worker timeout fails the cycle even after recovery and successful polls', () => {
+  const report = { stage: 'complete', issues: {}, requestsMs: { resume: { failed: 0 } } };
+  const monitor = scriptMonitor(report);
+  const p = { ...seat(), seat: 3, strategy: 'frontier', hash: 'abc', published: 1 };
+  const x = frame(303, 'expansion');
+  x.script = { sourceHash: 'abc', publishedAtTick: 1, lastError: null };
+  x.events = [
+    { tick: 300, kind: 'script', message: 'season script worker timeout' },
+    { tick: 301, kind: 'script', message: '规则恢复执行' },
+  ];
+  assert.equal(cyclePassed(report), true);
+  auditState(x, p, season, roster, monitor, 'resume');
+  x.season.tick++;
+  auditState(x, p, season, roster, monitor, 'state');
+  assert.equal(cyclePassed(report), false);
+  assert.deepEqual(report.issues, { workerTimeout: 1 });
+  assert.deepEqual(report.scriptEvents, [
+    { seat: 3, strategy: 'frontier', tick: 300, type: 'workerTimeout', observed: 303, source: 'resume' },
+    { seat: 3, strategy: 'frontier', tick: 301, type: 'recovered', observed: 303, source: 'resume' },
+  ]);
+});
+
+test('events are scoped by seat and publication, without logging raw messages', () => {
+  const report = { issues: {} };
+  const monitor = scriptMonitor(report);
+  const x = { season: { tick: 20 }, events: [
+    { tick: 2, kind: 'script', message: 'old timeout' },
+    { tick: 4, kind: 'plan', message: 'not a script' },
+    { tick: 5, kind: 'script', message: 'season script worker startup timeout' },
+    { tick: 6, kind: 'script', message: 'private error text' },
+  ] };
+  for (const seat of [1, 2]) monitor(x, { seat, strategy: 'haul', published: 5 }, 'reconnect');
+  assert.deepEqual(report.issues, { startupTimeout: 2, scriptError: 2 });
+  assert.doesNotMatch(JSON.stringify(report), /private error text/);
+});
 
 test('board requires tied competition ranks, descending scores and exact roster', () => {
   const { standings } = frame();

@@ -45,6 +45,13 @@ node --test arena/tools/season-cycle.test.mjs arena/tools/season-load.test.mjs
 
 - `phases` 是观测到各阶段的队数；每次采样按 0/200/400/600 的阶段边界检查，
   不要求每队每拍恰好采到一次。`repeatRounds` 统计相邻轮次最高 tick 不变的次数。
+- 除当前 `script.lastError` 外，逐次检查个人 `events` 中本次发布后的 `script` 事件。
+  `scriptEvents` 按本地席位序号、动作拍 `tick` 和类别去重，记录策略、首次读到的拍
+  `observed` 和请求阶段 `source`，不保存原文。`issues` 分开计数 `startupTimeout`、
+  `workerTimeout`、`otherTimeout`、`scriptError`。例如第 303 拍才看到第 300 拍超时和
+  301 拍恢复，即使 `lastError` 已清空，仍记录一次失败，跑完后退出 1。`recovered` 本身
+  不算失败，也不抵消错误。历史事件不计入 HTTP 失败；同一错误可能同时命中采样和事件
+  检查，不能相加。只统计服务端仍保留的事件，长时间断线可能错过已滚出窗口的记录。
 - 每次核对排行榜包含全员、无重复、降序、并列跳号（1、1、3）；个人得分必须等于
   `delivered + controlScore + 5 × defeats`。只允许第 600 拍出现 `result`；
   所有席位的最终排名表必须一致，且个人结果与排名表及个人 `report` 一致。

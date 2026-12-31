@@ -6,6 +6,38 @@ const phases = ['opening', 'expansion', 'conflict', 'settled'];
 const fields = ['delivered', 'captures', 'defeats', 'controlScore'];
 const uint = n => Number.isSafeInteger(n) && n >= 0;
 
+export function cyclePassed(report) {
+  return report.stage === 'complete' && !Object.keys(report.issues).length &&
+    Object.values(report.requestsMs).every(v => v.failed === 0);
+}
+
+// The authority records changes in lastError at the action tick. A single
+// response can contain both a failure and its recovery, even with lastError=null.
+export function scriptMonitor(report) {
+  const seen = new Set();
+  report.scriptEvents = [];
+  return ({ events, season }, { seat, strategy, published }, source) => {
+    check(Array.isArray(events), 'events');
+    for (const e of events) {
+      if (e.kind !== 'script') continue;
+      check(uint(e.tick) && e.tick <= season.tick && typeof e.message === 'string', 'scriptEvent');
+      if (e.tick < published) continue;
+      // Only fixed classifications go into the report, never server messages.
+      const type = e.message === '规则恢复执行' ? 'recovered' :
+        e.message === 'season script worker startup timeout' ? 'startupTimeout' :
+        e.message === 'season script worker timeout' ? 'workerTimeout' :
+        /timeout|timed out/i.test(e.message) ? 'otherTimeout' : 'scriptError';
+      const key = `${seat}:${e.tick}:${type}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      report.scriptEvents.push({ seat, strategy, tick: e.tick, type, observed: season.tick, source });
+      if (type !== 'recovered') {
+        report.issues[type] = (report.issues[type] ?? 0) + 1;
+      }
+    }
+  };
+}
+
 export function auditBoard(board, roster) {
   const seen = new Set();
   let score = Infinity, rank;
@@ -20,7 +52,7 @@ export function auditBoard(board, roster) {
   check(seen.size === roster.size, 'roster');
 }
 
-export function auditState(x, p, season, roster) {
+export function auditState(x, p, season, roster, monitor, source) {
   const { player, season: s, standings, report, result, script } = x;
   check(s.id === season.id && player.id === p.id && player.home === p.home, 'identity');
   check(s.players === roster.size && s.opensAt === season.opensAt && s.endsAt === season.endsAt &&
@@ -30,6 +62,7 @@ export function auditState(x, p, season, roster) {
   check(equal(player.plan, p.plan), 'plan');
   if (p.hash) {
     check(script?.sourceHash === p.hash && script.publishedAtTick === p.published, 'project');
+    monitor(x, p, source);
   } else check(script === null, 'preset');
   auditBoard(standings, roster);
   const row = standings.find(r => r.id === p.id);
