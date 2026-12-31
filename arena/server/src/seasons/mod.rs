@@ -10,6 +10,7 @@ mod hall;
 mod hex;
 mod history;
 mod hub;
+mod identity;
 mod logistics;
 mod opponents;
 mod ops;

@@ -1,6 +1,7 @@
 use super::*;
 use crate::seasons::{schedule::Schedule, world::Preset};
 use tokio::sync::{oneshot, watch};
+use uuid::Uuid;
 
 fn source(label: &str) -> SourceProject {
     SourceProject {
@@ -26,7 +27,15 @@ async fn table() -> (Hub, String, std::path::PathBuf) {
 }
 
 async fn seat(hub: &Hub, id: &str) -> HeaderMap {
-    let Json(seat) = join(State(hub.clone()), Path(id.into())).await.unwrap();
+    let response = join(State(hub.clone()), Path(id.into()), HeaderMap::new())
+        .await
+        .unwrap()
+        .into_response();
+    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+    let body = axum::body::to_bytes(response.into_body(), 4096)
+        .await
+        .unwrap();
+    let seat: Value = serde_json::from_slice(&body).unwrap();
     let mut headers = HeaderMap::new();
     let bearer = format!("Bearer {}", seat["token"].as_str().unwrap());
     headers.insert("authorization", bearer.parse().unwrap());

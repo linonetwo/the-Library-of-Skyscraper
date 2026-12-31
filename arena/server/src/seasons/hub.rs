@@ -1,5 +1,6 @@
 use super::{
     disk::{Disk, Game},
+    identity::Identity,
     ops::Operations,
     rules,
     schedule::{Phase, Schedule},
@@ -51,6 +52,7 @@ impl Table {
 pub struct Hub {
     layout: Arc<super::hall::Layout>,
     tables: Arc<RwLock<BTreeMap<String, Table>>>,
+    pub(super) identity: Identity,
     pub disk: Arc<Disk>,
     pub schedule: Schedule,
     pub compiler: Arc<super::compiler::Compiler>,
@@ -74,6 +76,7 @@ impl Hub {
     ) -> io::Result<Self> {
         let disk = Disk::open(directory.join("seasons").join(schedule.namespace()))?;
         let hub = Self {
+            identity: Identity::open(&disk.root)?,
             layout: Arc::new(super::hall::Layout::configured()?),
             tables: Default::default(),
             disk: Arc::new(disk),
