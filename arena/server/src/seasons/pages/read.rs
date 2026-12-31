@@ -78,6 +78,10 @@ impl World {
             Err("notAtShelf")
         };
         let reason = result.err();
+        let learned = self.blink_book
+            && reason.is_none()
+            && op == Operation::IdentifyShelf
+            && team.ink.discover_blink(self.tick, here);
         let supplies = result.unwrap_or_default();
         let book = &mut team.pages;
         let entry = book.known.get(&shelf).filter(|e| e.expires > self.tick);
@@ -97,7 +101,7 @@ impl World {
             "submittedKey":submitted,"recipe":entry.and_then(|e|e.recipe(self.tick)),
             "key":entry.map(|e| &e.key),"expiresAtTick":entry.map(|e|e.expires),
             "blockedReason":reason,"spent":{"cargo":before-actor.cargo,"compute":u32::from(supplies>0)},
-            "supplies":supplies}));
+            "supplies":supplies, "learnedSkill":learned.then_some("blink")}));
         actor.state = if reason.is_some() {
             "blocked"
         } else {

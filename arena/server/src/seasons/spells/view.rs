@@ -1,4 +1,4 @@
-use super::{super::world::World, Hex, INK, Pending, Point, Value, json};
+use super::{super::world::World, Hex, Pending, Point, Value, json};
 use std::collections::VecDeque;
 
 #[derive(Debug)]
@@ -15,30 +15,41 @@ pub(in crate::seasons) struct Cues(pub(super) VecDeque<Finish>);
 
 impl World {
     pub(in crate::seasons) fn spell_view(&self, room: Hex, owner: &str) -> Vec<Value> {
-        let visible = self.spotter(owner);
+        let sees = self.point_spotter(owner);
+        let visible = |a: &super::Actor| a.owner == owner || sees(room, a.hall_position());
         let mut events = vec![];
         let mut push = |c: &Pending, result: Option<&Finish>| {
             if c.room != room {
                 return;
             }
             let a = &self.actors[&c.actor];
-            let b = &self.actors[&c.target];
-            if a.owner != owner && b.owner != owner {
+            let target = self.actors.get(&c.target);
+            if c.landing.is_none() && a.owner != owner && !target.is_some_and(|b| b.owner == owner)
+            {
                 return;
             }
             if a.room_id != room || !visible(a) || (a.hp == 0 && a.owner != owner) {
                 return;
             }
-            let target = b.room_id == room && visible(b) && (b.hp > 0 || b.owner == owner);
+            if a.owner != owner
+                && let Some(landing) = c.landing
+                && (!sees(room, c.origin) || !sees(room, landing.point))
+            {
+                return;
+            }
+            let target = target
+                .filter(|b| b.room_id == room && visible(b) && (b.hp > 0 || b.owner == owner));
+            let known = target.is_some() || c.landing.is_some();
             let phase = result.map_or("started", |r| r.phase);
             let cast_id = format!("{}:{}", c.start, c.actor);
             events.push(json!({"id":format!("{cast_id}:{phase}"),"castId":cast_id,
-                "skillId":"ink-strike","tick":result.map_or(c.start,|r|r.tick),
-                "phase":phase,"releaseTick":c.start+INK.release_delay_ticks,
+                "skillId":c.skill(),"tick":result.map_or(c.start,|r|r.tick),
+                "phase":phase,"releaseTick":c.release_tick(),
                 "source":a.id,"origin":c.origin,
-                "target":target.then_some(&b.id),
-                "impact":result.and_then(|r|r.impact).filter(|_|target),
-                "damage":result.filter(|_|target).map(|r|r.damage)}));
+                "target":target.map(|b|&b.id),
+                "destination":c.landing.map(|l|l.point),
+                "impact":result.and_then(|r|r.impact).filter(|_|known),
+                "damage":result.filter(|_|known).map(|r|r.damage)}));
         };
         for r in &self.casts.0 {
             push(&r.cast, Some(r))

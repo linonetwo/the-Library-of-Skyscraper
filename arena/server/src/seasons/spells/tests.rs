@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 const ROOM: Hex = Hex(2, -1);
 const GUARD: &str = "p1-guard";
 const FOE: &str = "p2-scout";
+mod folding;
 mod timing;
 mod worker;
 fn world() -> World {

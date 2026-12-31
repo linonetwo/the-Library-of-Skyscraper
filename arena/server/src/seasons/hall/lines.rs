@@ -60,17 +60,17 @@ impl World {
 
     /// Callers have already limited rooms to the team's two-hex strategic view.
     pub(in crate::seasons) fn spotter(&self, owner: &str) -> impl Fn(&Actor) -> bool {
+        let sees = self.point_spotter(owner);
+        move |a| a.owner == owner || sees(a.room_id, a.hall_position())
+    }
+
+    pub(in crate::seasons) fn point_spotter(&self, owner: &str) -> impl Fn(Hex, Point) -> bool {
         // Resolve at most three observer positions once for the whole query.
         let observers = self.teams[owner].actors.each_ref().map(|key| {
             let a = &self.actors[key];
             (a.hp > 0).then(|| (a.room_id, eyes(a.hall_position())))
         });
-        move |target| {
-            if target.owner == owner {
-                return true;
-            }
-            let id = target.room_id;
-            let foot = target.hall_position();
+        move |id, foot| {
             let to = eyes(foot);
             let mut local = false;
             for &(room, from) in observers.iter().flatten() {

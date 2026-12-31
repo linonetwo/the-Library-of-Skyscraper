@@ -143,6 +143,8 @@ pub struct Site {
 #[serde(remote = "Self")]
 pub struct World {
     pub season: Season,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(super) blink_book: bool,
     #[serde(default = "super::hall::Layout::legacy")]
     pub(super) layout: super::hall::Layout,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -184,6 +186,7 @@ impl World {
     pub fn new(season: Season, now: u64) -> Self {
         Self {
             tick: season.tick_at(now),
+            blink_book: !season.id.starts_with("official-"),
             layout: Default::default(),
             bridge_columns: true,
             impacts: Default::default(),
