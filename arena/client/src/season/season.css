@@ -192,6 +192,11 @@
 .sc:has(.sc-sheet.plan) .sc-map {
   margin-right: 360px;
 }
+@media (min-width: 901px) {
+  .sc:has(.sc-sheet:is(.events, .rank)) .sc-map {
+    margin-right: 360px;
+  }
+}
 .sc-sheet h2 {
   font-size: 19px;
   letter-spacing: 0.04em;

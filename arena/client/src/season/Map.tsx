@@ -1,6 +1,7 @@
 import { Crosshair, Maximize, Minus, Plus } from "lucide-react";
 import { kinds, type Room, type State } from "./api";
 import { position, useCamera } from "./camera";
+import { openingRoom } from "./openingRoom";
 import { HallEntry } from "./hall/HallEntry";
 import "./rooms.css";
 
@@ -89,6 +90,7 @@ export function Board({
   const { viewport, events, moved, current, focus, adjust, fitAll } = useCamera(
     rooms,
     selected,
+    openingRoom(state),
   );
   const { x, y, scale } = current;
   return (
