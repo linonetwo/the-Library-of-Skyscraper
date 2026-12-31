@@ -222,6 +222,34 @@
 .sc-sheet.code {
   width: min(640px, 100%);
 }
+.sc-sheet.research select {
+  background: #13292d;
+  color: var(--paper);
+  font: inherit;
+  min-height: 44px;
+  padding: 0 10px;
+  border: var(--rim);
+}
+.sc-sheet.research .sc-gold {
+  max-width: none;
+}
+.sc-costs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 16px;
+}
+.sc-costs span {
+  display: flex;
+  justify-content: space-between;
+}
+.sc-costs .shortage {
+  color: #ffae94;
+}
+@media (max-width: 880px) {
+  .sc header .sc-players {
+    display: none;
+  }
+}
 .sc textarea {
   width: 100%;
   height: clamp(150px, 40dvh, 600px);
@@ -383,6 +411,22 @@
   }
   .sc header span:nth-of-type(2) {
     grid-column: 3/5;
+  }
+  .sc header:has(.sc-research) {
+    grid-template-columns: auto 1fr 1fr 1fr 1fr auto;
+    padding-bottom: 2px;
+  }
+  .sc header:has(.sc-research) div {
+    grid-column: 2/6;
+  }
+  .sc header .sc-research {
+    grid-area: 2/5/3/7;
+  }
+  .sc header:has(.sc-research) span {
+    gap: 4px;
+  }
+  .sc-sheet.research select {
+    font-size: 16px;
   }
   .sc header b,
   .sc header strong {

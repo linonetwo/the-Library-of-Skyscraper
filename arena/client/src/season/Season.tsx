@@ -26,6 +26,8 @@ import {
   request,
   RequestError,
   saved,
+  seats,
+  techNames,
   type Directory,
   type Seat,
   type State,
@@ -34,6 +36,7 @@ import {
 } from "./api";
 import { Board } from "./Map";
 import { Editor } from "./Editor";
+import { Research } from "./Research";
 import "./season.css";
 
 const date = (seconds: number) =>
@@ -43,7 +46,7 @@ const date = (seconds: number) =>
     hour: "2-digit",
     minute: "2-digit",
   });
-type Panel = "plan" | "rank" | "events" | "code" | null;
+type Panel = "plan" | "rank" | "events" | "code" | "research" | null;
 function Battle({
   seat,
   leave,
@@ -58,6 +61,24 @@ function Battle({
   const [target, setTarget] = useState<string | null>(null);
   const [preset, setPreset] = useState<Plan["preset"]>("gather");
   const [receipt, setReceipt] = useState("");
+  const [admission, setAdmission] = useState("");
+  useEffect(() => {
+    if (panel !== "rank") return;
+    let active = true;
+    request<Directory>()
+      .then((list) => {
+        if (active)
+          setAdmission(
+            list.seasons.find((s) => s.id === seat.seasonId)?.reason ?? "",
+          );
+      })
+      .catch(() => {
+        if (active) setAdmission("");
+      });
+    return () => {
+      active = false;
+    };
+  }, [panel, seat, state?.season.players, state?.season.phase]);
   const base = endpoint(seat.seasonId);
   const settled = state?.season.phase === "settled";
   useEffect(() => {
@@ -99,7 +120,9 @@ function Battle({
       setReceipt(
         code
           ? `发布成功 · 第 ${next.script?.publishedAtTick} 刻 · ${next.script?.sourceHash}`
-          : `第 ${next.season.tick} 刻 · 已启用${presets[next.player.plan.preset]} · ${coordinates(next.player.plan.target ?? "自动选点")}`,
+          : panel === "research"
+            ? `第 ${next.season.tick} 刻 · ${next.player.plan.study ? "已安排研读" + techNames[next.player.plan.study] : "已停止研读"}`
+            : `第 ${next.season.tick} 刻 · 已启用${presets[next.player.plan.preset]} · ${coordinates(next.player.plan.target ?? "自动选点")}`,
       );
       return true;
     } catch (e) {
@@ -130,6 +153,16 @@ function Battle({
   const { player, season, actors, script, rooms } = state;
   const room = rooms.find((r) => r.id === target);
   const squad = actors.filter((a) => a.owner === player.id);
+  const study = player.plan.study;
+  const bots = new Map(state.standings.map((s) => [s.id, s.bot]));
+  const teamLabel = (id: string) => {
+    const bot = bots.get(id);
+    return bot == null
+      ? id
+      : bot
+        ? `AI ${id.replace(/^bot-/, "")}`
+        : `真人 ${id}`;
+  };
   function show(next: Panel, id = player.plan.target) {
     setPanel(next);
     setTarget(id);
@@ -163,7 +196,23 @@ function Battle({
           <Gem aria-hidden />
           积分 <b>{player.score}</b>
         </span>
+        {state.economy && (
+          <button
+            className="sc-research"
+            onClick={() => show("research")}
+            disabled={busy}
+          >
+            <BookOpen />
+            研究
+            {study &&
+              !script &&
+              ` · ${techNames[study]}${state.economy.tech[study]}`}
+          </button>
+        )}
         <button onClick={() => show("rank")} disabled={busy}>
+          {season.bots != null && (
+            <small className="sc-players">{seats(season)}</small>
+          )}
           <Trophy />#
           {state.standings.find((s) => s.id === player.id)?.rank ?? "—"}
         </button>
@@ -188,7 +237,9 @@ function Battle({
               <b>{actorName(a)}</b> {activity[a.state] ?? a.state}
               <meter aria-label="生命" min="0" max="100" value={a.hp} />
             </span>
-            <small>携带 {a.cargo}/10</small>
+            <small>
+              携带 {a.cargo}/{a.cargoCapacity ?? 10}
+            </small>
           </button>
         ))}
       </div>
@@ -219,6 +270,7 @@ function Battle({
                     : "小队策略",
                   events: "战报",
                   rank: "赛季排行",
+                  research: "科技研究",
                   code: "规则编辑",
                 }[panel]
               }
@@ -245,11 +297,27 @@ function Battle({
                   </p>
                 ))
               : "暂无战报")}
+          {panel === "research" && state.economy && (
+            <Research
+              economy={state.economy}
+              active={study}
+              script={!!script}
+              cargo={squad.find((a) => a.role === "scout")?.cargo ?? 0}
+              disabled={busy || settled}
+              order={(study) => submit({ ...player.plan, study })}
+            />
+          )}
+          {panel === "rank" && (
+            <>
+              <strong>{seats(season)}</strong>
+              {admission && <p>{admission}</p>}
+            </>
+          )}
           {panel === "rank" &&
             state.standings.map((s) => (
               <p className="sc-row" key={s.id}>
                 <span>
-                  #{s.rank}　{s.id}
+                  #{s.rank}　{teamLabel(s.id)}
                   {s.id === player.id && "（我）"}
                 </span>
                 <b>{s.score}</b>
@@ -271,7 +339,9 @@ function Battle({
                     <span>
                       {room.owner === player.id
                         ? "己方"
-                        : (room.owner ?? "无主")}
+                        : room.owner
+                          ? teamLabel(room.owner)
+                          : "无主"}
                     </span>
                     <span>材料 {room.resources}</span>
                     <span>防御塔 {room.tower}/100</span>
@@ -288,7 +358,8 @@ function Battle({
                           <Package />
                         )}
                         <b>
-                          {a.owner} · {actorName(a)}
+                          {a.owner === player.id ? "己方" : teamLabel(a.owner)}{" "}
+                          · {actorName(a)}
                         </b>
                         <span>{activity[a.state] ?? a.state}</span>
                         <span>生命 {a.hp}</span>
@@ -322,7 +393,7 @@ function Battle({
               <button
                 className="sc-gold"
                 disabled={busy || settled || (!!target && !room)}
-                onClick={() => submit({ preset, target })}
+                onClick={() => submit({ preset, target, study })}
               >
                 {settled ? "已结算" : busy ? "下令中…" : "下达指令"}
               </button>
@@ -411,6 +482,8 @@ export default function Season() {
                   </strong>
                   <br />
                   {s.players}/{s.capacity} 席　{date(s.endsAt)} 结算
+                  {s.bots != null && <br />}
+                  {seats(s)}
                   {s.reason && <small>{s.reason}</small>}
                 </span>
                 <b>{resume ? "继续" : (restriction ?? "加入战区")}</b>

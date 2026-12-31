@@ -15,6 +15,7 @@ export const kinds = {
   core: "核心书库",
 };
 export const activity: Record<string, string> = {
+  studying: "研读",
   moving: "行进",
   gathering: "采集",
   delivering: "交付",
@@ -36,6 +37,7 @@ export type Season = {
   tick: number;
   tickSeconds: number;
   players: number;
+  bots?: number;
   capacity: number;
   admission?: "open" | "busy" | "recovering" | "full" | "locked" | "settled";
   reason?: string | null;
@@ -70,10 +72,44 @@ export type Room = {
 export function coordinates(text: string) {
   return text.replace(/pcg:(-?\d+):(-?\d+)/g, "($1, $2)");
 }
-export type Plan = { preset: keyof typeof presets; target: string | null };
+export function seats(s: Season) {
+  return s.bots == null ? "" : `真人 ${s.players - s.bots} · AI ${s.bots}`;
+}
+export const techNames = {
+  logistics: "物流",
+  construction: "建设",
+  catalog: "编目",
+  combat: "战斗",
+  chant: "咏唱",
+};
+export type Tech = keyof typeof techNames;
+export type Plan = {
+  preset: keyof typeof presets;
+  target: string | null;
+  study?: Tech | null;
+};
+type Cost = {
+  cargo: number;
+  supplies: number;
+  compute: number;
+  memeFlow: number;
+};
+export type Economy = Omit<Cost, "cargo"> & {
+  tech: Record<Tech, number>;
+  costs: Record<Tech, Cost | null>;
+  lastStudy: {
+    tech: Tech;
+    tick: number;
+    roomId: string;
+    level: number;
+    spent: Cost;
+    blockedReason: string | null;
+  } | null;
+};
 export type Project = { entry: string; files: Record<string, string> };
 export type State = {
   season: Season;
+  economy?: Economy;
   player: {
     id: string;
     home: string;
@@ -89,9 +125,10 @@ export type State = {
     roomId: string;
     hp: number;
     cargo: number;
+    cargoCapacity?: number;
     state: string;
   }[];
-  standings: { id: string; score: number; rank: number }[];
+  standings: { id: string; score: number; rank: number; bot?: boolean }[];
   events: { tick: number; kind: string; message: string }[];
   report?: {
     delivered: number;
