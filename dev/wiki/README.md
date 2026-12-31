@@ -8,7 +8,9 @@ proxy on **0.0.0.0:3000**. Native `fs.watch` watches the repository's `wiki`
 directory recursively. After a 600 ms debounce, source changes start a replacement
 on the other port while the current instance serves requests. Once `/status`
 succeeds the proxy switches ports and notifies existing tabs via SSE. The old
-instance retires after its outstanding downloads and saves finish. The cold-start
+instance gets up to 30 seconds to finish downloads and saves. The proxy closes
+any remaining responses, sends SIGTERM, and escalates to SIGKILL after 2 seconds
+if the retiring process has not exited. The cold-start
 page refreshes automatically. Allow memory for two wiki processes during updates.
 Open story titles are retained in session storage across automatic reloads.
 Unsaved editor drafts should be saved before editing source files externally.

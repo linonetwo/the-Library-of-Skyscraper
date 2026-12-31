@@ -69,10 +69,15 @@ function waitReady(proc, {
     poll();
   });
 }
-function stopChild(proc) {
+function stopChild(proc, graceMs = 2000) {
   if (!proc || hasExited(proc)) return Promise.resolve();
   return new Promise((resolve) => {
+    const force = setTimeout(() => {
+      if (!hasExited(proc)) proc.kill("SIGKILL");
+      done();
+    }, graceMs);
     function done() {
+      clearTimeout(force);
       proc.removeListener("exit", done);
       proc.removeListener("error", done);
       resolve();
@@ -149,17 +154,32 @@ async function restart() {
 // Keep the previous listener alive while an in-flight wiki download or save finishes.
 const inflight = new Map();
 function track(proc, res) {
-  const group = inflight.get(proc) || new Set();
+  const group = inflight.get(proc) || { responses: new Set() };
   inflight.set(proc, group);
-  group.add(res);
+  group.responses.add(res);
   res.once("close", () => {
-    group.delete(res);
-    if (!group.size) inflight.delete(proc);
+    group.responses.delete(res);
+    if (!group.responses.size) {
+      inflight.delete(proc);
+      group.drained?.();
+    }
   });
 }
-function drain(proc) {
-  return Promise.all(Array.from(inflight.get(proc) || [], res =>
-    new Promise(resolve => res.once("close", resolve))));
+function drain(proc, timeoutMs = 30000) {
+  const group = inflight.get(proc);
+  if (!group) return Promise.resolve();
+  // Traffic has already switched. A stalled client must not hold up the next reload.
+  return new Promise(resolve => {
+    const deadline = setTimeout(() => {
+      inflight.delete(proc);
+      for (const res of group.responses) res.destroy();
+      resolve();
+    }, timeoutMs);
+    group.drained = () => {
+      clearTimeout(deadline);
+      resolve();
+    };
+  });
 }
 function schedule() {
   if (stopping) return;

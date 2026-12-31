@@ -31,6 +31,38 @@ test("a replacement can accept traffic while the old download finishes", async (
   fresh.emit("close");
 });
 
+test("drain only aborts stalled responses on the retiring child", { timeout: 2000 }, async () => {
+  const old = child(), active = child();
+  const done = new EventEmitter(), stuck = new EventEmitter(), fresh = new EventEmitter();
+  let destroyed = 0;
+  stuck.destroy = () => { destroyed++; stuck.emit("close"); };
+  track(old, done);
+  track(old, stuck);
+  track(active, fresh);
+  const retiring = drain(old, 10).then(() => stopChild(old));
+  done.emit("close");
+  await retiring;
+  assert.equal(destroyed, 1);
+  assert.equal(old.signalCode, "SIGTERM");
+  assert.equal(active.signalCode, null);
+  assert.equal(stuck.listenerCount("close"), 0);
+  await drain(old);
+  fresh.emit("close");
+});
+
+test("a child ignoring termination is forcibly retired", { timeout: 2000 }, async () => {
+  const proc = child(), signals = [];
+  const kill = proc.kill;
+  proc.kill = signal => {
+    signals.push(signal);
+    return signal === "SIGTERM" || kill(signal);
+  };
+  await stopChild(proc, 10);
+  assert.deepEqual(signals, ["SIGTERM", "SIGKILL"]);
+  assert.equal(proc.listenerCount("exit"), 0);
+  assert.equal(proc.listenerCount("error"), 0);
+});
+
 function child() {
   const proc = new EventEmitter();
   proc.exitCode = proc.signalCode = null;
