@@ -21,7 +21,7 @@ export type Cast = {
   landing?: Point;
 };
 
-function valid(p: Point | null | undefined, v: HallView): p is Point {
+export function valid(p: Point | null | undefined, v: HallView): p is Point {
   return (
     !!p &&
     [p.x, p.y, p.z].every(Number.isSafeInteger) &&
