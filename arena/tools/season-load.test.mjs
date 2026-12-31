@@ -29,7 +29,8 @@ async function fixture(t, mode) {
 test('local authority lifecycle', { concurrency: true }, async t => {
   await Promise.all([
     t.test('mixed teams, disconnect and fresh ticks after restart', async t => {
-      const { recovered, requestsMs: r, teams, ticks } = await fixture(t, 'ok');
+      const { recovered, requestsMs: r, teams, ticks, scriptEffects } = await fixture(t, 'ok');
+      assert.deepEqual(scriptEffects, { active: 1, loaded: 1, moved: 0, materialsGained: 0 });
       assert.equal(recovered, 3);
       assert.deepEqual(teams, { scripted: 1, preset: 2 });
       assert.deepEqual([r.join.count, r.plan.count, r.scripts.count, r.poll.count,
@@ -45,6 +46,11 @@ test('local authority lifecycle', { concurrency: true }, async t => {
       const r = await fixture(t, 'lost');
       assert.equal(r.recovered, 2);
       assert.equal(r.requestsMs.restore.failures.http401, 1);
+    }),
+    t.test('a visible opponent moving cannot satisfy the script check', async t => {
+      const r = await fixture(t, 'idle');
+      assert.equal(r.phase, 'scriptEffects');
+      assert.equal(r.scriptEffects.active, 0);
     }),
     ...[
       ['wrong', 'plan', 'identity', 3],

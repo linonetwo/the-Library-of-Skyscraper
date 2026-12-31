@@ -47,6 +47,9 @@ const server = createServer(async (req, res) => {
     const project = JSON.parse(body);
     assert.equal(project.entry, 'main.ts');
     assert.match(project.files['main.ts'], /export function decide/);
+    for (const action of ['move', 'gather', 'deliver']) {
+      assert.ok(project.files['main.ts'].includes(`type: '${action}'`));
+    }
     writeFileSync(record + '.script', 'abc');
   }
   if (op === 'state' && mode !== 'stall' && !(restored && mode === 'frozen')) {
@@ -55,7 +58,11 @@ const server = createServer(async (req, res) => {
   return reply({
     season: { ...season, tick: (reads.get(n) ?? 0) + (restored ? 200 : 0) },
     player: { id: mode === 'wrong' ? 'other' : `p${n}`, home: 'h', score: 0, materials: 1, plan },
-    rooms: [], actors: [], standings: [], events: [],
+    rooms: [], standings: [], events: [],
+    actors: [
+      { id: 'a', owner: `p${n}`, hp: 100, roomId: 'h', cargo: mode === 'idle' || !reads.has(n) ? 0 : 5 },
+      { id: 'b', owner: 'other', hp: 100, roomId: reads.has(n) ? 'r' : 'h', cargo: 0 },
+    ],
     script: existsSync(record + '.script') ? { sourceHash: 'abc', publishedAtTick: 0, lastError: null } : null,
   });
 });

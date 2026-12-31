@@ -12,17 +12,22 @@ node arena/tools/season-load.mjs --binary "$AUTHORITY" \
 
 # 混合模式：使用已安装的本地编译器和 runner，不会下载依赖
 RUNTIME=/home/user/arena-dec01-design/dec04-playable/runtime-594c3bd
+TMPDIR=/usr/local/share/arena-workspace-build \
 ARENA_SCRIPT_RUNNER="$RUNTIME/runner" \
 ARENA_SCRIPT_TOOLCHAIN="$RUNTIME/arena/script-toolchain/cli.mjs" \
 node arena/tools/season-load.mjs --binary "$AUTHORITY" \
-  --players 32 --scripts 2 --rounds 5 --report /tmp/season-ts.json
+  --players 4 --scripts 1 --rounds 5 --report /tmp/season-ts.json
 ```
 
 `--report` 必填，每次用新文件，避免覆盖。`--players` 默认 32（2–256），
 `--scripts` 默认 0（不超过人数），`--rounds` 默认 5（2–180，重启前后各跑一次）。
 600 秒是赛季长度，不是脚本运行时间。TS 队伍并发编译可能占用大量内存，建议从 1 队起。
-示例沿用 `server/src/script_routes/tests.rs` 中通过编译的空 intents 规则，
-测发布、执行错误和恢复，不测策略效果。
+混合模式的 `TMPDIR` 可替换为其他本机可写目录。`season-haul.mjs` 是独立 TS 示例：
+每拍为己方存活角色下达一条指令，空载前往基地附近可见资源点，采集后回家交付。
+以发布响应为基线，后续 tick 比较同一名己方存活角色的位置、载货和本队材料。
+`scriptEffects` 的 `moved`、`loaded`、`materialsGained` 是各类变化出现过的队数，
+可重叠；`active` 是至少观察到一种变化的脚本队数。每支脚本队都要有变化才通过。
+按采样判断，可能漏掉两次读取之间完成的动作，不用总分、对手动作或仅 tick 推进代替。
 
 ## 流程与判定
 

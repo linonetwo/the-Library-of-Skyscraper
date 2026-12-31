@@ -6,11 +6,7 @@ import { parseArgs } from 'node:util';
 import { launch } from './season-child.mjs';
 import { check, metrics } from './season-http.mjs';
 
-const project = {
-  entry: 'main.ts',
-  files: { 'main.ts': `import type { RuleContext } from '@skyscraper/arena-script-sdk';
-export function decide(ctx: RuleContext) { return { intents: [] }; }` },
-};
+import { project, observe } from './season-haul.mjs';
 
 function options() {
   const { values: v } = parseArgs({ options: {
@@ -57,10 +53,13 @@ function validate(state, season, p, scripted, floor) {
   check(nonempty(player.home) && Number.isFinite(player.score) && Number.isFinite(player.materials) &&
     ['rooms', 'actors', 'standings', 'events'].every(key => Array.isArray(state[key])), 'shape');
   if (scripted) {
-    check(nonempty(script?.sourceHash) && script.lastError === null &&
+    check(nonempty(script?.sourceHash) &&
       validTick(script.publishedAtTick) && script.publishedAtTick <= s.tick, 'script');
+    check(script.lastError === null, /timeout|budget exhausted/i.test(script.lastError)
+      ? 'scriptTimeout' : 'scriptError');
     p.hash ??= script.sourceHash;
     check(script.sourceHash === p.hash, 'scriptChanged');
+    observe(p, state);
   } else {
     check(script === null && player.plan.preset === p.plan.preset && player.plan.target === null, 'plan');
   }
@@ -88,7 +87,7 @@ async function run({ binary, players, scripts, rounds }, signal) {
     };
     const base = `/${encodeURIComponent(season.id)}`;
     const seats = Array.from({ length: players }, (_, i) => ({
-      scripted: i < scripts, tick: season.tick,
+      scripted: i < scripts, tick: season.tick, effects: new Set(),
       plan: { preset: ['gather', 'expand', 'defend'][i % 3], target: null },
     }));
     report.phase = 'join';
@@ -103,7 +102,8 @@ async function run({ binary, players, scripts, rounds }, signal) {
     await batch(seats, p => send('plan', 'POST', `${base}/plan`,
       x => validate(x, season, p, false), p.token, p.plan));
     report.phase = 'scripts';
-    await batch(seats.filter(p => p.scripted), p => send('scripts', 'POST', `${base}/scripts`,
+    const scripted = seats.filter(p => p.scripted);
+    await batch(scripted, p => send('scripts', 'POST', `${base}/scripts`,
       x => validate(x, season, p, true), p.token, project));
 
     function snapshot(name, group) {
@@ -141,6 +141,15 @@ async function run({ binary, players, scripts, rounds }, signal) {
     report.restartMs = Math.round(performance.now() - restart);
     await poll('restore', seats);
     await window('postRestart', seats, rounds);
+    if (scripts) {
+      report.phase = 'scriptEffects';
+      const count = key => scripted.filter(p => p.effects.has(key)).length;
+      report.scriptEffects = {
+        moved: count('moved'), loaded: count('loaded'), materialsGained: count('materialsGained'),
+        active: scripted.filter(p => p.effects.size > 0).length,
+      };
+      check(report.scriptEffects.active === scripts, 'noEffect');
+    }
     report.phase = 'shutdown';
     report.ok = true;
   } catch {
