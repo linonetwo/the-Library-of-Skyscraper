@@ -59,6 +59,10 @@ impl Disk {
                 "checkpoint ID mismatch",
             ));
         }
+        // Restore the original footpoints before replaying any join or turn.
+        for actor in game.world.actors.values_mut() {
+            actor.bridge_columns = game.world.bridge_columns;
+        }
         // Both normal replay and read-only archive repair need the legacy baseline.
         for team in game.world.teams.values_mut() {
             team.resume_scoring(game.world.tick);

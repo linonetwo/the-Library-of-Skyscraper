@@ -113,6 +113,9 @@ pub struct Actor {
     pub room_id: Hex,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hall_step: Option<usize>,
+    // Cached from the world on spawn/restore; not a public actor property.
+    #[serde(skip)]
+    pub(super) bridge_columns: bool,
     pub hp: u32,
     pub max_hp: u32,
     pub cargo: u32,
@@ -135,6 +138,8 @@ pub struct World {
     pub season: Season,
     #[serde(default = "super::hall::Layout::legacy")]
     pub(super) layout: super::hall::Layout,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(super) bridge_columns: bool,
     #[serde(skip)]
     pub(super) impacts: super::hall::impacts::Impacts,
     #[serde(skip)]
@@ -153,6 +158,7 @@ impl World {
         Self {
             tick: season.tick_at(now),
             layout: Default::default(),
+            bridge_columns: true,
             impacts: Default::default(),
             halls: Default::default(),
             season,
@@ -191,6 +197,7 @@ impl World {
                     role: role.into(),
                     room_id: home,
                     hall_step: None,
+                    bridge_columns: self.bridge_columns,
                     hp: 100,
                     max_hp: 100,
                     cargo: 0,
