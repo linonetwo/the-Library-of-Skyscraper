@@ -40,6 +40,8 @@ pub(super) struct Frame {
     score_delta: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     spell: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    bolt_events: Vec<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     task_changes: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -88,6 +90,13 @@ struct Member {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pve_hit: Option<serde_json::Value>,
     after: Snapshot,
+}
+
+impl Frame {
+    pub(super) fn tracks_flight(&self) -> bool {
+        !self.bolt_events.is_empty() || self.actors.iter().any(|m|
+            matches!(&m.intent,Some(Intent::Cast{target_id}) if target_id.starts_with("pve:")))
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -233,6 +242,7 @@ impl Turn {
                     score_after: 0,
                     score_delta: 0,
                     spell: None,
+                    bolt_events: Vec::new(),
                     page_receipts: Vec::new(),
                     facility_receipts: Vec::new(),
                     income_skips_omitted: None,
@@ -280,6 +290,9 @@ impl Turn {
                 }
                 a.after = (&world.actors[&a.actor_id]).into();
             }
+            // This decision's results settle at tick + 1. An earlier arrow may
+            // land on the same turn that the caster starts another action.
+            frame.bolt_events = world.bolt_receipts(&owner, world.tick);
             let team = world.teams.get_mut(&owner).unwrap();
             if let Some(batch) = result.receipts.remove(&owner) {
                 frame.facility_receipts = batch.rows;

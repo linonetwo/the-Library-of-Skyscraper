@@ -20,6 +20,8 @@ impl Preview {
         frame.tick = world.tick;
         frame.layout = world.layout.clone();
         frame.nets = world.nets.clone();
+        // Preserve the frozen capability without copying live flights or private cues.
+        frame.bolts = world.bolts.as_ref().map(|_| Default::default());
         frame.resource_pve = super::super::pve::ResourcePoint::preview(&sight);
         // Reuse the save projection for this one team (excluding transient worker state).
         frame.teams.insert(

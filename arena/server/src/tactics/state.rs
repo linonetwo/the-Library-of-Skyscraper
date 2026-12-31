@@ -15,6 +15,7 @@ pub enum SkillId {
     InkStrike,
     Blink,
     SlowNet,
+    FolioBolt,
 }
 
 /// Private authority state, saved once in the checkpoint. Public views exclude

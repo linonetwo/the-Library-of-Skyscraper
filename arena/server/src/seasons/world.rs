@@ -166,6 +166,8 @@ pub struct World {
     pub(super) casts: super::spells::Cues,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) nets: Option<super::spells::Nets>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) bolts: Option<super::spells::Bolts>,
     pub tick: u64,
     pub teams: BTreeMap<String, Team>,
     pub actors: BTreeMap<String, Actor>,
@@ -194,6 +196,9 @@ impl<'de> Deserialize<'de> for World {
         for actor in world.actors.values_mut() {
             actor.bridge_columns = world.bridge_columns;
         }
+        if world.bolts.as_ref().is_some_and(|b| !b.resumes_in(&world)) {
+            return Err(serde::de::Error::custom("incompatible flight checkpoint"));
+        }
         Ok(world)
     }
 }
@@ -209,6 +214,7 @@ impl World {
             halls: Default::default(),
             casts: Default::default(),
             nets: None,
+            bolts: None,
             frontline_bots: season.id.starts_with("short-") && season.minimum_teams > 1,
             season,
             teams: Default::default(),

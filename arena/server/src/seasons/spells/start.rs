@@ -4,7 +4,7 @@ use super::{
         rules::Outcome,
         world::{Actor, World},
     },
-    INK, Pending, blink, net,
+    INK, Pending, blink, bolt, net,
 };
 use skyscraper_arena_server::{ScriptAction, SkillId};
 use std::collections::BTreeMap;
@@ -62,8 +62,24 @@ impl World {
                 }
                 (ink.net_ready, net::COST, blink::DELAY, blink::RECOVERY + 1)
             }
+            SkillId::FolioBolt => {
+                if self.bolts.is_none() || ink.blink.is_none() {
+                    return Err("bookRequired");
+                }
+                (
+                    ink.bolt_ready,
+                    bolt::COST,
+                    blink::DELAY,
+                    blink::RECOVERY + 1,
+                )
+            }
         };
-        if tick + delay > self.season.tick_at(self.season.ends_at) {
+        let flight = if skill_id == SkillId::FolioBolt {
+            bolt::STEPS
+        } else {
+            0
+        };
+        if tick + delay + flight > self.season.tick_at(self.season.ends_at) {
             return Err("seasonEnding");
         }
         if tick < ready {
@@ -87,6 +103,10 @@ impl World {
                     .find(|a| a.id() == target)
                     .ok_or("surfaceBlocked")?,
             ),
+            SkillId::FolioBolt => {
+                self.bolt_target(actor, target).ok_or("targetGone")?;
+                None
+            }
         };
         let chant = result
             .chants
@@ -102,6 +122,7 @@ impl World {
             source: chant.skill_source_hash.clone(),
             failure: chant.failure_for(skill_id).map(String::from),
             landing,
+            bolt: (skill_id == SkillId::FolioBolt).then_some(index),
         };
         let ink = &mut self.teams.get_mut(&actor.owner).unwrap().ink;
         if ink.energy == INK.max_energy {
@@ -112,6 +133,7 @@ impl World {
             SkillId::InkStrike => ink.ready = tick + INK.cooldown_ticks,
             SkillId::Blink => ink.blink.as_mut().unwrap().ready = tick + blink::COOLDOWN,
             SkillId::SlowNet => ink.net_ready = tick + net::COOLDOWN,
+            SkillId::FolioBolt => ink.bolt_ready = tick + bolt::COOLDOWN,
         }
         ink.busy = tick + delay + recovery;
         ink.pending = Some(cast);

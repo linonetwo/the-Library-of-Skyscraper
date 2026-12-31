@@ -97,6 +97,9 @@ impl Job<'_> {
                 },
             }
         });
+        if let Some(bolt) = world.bolt_view(self.owner) {
+            request["context"]["world"]["folioBolt"] = bolt;
+        }
         if world.nets.is_some() {
             request["context"]["world"]["slowNet"] = world.net_view(self.owner);
         }

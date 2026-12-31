@@ -132,6 +132,10 @@ impl World {
         self.halls.get(id, || self.build_plan(id))
     }
 
+    pub(super) fn bolt_layout(&self, room: Hex) -> String {
+        self.hall_plan(room).digest.clone()
+    }
+
     pub(super) fn archive_at(&self, id: Hex) -> Option<Value> {
         let plan = self.hall_plan(id);
         let shelf = plan

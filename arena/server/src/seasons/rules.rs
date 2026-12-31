@@ -54,7 +54,7 @@ impl Job<'_> {
         let request = self.request(world, &sight);
         match workers.execute_season(&request).await {
             Ok(response) => self
-                .decode(&sight, response)
+                .decode_in(world, &sight, response)
                 .unwrap_or_else(|e| Outcome::failed(&e)),
             Err(message) => Outcome::failed(&message),
         }

@@ -14,6 +14,7 @@ impl World {
         blocked: &mut BTreeMap<String, &'static str>,
     ) {
         let tick = self.tick + 1;
+        self.step_bolts(volley);
         self.casts.0.retain(|r| tick - r.tick < 4);
         // Freeze interruptions before settling any spell so simultaneous
         // releases can't cancel each other through team iteration order.
@@ -51,7 +52,14 @@ impl World {
             });
             let mut damage = 0;
             let mut impact = None;
-            if let Some(landing) = c.landing {
+            if c.bolt.is_some() {
+                if reason.is_none() {
+                    match self.launch(&c) {
+                        Some(arrow) => self.bolts.as_mut().unwrap().active.push(arrow),
+                        None => reason = Some("targetGone"),
+                    }
+                }
+            } else if let Some(landing) = c.landing {
                 if reason.is_none() {
                     if caster.room_id == c.room
                         && caster.hall_position() == c.origin

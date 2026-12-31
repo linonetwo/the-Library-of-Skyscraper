@@ -72,6 +72,9 @@ impl World {
             "rooms":sight.rooms, "actors":sight.actors, "standings":standings,
             "script":script, "report":team.report, "result":result,
         });
+        if let Some(bolt) = self.bolt_view(owner) {
+            state["folioBolt"] = bolt;
+        }
         if self.nets.is_some() {
             state["slowNet"] = self.net_view(owner);
         }
