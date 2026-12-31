@@ -35,7 +35,7 @@ fn side(a: Point, b: Point, p: Point) -> i64 {
 }
 
 impl Field {
-    pub(super) fn contains(&self, a: &Actor) -> bool {
+    pub(super) fn contains(&self, world: &World, a: &Actor) -> bool {
         let point = a.hall_position();
         let c = self.center;
         if a.room_id != self.room || point.z != c.z {
@@ -50,6 +50,7 @@ impl Field {
                     && side(u, v, point) >= 0
                     && side(v, c, point) >= 0
             })
+            && world.linked(self.room, c, point)
     }
 }
 
@@ -100,7 +101,7 @@ impl World {
             })
             .to_vec();
         Field {
-            id: format!("{}:{}", cast.start, cast.actor),
+            id: format!("{}:{}:{}:{}", cast.start, center.x, center.y, center.z),
             room: cast.room,
             center,
             start: cast.release_tick(),

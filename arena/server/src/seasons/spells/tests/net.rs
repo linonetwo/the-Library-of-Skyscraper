@@ -31,6 +31,7 @@ fn field_survives_restart_and_slows_only_visiting_pve_for_six_turns() {
     let field = &w.hall(room, "p1")["nets"][0];
     assert_eq!(field["startTick"], 3);
     assert_eq!(field["untilTick"], 9);
+    assert!(!field["id"].as_str().unwrap().contains(GUARD));
     let npc = w.guards().next().unwrap();
     assert_eq!(field["affected"][0], npc.id);
     assert_eq!(w.pve_speed(npc), 650);
@@ -49,6 +50,33 @@ fn field_survives_restart_and_slows_only_visiting_pve_for_six_turns() {
 }
 
 #[test]
+fn stair_corner_in_the_same_triangle_is_still_unreachable() {
+    let mut w = folding::learned();
+    w.configure_pve(true, false);
+    let room = Hex(5, 0);
+    let actor = w.actors.get_mut(GUARD).unwrap();
+    actor.room_id = room;
+    actor.hall_step = Some(5);
+    w.resource_pve.as_mut().unwrap().harvested(0, room, 10);
+    step(&mut w, weave("net:11"), Outcome::default());
+    wait(&mut w);
+    wait(&mut w);
+    let mut visitor = w.guards().next().unwrap().clone();
+    visitor.pve_position = Some(Point {
+        x: 6048,
+        y: 13904,
+        z: 0,
+    });
+    assert_eq!(w.pve_speed(&visitor), 650);
+    visitor.pve_position = Some(Point {
+        x: 5990,
+        y: 14010,
+        z: 0,
+    });
+    assert_eq!(w.pve_speed(&visitor), 1000);
+}
+
+#[test]
 fn ordinary_games_keep_their_original_book() {
     let mut w = folding::learned();
     assert!(w.net_view("p1")["anchors"].as_array().unwrap().is_empty());
@@ -56,4 +84,37 @@ fn ordinary_games_keep_their_original_book() {
     step(&mut w, weave("net:0"), Outcome::default());
     assert_eq!(w.teams["p1"].ink.energy, energy);
     assert!(!w.teams["p1"].ink.casting());
+}
+
+#[test]
+fn overlapping_nets_use_one_speed_only_on_the_connected_storey() {
+    let mut w = folding::learned();
+    w.configure_pve(true, false);
+    let room = Hex(5, 0);
+    w.actors.get_mut(GUARD).unwrap().room_id = room;
+    w.resource_pve.as_mut().unwrap().harvested(0, room, 10);
+    step(&mut w, weave("net:1"), Outcome::default());
+    wait(&mut w);
+    wait(&mut w);
+    let mut save = json!(w);
+    let mut second = save["nets"][0].clone();
+    second["id"] = json!("1:p2-guard");
+    second["start"] = json!(2);
+    save["nets"].as_array_mut().unwrap().push(second);
+    let w: World = serde_json::from_value(save).unwrap();
+    let mut visitor = w.guards().next().unwrap().clone();
+    assert_eq!(w.pve_speed(&visitor), 650);
+    let center = visitor.hall_position();
+    for (dx, dz, speed) in [
+        (0, skyscraper_arena_server::atrium::STOREY, 1000),
+        (2200, 0, 1000),
+        (0, 0, 650),
+    ] {
+        visitor.pve_position = Some(Point {
+            x: center.x + dx,
+            y: center.y,
+            z: center.z + dz,
+        });
+        assert_eq!(w.pve_speed(&visitor), speed);
+    }
 }

@@ -80,6 +80,18 @@ export interface SquadScriptView {
   readonly actors: readonly ActorScriptView[];
 }
 
+export interface EnemyScriptView {
+  readonly id: string;
+  readonly roomId: string;
+  readonly hp: number;
+  readonly maxHp: number;
+  readonly worldPosition: { readonly x: number; readonly y: number };
+  readonly state: string;
+  readonly pve?: true;
+  /** Movement allowance per mille at the current foot position. */
+  readonly speedMilli?: number;
+}
+
 export interface RoomScriptView {
   readonly id: EntityId;
   readonly pve?: {
@@ -180,7 +192,7 @@ export interface AuthorizedWorldView {
   readonly rooms: readonly RoomScriptView[];
   readonly actors: readonly ActorScriptView[];
   readonly buildings: readonly BuildingScriptView[];
-  readonly enemies?: readonly { readonly id: string; readonly roomId: string; readonly hp: number; readonly maxHp: number; readonly worldPosition: { readonly x: number; readonly y: number }; readonly state: string; readonly pve?: true }[];
+  readonly enemies?: readonly EnemyScriptView[];
   readonly worldMap?: { readonly version: string; readonly links: readonly { readonly from: string; readonly to: string }[]; readonly mobilityEdges?: readonly ReadonlyView<MobilityEdge>[] };
   readonly scenario?: { readonly catalogProgress: number; readonly remainingTicks: number; readonly blockedReason: string | null; readonly counterattackTick: number | null };
   readonly scenarioConfig?: unknown;

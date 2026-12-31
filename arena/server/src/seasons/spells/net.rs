@@ -15,10 +15,10 @@ const LIFETIME: u64 = 6;
 const SPEED: u32 = 650;
 const RADIUS: i64 = 1500;
 
-#[derive(Default, Debug, Serialize, Deserialize)]
+#[derive(Clone, Default, Debug, Serialize, Deserialize)]
 pub(in crate::seasons) struct Nets(Vec<Field>);
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub(super) struct Field {
     id: String,
     room: Hex,
@@ -34,8 +34,11 @@ impl Field {
 }
 
 impl Nets {
-    pub(super) fn settle(&mut self, tick: u64, added: Vec<Field>) {
+    pub(super) fn settle(&mut self, tick: u64, mut added: Vec<Field>) {
         self.0.retain(|n| tick < n.end());
+        // Coincident releases share the same area, duration and non-stacking effect.
+        added.sort_by(|a, b| (&a.room, &a.id).cmp(&(&b.room, &b.id)));
+        added.dedup_by(|a, b| a.room == b.room && a.id == b.id);
         self.0.extend(added);
     }
 }
@@ -60,7 +63,7 @@ impl World {
             && self
                 .nets
                 .as_ref()
-                .is_some_and(|fields| fields.0.iter().any(|n| n.contains(a)))
+                .is_some_and(|fields| fields.0.iter().any(|n| n.contains(self, a)))
         {
             SPEED
         } else {
@@ -82,7 +85,7 @@ impl World {
                     .combatants()
                     .filter(|a| {
                         a.owner == crate::seasons::pve::OWNER
-                            && n.contains(a)
+                            && n.contains(self, a)
                             && sees(room, a.hall_position())
                     })
                     .map(|a| &a.id)
