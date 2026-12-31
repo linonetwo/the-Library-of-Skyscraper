@@ -127,6 +127,8 @@ pub struct Site {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct World {
     pub season: Season,
+    #[serde(default)]
+    pub(super) layout: super::hall::Layout,
     pub tick: u64,
     pub teams: BTreeMap<String, Team>,
     pub actors: BTreeMap<String, Actor>,
@@ -140,6 +142,7 @@ impl World {
     pub fn new(season: Season, now: u64) -> Self {
         Self {
             tick: season.tick_at(now),
+            layout: Default::default(),
             season,
             teams: Default::default(),
             actors: Default::default(),

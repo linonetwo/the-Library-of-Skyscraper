@@ -6,6 +6,7 @@ mod combat;
 mod compiler;
 mod disk;
 mod economy;
+mod hall;
 mod hex;
 mod history;
 mod hub;

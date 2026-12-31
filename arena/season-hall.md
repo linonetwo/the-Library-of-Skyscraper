@@ -1,0 +1,7 @@
+# 持续战区 · 三层厅内视图
+
+把 `/layout/` 编辑器导出的 JSON 文件路径传给 `ARENA_SEASON_LAYOUT`。启动时读 `recipe`、`seed`、`fill`，新场在首次写入时冻结它们。相机位置和编辑层只影响编辑器。省略文件使用共享配方，种子取开场时间。重启后已有对局仍从存档取配方。
+
+`GET /api/seasons/{id}/rooms/pcg%3A4%3A0/hall` 使用本队 Bearer。地址取自本拍 `state.rooms[].id`，视野之外返回 404。战略邻接仍由六边网格决定；同址的三个 PCG 层分别采样固定、开局或探索模块，`extraLinksPct` 属于平面路网编辑，不改变战区移动规则。
+
+`atrium-v1` 以毫米给出 `width/depth/storey`；`well` 在 F1/F2 开口，`bridge` 在 F1，两个 `stairs` 沿 +y 上升，`vent` 贯通三层。`furniture` 以 `(x,y,z)` 为落点；z 为离底层的高度。以 `layoutId` 复用静态几何，以 `tick` 更新 `actors`。队员站位是现阶段的驻留队形，战斗仍由房间级结算。镜头切层只改变展示。
