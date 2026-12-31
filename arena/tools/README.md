@@ -69,6 +69,10 @@ values from previous results; keep the MCP process running):
     resource outcomes. A matching hash copies active memory; a different draft
     starts empty. No preview writes back memory or publishes a version.
     HTTP 422 means compilation failed; the MCP error omits the response body.
+13. `Season.hall({handle, roomId:"pcg:4:0"})` → full hall for a visible
+    `Season.state` room. Use the returned geometry and actor positions directly
+    (mm, east/south/up). Refresh on tick changes. A room that leaves squad sight
+    returns HTTP 404; no anonymous lookup or cached fallback is provided.
 
 Run the two-seat stdio smoke from `arena/tools` with real local binaries:
 
