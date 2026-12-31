@@ -5,10 +5,12 @@ import { pose, type Cast } from "./cues";
 import { pigment } from "./pigment";
 import { palm, type Staff } from "./staff";
 import type { Fold } from "../blink/cues";
+import type { Weave } from "../net/cues";
 
 export type Ink = {
   casts: Cast[];
   folds?: Fold[];
+  weave?: Weave;
   time: number;
   reduced: boolean;
   staff?: Staff;

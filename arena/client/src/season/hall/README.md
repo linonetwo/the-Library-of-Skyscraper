@@ -69,8 +69,8 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
   防守员手掌。`ink/marks.ts` 在人物排序中画杖，方印在同层地板裁剪区内画，
   梯面按对应坡度单独投影。上层、桥和剖面仍由书厅画布遮挡。
 - `ink/pigment.ts` 共用 `spells/programs.ts` 的 `inkStamp`；`tiles.ts` 只开一个
-  WebGL2 上下文，墨印与步法分别按需编译，每种四阶段各最多 16 格，合用一张
-  1920×1760 RGBA 图集（约 12.9 MiB）。无第二个可见画布，
+  WebGL2 上下文，墨印、步法、慢网按需编译，分别占 64、64、16 格，合用一张
+  1920×1920 RGBA 图集（约 14.1 MiB）。无第二个可见画布，
   不是 Pixi 三维深度通道。无 WebGL2/上下文丢失时标记 `data-shader-fallback`，
   用静态轮廓降级；恢复后按当前拍重建。低动效模式保留姿态、折笔和方印。
 
@@ -93,6 +93,14 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
 `blink.test.mjs` 使用桥心 p1 守卫第 29 → 30 步的固定样本。接入支持步法的短赛服务端时，
 在西侧书架鉴定，再从 `ctx.world.blink.landings` 选择登记点 id 施法；
 在 `/hall` 逐拍比对脚点与回执。旧服不需要新增字段或开关。
+
+## 慢网
+
+`slow-net` 的起咏、释放和打断只驱动守卫持杖动作。`net/tensionNet.ts` 仅按
+当前 `/hall.nets` 在 `[startTick, untilTick)` 内织网，在楼板已有裁剪区内再按
+同层 `polygon` 裁切。只对 `affected` 中可见、存活的 `owner: "pve"` 在当前脚点
+收束，重叠不重复。减少动效时保留静态交织网，缺 WebGL2 时使用同边界线框。
+`node --test src/season/hall/net.test.mjs` 可单独回归可见性与时间边界。
 
 ## 书架
 
