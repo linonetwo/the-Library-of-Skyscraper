@@ -40,9 +40,11 @@ import { Editor } from "./Editor";
 import { CopyInvite } from "./Invite";
 import { JoinList } from "./JoinList";
 import { ArchiveList, ArchiveReport } from "./reports/Archive";
-import { BattleReport } from "./reports/BattleReport";
+import { BattleReport, type ReportTab } from "./reports/BattleReport";
+import { ObjectiveHUD } from "./reports/ObjectiveHUD";
 import { Research } from "./Research";
 import "./season.css";
+import "./reports/objectives.css";
 
 type Panel = "plan" | "rank" | "events" | "code" | "research" | null;
 function Battle({
@@ -56,6 +58,7 @@ function Battle({
   const [offline, setOffline] = useState("");
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
+  const [reportTab, setReportTab] = useState<ReportTab>("事件");
   const [target, setTarget] = useState<string | null>(null);
   const [preset, setPreset] = useState<Plan["preset"]>("gather");
   const [receipt, setReceipt] = useState("");
@@ -190,13 +193,21 @@ function Battle({
             第 {season.tick} 刻　{date(season.endsAt)} 结算
           </small>
         </div>
+        <ObjectiveHUD
+          state={state}
+          busy={busy}
+          open={() => {
+            setReportTab("阶段分项");
+            show("events");
+          }}
+        />
         <span>
           <Package aria-hidden />
-          材料 <b>{player.materials}</b>
+          <i>材料</i> <b>{player.materials}</b>
         </span>
         <span>
           <Gem aria-hidden />
-          积分 <b>{player.score}</b>
+          <i>积分</i> <b>{player.score}</b>
         </span>
         {state.economy && (
           <button
@@ -246,7 +257,13 @@ function Battle({
         ))}
       </div>
       <footer>
-        <button disabled={busy} onClick={() => show("events")}>
+        <button
+          disabled={busy}
+          onClick={() => {
+            setReportTab("事件");
+            show("events");
+          }}
+        >
           <ScrollText />
           战报
         </button>
@@ -285,7 +302,14 @@ function Battle({
               <X />
             </button>
           </div>
-          {panel === "events" && <BattleReport seat={seat} state={state} />}
+          {panel === "events" && (
+            <BattleReport
+              seat={seat}
+              state={state}
+              tab={reportTab}
+              setTab={setReportTab}
+            />
+          )}
           {panel === "research" && state.economy && (
             <Research
               economy={state.economy}
