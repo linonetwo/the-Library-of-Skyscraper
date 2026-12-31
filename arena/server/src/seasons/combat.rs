@@ -1,4 +1,4 @@
-use super::{orders::Order, sight::Index, world::World};
+use super::{orders::Order, score::Reason, sight::Index, world::World};
 use std::collections::BTreeMap;
 
 impl World {
@@ -56,8 +56,7 @@ impl World {
                 a.cargo = 0;
                 let source = damage.iter().max_by_key(|(_, power)| *power).unwrap().0;
                 let winner = self.teams.get_mut(source).unwrap();
-                winner.report.defeats += 1;
-                winner.player.score += 5;
+                winner.award(&self.season, self.tick, Reason::Defeat, 5, Some(id.clone()));
                 winner.record(self.tick, "defeat", format!("击倒 {id}，得 5 分"));
                 self.teams.get_mut(&a.owner).unwrap().record(
                     self.tick,

@@ -12,6 +12,7 @@ mod orders;
 mod routes;
 mod rules;
 mod schedule;
+mod score;
 mod sight;
 #[cfg(test)]
 mod tests;

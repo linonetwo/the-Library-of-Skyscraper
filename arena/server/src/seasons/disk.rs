@@ -47,6 +47,9 @@ impl Disk {
     pub fn load(&self, id: &str) -> io::Result<Game> {
         let mut game: Game =
             serde_json::from_slice(&fs::read(self.root.join(format!("{id}.json")))?)?;
+        for team in game.world.teams.values_mut() {
+            team.resume_scoring(game.world.tick);
+        }
         let log = self.root.join(format!("{id}.log"));
         if log.exists() {
             let data = fs::read(&log)?;

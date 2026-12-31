@@ -1,6 +1,6 @@
 use super::{
     disk::Disk,
-    schedule::Phase,
+    schedule::{Phase, Season},
     world::{Report, Team, World},
 };
 use serde::{Deserialize, Serialize};
@@ -43,12 +43,12 @@ impl Team {
         });
     }
 
-    fn card(&self, rank: usize) -> Value {
+    fn card(&self, rank: usize, season: &Season) -> Value {
+        let (breakdown, ledger) = self.score_report(season);
         json!({
             "playerId": self.player.id, "rank": rank, "score":self.player.score,
             "materials":self.player.materials, "report":self.report, "rule":self.rule(),
-            "breakdown":{"deliveries": self.report.delivered, "control": self.report.control_score,
-                "combat": self.report.defeats * 5},
+            "breakdown": breakdown, "scoreLedger": ledger,
             "closedPhases":self.splits
         })
     }
@@ -74,7 +74,7 @@ impl World {
     pub fn report_for(&self, player: &str) -> Value {
         let rows = self.standings();
         let rank = rows.iter().find(|r| r.id == player).unwrap().rank;
-        let mut card = self.teams[player].card(rank);
+        let mut card = self.teams[player].card(rank, &self.season);
         card["season"] = self.summary();
         card["standings"] = json!(rows);
         card
@@ -89,7 +89,7 @@ impl World {
             .map(|(ticket, owner)| {
                 (
                     ticket.clone(),
-                    self.teams[owner].card(ranks[owner.as_str()]),
+                    self.teams[owner].card(ranks[owner.as_str()], &self.season),
                 )
             })
             .collect();

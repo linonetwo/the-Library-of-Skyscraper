@@ -1,4 +1,10 @@
-use super::{hex::Hex, orders::Order, sight::Kind, world::World};
+use super::{
+    hex::Hex,
+    orders::Order,
+    score::{Reason, SiteIncome},
+    sight::Kind,
+    world::World,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 impl World {
@@ -45,8 +51,13 @@ impl World {
                 }
                 Order::Deliver if at_home && a.cargo > 0 => {
                     team.player.materials += a.cargo;
-                    team.report.delivered += a.cargo;
-                    team.player.score += a.cargo;
+                    team.award(
+                        &self.season,
+                        self.tick,
+                        Reason::Delivery,
+                        a.cargo,
+                        Some(id.clone()),
+                    );
                     team.record(
                         self.tick,
                         "deliver",
@@ -118,22 +129,23 @@ impl World {
         if !self.tick.is_multiple_of(10) {
             return;
         }
-        let mut income = BTreeMap::<String, u32>::new();
+        let mut income = BTreeMap::<&str, SiteIncome>::new();
         for (&hex, site) in &self.sites {
             let Some(owner) = &site.owner else { continue };
-            let points = match self.kind(hex) {
+            let kind = self.kind(hex);
+            let points = match kind {
                 Kind::Base => 0,
                 Kind::Core => 50,
                 Kind::Shelf => 10,
                 Kind::Resource => 5,
                 Kind::Hall => 2,
             };
-            *income.entry(owner.clone()).or_default() += points;
+            income.entry(owner).or_default().add(kind, hex, points);
         }
         for (owner, points) in income {
-            let team = self.teams.get_mut(&owner).unwrap();
-            team.player.score += points;
-            team.report.control_score += points;
+            let team = self.teams.get_mut(owner).unwrap();
+            // Income closes the decision tick, even at a phase boundary.
+            points.settle(team, &self.season, self.tick.saturating_sub(1));
         }
     }
 }

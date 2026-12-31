@@ -15,4 +15,58 @@
 最后一拍持久化后在同一目录写入独立的 `<id>.results`。归档里有共用排名及
 按席位摘要索引的个人卡片，所以与权威存档一起放在私有卷；HTTP 只交付本队的卡片。
 后续启动直接跳过已归档、已超出活跃窗口的世界。保留完整存档供故障恢复。
-当前范围为战绩，账户奖励、逐笔积分事件和整季录像另交付。
+账户奖励和整季录像不在本接口范围内。
+
+## 本队计分证据
+
+`/report` 增加 `scoreLedger`，不改 `/state`、榜单或认证。示例：在决策拍 199
+运回 4 份材料，完成本拍时世界时钟为 200，开局期刚结束。
+
+```json
+{
+  "trackedFromTick": 199,
+  "priorScore": 0,
+  "bySource": {"resource_efficiency":4,"combat":0,"control":0,"catalog":0},
+  "byPhase": {
+    "opening":   {"resource_efficiency":4,"combat":0,"control":0,"catalog":0},
+    "expansion": {"resource_efficiency":0,"combat":0,"control":0,"catalog":0},
+    "conflict":  {"resource_efficiency":0,"combat":0,"control":0,"catalog":0}
+  },
+  "events": [{
+    "eventId":"test-7-0:p1:1","tick":199,"phase":"opening","playerId":"p1",
+    "source":"resource_efficiency","amount":4,"reason":"delivery","entityId":"p1-gatherer"
+  }],
+  "droppedEvents": 0
+}
+```
+
+|来源 `source`|原因 `reason`|实际结算依据|
+|---|---|---|
+|`resource_efficiency`|`delivery`|交付到家，每份 1 分；实体是运送者|
+|`combat`|`defeat`|按原伤害归属击倒一次 5 分；实体是被击倒者|
+|`control`|`controlIncome`|每 10 拍原资源点、走廊等实际控制收入|
+|`catalog`|`catalogIncome`|同批书架、核心书库的实际控制收入|
+
+每队每次周期结算每个来源至多一笔；仅唯一房间贡献时带 `entityId`。控制与编目是
+原 `breakdown.control` 的拆分，不能重复相加。计分层不负责判定驻防与争夺；合入
+驻防/科技规则时，先按原门槛结算，再把书架和核心的编目加成也交给
+`SiteIncome::add(kind, hex, bonus)`，不要绕过账本直接改分。
+
+- `byPhase` 是各阶段的独立分项，不是累计值。按来源相加得 `bySource`；
+  `priorScore + sum(bySource) == score`。`closedPhases` 仍为累计快照。
+- `events` 最近 16 条正序，不是全部历史；`droppedEvents` 只统计开始记录后已淘汰的条数。
+  `eventId` 由含分片的场次 ID、本队 ID 和递增序号组成，跨重启稳定。同一 `tick` 可有多笔。
+  对齐回放时用决策拍 `n`，包括 `n+1` 时钟处到账的周期分。若同拍较早的事件已被淘汰，
+  不要用尾窗重算该帧的完整 `scoreDelta`。
+- 中途加入从入场拍开始；旧档从恢复拍 `trackedFromTick` 起记录，旧总分归 `priorScore`，
+  不伪造其分项或事件。旧 `.results` 无 `scoreLedger` 时按原战报显示。
+
+### 后续任务接入
+
+权威加分入口是 `seasons/score.rs` 的 `Team::award`。服务器任务在该入口消费
+`ScoreEvent`（写入尾窗前，序号为 `dropped + events.len() + 1`），在本拍结算结束时
+统一检查目标。以 `eventId` 幂等推进，不轮询尾窗替代任务进度。需要逐房目标时在
+`SiteIncome::add` 聚合前消费已通过资格检查的房间贡献，不为此生成全图逐房计分日志。
+任务状态与冷却应由权威保存；日后新增 `objective` 由确认完成的任务经同一入口入账，
+禁止脚本自报，当前没有该奖励。短回放可用 `team.ledger.recent()` 读取有序的
+`(序号, &ScoreEvent)`，不重新执行规则。

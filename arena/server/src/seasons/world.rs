@@ -61,6 +61,8 @@ pub struct Team {
     pub events: VecDeque<Event>,
     pub program: Option<Program>,
     pub report: Report,
+    #[serde(default)]
+    pub(super) ledger: super::score::Ledger,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub splits: Vec<super::archive::Split>,
 }
@@ -170,6 +172,7 @@ impl World {
             events: VecDeque::new(),
             program: None,
             report: Report::default(),
+            ledger: super::score::Ledger::new(self.tick),
             splits: Vec::new(),
         };
         team.record(
