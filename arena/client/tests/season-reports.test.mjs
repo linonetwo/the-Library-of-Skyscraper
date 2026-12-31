@@ -41,3 +41,16 @@ test("late join and missing snapshots never attribute earlier points to one phas
   assert.equal(gap[1].score, 558);
   assert.deepEqual(phaseScores({ season: { phase: "settled" }, closedPhases: [] }), []);
 });
+
+test("ledger phase points are already split and objective rewards are not added twice", () => {
+  const expansionPoints = { resource_efficiency: 67, control: 55, catalog: 28, objective: 17 };
+  const card = {
+    season: { phase: "settled", tick: 600 },
+    closedPhases: [opening, {...expansion, report: {...expansion.report, controlScore: 183}}],
+    scoreLedger: { priorScore: 12, byPhase: { opening: { resource_efficiency: 113, control: 100 }, expansion: expansionPoints } },
+  };
+  const rows = phaseScores(card);
+  assert.equal(rows[1].score, 167);
+  assert.deepEqual(rows[1].points, expansionPoints);
+  assert.equal(rows[1].report.controlScore, 83);
+});

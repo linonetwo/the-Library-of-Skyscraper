@@ -7,6 +7,7 @@ import {
 } from "../api";
 
 type Snapshot = {
+  hallPosition?: { x: number; y: number; z: number };
   hp: number;
   roomId: string;
   cargo: number;
@@ -15,6 +16,7 @@ type Snapshot = {
 };
 type Intent = {
   type: string;
+  target?: string;
   roomId?: string;
   buildingId?: string;
   targetId?: string;
@@ -51,6 +53,7 @@ export type Page = {
 };
 const actions: Record<string, string> = {
   move: "移动",
+  climb: "厅内移动",
   claim: "占领",
   gather: "采集",
   deliver: "交付",
@@ -61,11 +64,17 @@ const actions: Record<string, string> = {
   study: "研读",
   wait: "待命",
 };
+const landings: Record<string, string> = {
+  ground: "底层集合点",
+  bridge: "二层中桥",
+  upper: "三层回廊",
+};
 export function action(intent: Intent | null) {
   if (!intent) return "未接单";
   const { type, tech, roomId, buildingId, targetId } = intent;
   return [
     actions[type] ?? type,
+    intent.target && landings[intent.target],
     tech && techNames[tech],
     coordinates(roomId ?? buildingId ?? targetId ?? ""),
   ]
@@ -78,6 +87,7 @@ export const reasons: Record<string, string> = {
   invalidTarget: "目标无效",
   outOfRange: "超出攻击范围",
   baseProtected: "据点受保护",
+  cover: "弹道被遮挡",
   notAtTarget: "未到目标房间",
   noResources: "材料已采完",
   cargoFull: "携带已满",

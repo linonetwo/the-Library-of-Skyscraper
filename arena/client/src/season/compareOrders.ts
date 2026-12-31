@@ -16,6 +16,7 @@ function describe(order?: Order) {
   const { type, target } = order;
   if (Array.isArray(target))
     return action({ type, roomId: target[0], tech: target[1] });
+  if (type === "climb") return action({ type, target });
   return action(
     type === "attack" ? { type, targetId: target } : { type, roomId: target },
   );

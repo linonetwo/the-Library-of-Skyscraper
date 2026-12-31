@@ -1,5 +1,8 @@
 # Arena MCP (stdio)
 
+For the standalone two-authority season load test, see [season-shards](season-shards.md).
+It requires neither MCP dependencies nor a running service.
+
 Requires Node 22+ and a running Rust authority (default `127.0.0.1:8787`).
 
 ```sh

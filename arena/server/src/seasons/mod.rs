@@ -37,7 +37,13 @@ pub async fn router(directory: PathBuf, store: &Store) -> (Router<Store>, hub::H
         .unwrap_or_else(|_| "256".into())
         .parse()
         .expect("ARENA_SEASON_CAPACITY must be a positive seat count");
-    let mut schedule = schedule::Schedule::new(&profile, capacity).expect("season schedule");
+    let shard = std::env::var("ARENA_SEASON_SHARD")
+        .unwrap_or_else(|_| "0".into())
+        .parse()
+        .expect("ARENA_SEASON_SHARD must be an unsigned 16-bit integer");
+    let mut schedule = schedule::Schedule::new(&profile, capacity)
+        .expect("season schedule")
+        .on_shard(shard);
     if let Ok(value) = std::env::var("ARENA_SEASON_MIN_TEAMS") {
         schedule = schedule.with_minimum(
             value

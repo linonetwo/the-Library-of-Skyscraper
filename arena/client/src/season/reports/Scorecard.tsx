@@ -2,19 +2,27 @@ import { RefreshCw } from "lucide-react";
 import { phases, RequestError, type Seat, type State } from "../api";
 import { useSeasonRead } from "../useSeasonRead";
 import { phaseScores, ruleName, type Report } from "./score";
+import { Goals } from "./Goals";
+import { PointsLine, ScoreSources } from "./ScoreSources";
 
-export function Stats({ stats }: { stats: NonNullable<State["report"]> }) {
+export function Stats({
+  stats,
+  showControl = true,
+}: {
+  stats: NonNullable<State["report"]>;
+  showControl?: boolean;
+}) {
   return (
     <p className="sr-stats">
-      <span>交付 {stats.delivered}</span>
+      <span>交付量 {stats.delivered}</span>
       <span>占领 {stats.captures}</span>
       <span>击倒 {stats.defeats}</span>
-      <span>控制得分 {stats.controlScore}</span>
+      {showControl && <span>控制得分 {stats.controlScore}</span>}
     </p>
   );
 }
 
-export function Scorecard({ seat }: { seat: Seat }) {
+export function Scorecard({ seat, live }: { seat: Seat; live?: State }) {
   const { data, error, reload } = useSeasonRead<Report>(seat, "/report");
   if (error) {
     const status = error instanceof RequestError && error.status;
@@ -32,7 +40,9 @@ export function Scorecard({ seat }: { seat: Seat }) {
     );
   }
   if (!data) return <p>读取战报中…</p>;
-  const { season, breakdown, score, rank, materials, rule } = data;
+  const { season, breakdown, score, rank, materials, rule, scoreLedger } = data;
+  const snapshot =
+    live && live.season.tick > season.tick && live.objectives ? live : data;
   const rows = phaseScores(data);
   return (
     <div className="sr-card">
@@ -42,7 +52,7 @@ export function Scorecard({ seat }: { seat: Seat }) {
             第 {rank} 名 · {score} 分
           </strong>
           <small>
-            {phases[season.phase]} · 第 {season.tick} 拍 · 材料 {materials}
+            {phases[season.phase]} · 截至第 {season.tick} 拍 · 材料 {materials}
           </small>
         </div>
         {season.phase !== "settled" && (
@@ -51,27 +61,54 @@ export function Scorecard({ seat }: { seat: Seat }) {
           </button>
         )}
       </div>
-      <div className="sr-points">
-        <span>
-          交付 <b>{breakdown.deliveries}</b>
-        </span>
-        <span>
-          控制 <b>{breakdown.control}</b>
-        </span>
-        <span>
-          战斗 <b>{breakdown.combat}</b>
-        </span>
-      </div>
-      <Stats stats={data.report} />
+      {!!snapshot.objectives?.length && (
+        <Goals
+          goals={snapshot.objectives}
+          season={snapshot.season}
+          ledger={scoreLedger}
+        />
+      )}
+      {scoreLedger ? (
+        <ScoreSources ledger={scoreLedger} />
+      ) : (
+        <div className="sr-points">
+          <span>
+            交付 <b>{breakdown.deliveries}</b>
+          </span>
+          <span>
+            控制 <b>{breakdown.control}</b>
+          </span>
+          <span>
+            战斗 <b>{breakdown.combat}</b>
+          </span>
+          {breakdown.objective != null && (
+            <span>
+              目标 <b>{breakdown.objective}</b>
+            </span>
+          )}
+        </div>
+      )}
+      {!scoreLedger && <Stats stats={data.report} />}
       <small>{ruleName(rule)}</small>
       {rows.length ? (
         rows.map((row) => (
-          <details key={row.phase} open={row.phase === season.phase}>
+          <details
+            key={row.phase}
+            open={!scoreLedger && row.phase === season.phase}
+          >
             <summary>
               {phases[row.phase]} · {row.cumulative ? "累计 " : ""}
               {row.score} 分 <small>截至第 {row.throughTick} 拍</small>
             </summary>
-            <Stats stats={row.report} />
+            {row.points && (
+              <>
+                <PointsLine points={row.points} />
+                {scoreLedger && scoreLedger.priorScore > 0 && (
+                  <small>分项仅含开始记录后的得分。</small>
+                )}
+              </>
+            )}
+            <Stats stats={row.report} showControl={!row.points} />
             <small>
               材料 {row.materials} · {ruleName(row.rule)}
             </small>

@@ -49,6 +49,7 @@ impl World {
             let team = self.teams.get_mut(&a.owner).unwrap();
             let at_home = pos == team.player.home;
             a.state = match order {
+                Order::Climb(goal) => a.walk_to(goal),
                 Order::Move(to) if to != pos => {
                     a.room_id = pos.step(to);
                     "moving"

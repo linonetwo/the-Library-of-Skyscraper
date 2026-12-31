@@ -36,6 +36,7 @@ pub fn router(hub: Hub) -> Router<crate::store::Store> {
         .route("/api/seasons/{id}/timeline", get(timeline))
         .route("/api/seasons/{id}/plan", post(strategy))
         .route("/api/seasons/{id}/scripts", get(project).post(publish))
+        .route("/api/seasons/{id}/scripts/preview", post(preview))
         .route("/api/seasons/{id}/scripts/versions", get(versions::list))
         .route(
             "/api/seasons/{id}/scripts/versions/{hash}",
@@ -104,7 +105,7 @@ async fn hall(
     if !game.world.visible(player).contains(&room) {
         return Err(missing());
     }
-    Ok(Json(game.world.hall(room)))
+    Ok(Json(game.world.hall(room, player)))
 }
 
 async fn state(State(hub): State<Hub>, Path(id): Path<String>, headers: HeaderMap) -> Reply {
@@ -228,7 +229,40 @@ async fn publish_with(
         let player = owner(&game.world, &headers)?;
         game.world.teams[player].next_publication()
     };
-    let mut compilation = compile(&project).await?;
+    let compilation = compile(&project).await?;
+    let script = Box::new(program(project, compilation)?);
+    mutate(
+        hub,
+        id,
+        move |world| {
+            let player = owner(world, &headers)?;
+            if !world.teams[player].is_current(revision) {
+                return Err(error(StatusCode::CONFLICT, "已有更新的计划或脚本请求"));
+            }
+            Ok(Change::Publish(player.to_owned(), script))
+        },
+        World::state,
+    )
+    .await
+}
+
+async fn preview(
+    State(hub): State<Hub>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Json(project): Json<SourceProject>,
+) -> Reply {
+    let table = hub.table(&id).await?;
+    let preview = {
+        let game = table.game.read().await;
+        super::rules::preview::Preview::capture(&game.world, owner(&game.world, &headers)?)
+    };
+    let compilation = hub.compiler.compile(&project).await?;
+    let candidate = program(project, compilation)?;
+    Ok(Json(preview.compare(candidate, &hub.previews).await))
+}
+
+fn program(project: SourceProject, mut compilation: Value) -> Result<PublishedScript, Error> {
     let Some(bundle) = compilation.as_object_mut().unwrap().remove("bundle") else {
         let message = compilation["diagnostics"][0]["message"]
             .as_str()
@@ -240,21 +274,7 @@ async fn publish_with(
             })),
         ));
     };
-    let script = Box::new(PublishedScript { project, bundle });
-    mutate(
-        hub,
-        id,
-        move |world| {
-            let player = owner(world, &headers)?;
-            // `mutate` holds the game write lock through the durable edit.
-            if !world.teams[player].is_current(revision) {
-                return Err(error(StatusCode::CONFLICT, "已有更新的计划或脚本请求"));
-            }
-            Ok(Change::Publish(player.to_owned(), script))
-        },
-        World::state,
-    )
-    .await
+    Ok(PublishedScript { project, bundle })
 }
 
 async fn mutate(
