@@ -32,6 +32,7 @@ pub fn router(hub: Hub) -> Router<crate::store::Store> {
         .route("/api/seasons/{id}/join", post(join))
         .route("/api/seasons/{id}/state", get(state))
         .route("/api/seasons/{id}/report", get(report))
+        .route("/api/seasons/{id}/rooms/{room}/hall", get(hall))
         .route("/api/seasons/{id}/timeline", get(timeline))
         .route("/api/seasons/{id}/plan", post(strategy))
         .route("/api/seasons/{id}/scripts", get(project).post(publish))
@@ -88,6 +89,22 @@ async fn metrics(State(hub): State<Hub>) -> String {
             .metrics(&game.world, time, &mut body);
     }
     body
+}
+
+async fn hall(
+    State(hub): State<Hub>,
+    Path((id, room)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Reply {
+    let table = hub.table(&id).await?;
+    let game = table.game.read().await;
+    let player = owner(&game.world, &headers)?;
+    let missing = || error(StatusCode::NOT_FOUND, "当前视野中没有这间书厅");
+    let room = room.try_into().map_err(|_| missing())?;
+    if !game.world.visible(player).contains(&room) {
+        return Err(missing());
+    }
+    Ok(Json(game.world.hall(room)))
 }
 
 async fn state(State(hub): State<Hub>, Path(id): Path<String>, headers: HeaderMap) -> Reply {

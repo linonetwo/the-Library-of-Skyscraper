@@ -49,6 +49,7 @@ impl Table {
 
 #[derive(Clone)]
 pub struct Hub {
+    layout: Arc<super::hall::Layout>,
     tables: Arc<RwLock<BTreeMap<String, Table>>>,
     pub disk: Arc<Disk>,
     pub schedule: Schedule,
@@ -72,6 +73,7 @@ impl Hub {
     ) -> io::Result<Self> {
         let disk = Disk::open(directory.join("seasons").join(schedule.name))?;
         let hub = Self {
+            layout: Arc::new(super::hall::Layout::configured()?),
             tables: Default::default(),
             disk: Arc::new(disk),
             schedule,
@@ -118,8 +120,9 @@ impl Hub {
     async fn rotate(&self, time: u64) {
         let season = self.schedule.current(time);
         if !self.tables.read().await.contains_key(&season.id) {
-            self.register(Game::from_world(World::new(season, time)))
-                .await;
+            let mut world = World::new(season, time);
+            world.layout = (*self.layout).clone();
+            self.register(Game::from_world(world)).await;
         }
         self.tables.write().await.retain(|_, table| {
             let Ok(game) = table.game.try_read() else {
