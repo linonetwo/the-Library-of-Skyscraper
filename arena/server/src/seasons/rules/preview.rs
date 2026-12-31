@@ -1,7 +1,7 @@
 use super::{Job, Program, World};
 use crate::script_worker::ScriptWorkers;
 use serde_json::{Value, json};
-use skyscraper_arena_server::PublishedScript;
+use skyscraper_arena_server::{PublishedScript, ScriptAction};
 
 #[cfg(test)]
 mod tests;
@@ -19,6 +19,7 @@ impl Preview {
         let mut frame = World::new(world.season.clone(), world.season.opens_at);
         frame.tick = world.tick;
         frame.layout = world.layout.clone();
+        frame.nets = world.nets.clone();
         frame.resource_pve = super::super::pve::ResourcePoint::preview(&sight);
         // Reuse the save projection for this one team (excluding transient worker state).
         frame.teams.insert(
@@ -62,11 +63,13 @@ impl Preview {
         });
         if outcome.error.is_none() {
             if !outcome.chants.is_empty() {
-                result["chants"] = json!(outcome.chants.iter().map(|c|json!({
+                result["chants"] = json!(outcome.chants.iter().filter_map(|c| {
+                    let ScriptAction::Cast {skill_id, ..} = outcome.intents.get(c.intent_index)?.action else { return None };
+                    Some(json!({
                     "actorId":c.actor_id,"targetId":c.target_id,"intentIndex":c.intent_index,
-                    "skillSourceHash":c.skill_source_hash,"reason":c.failure(),
+                    "skillId":skill_id,"skillSourceHash":c.skill_source_hash,"reason":c.failure_for(skill_id),
                     "steps":c.steps,
-                })).collect::<Vec<_>>());
+                }))}).collect::<Vec<_>>());
             }
             result["orders"] = json!(self.frame.orders(&[(self.player.clone(), outcome)].into()));
         }

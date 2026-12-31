@@ -121,6 +121,13 @@ pub struct Actor {
     pub room_id: Hex,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hall_step: Option<usize>,
+    // Only mobile guards have a free foot position. Players stay on their route.
+    #[serde(
+        default,
+        rename = "hallPosition",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub(super) pve_position: Option<skyscraper_arena_server::Point3Milli>,
     // Cached from the world on spawn/restore; not a public actor property.
     #[serde(skip)]
     pub(super) bridge_columns: bool,
@@ -145,6 +152,8 @@ pub struct Site {
 #[serde(remote = "Self")]
 pub struct World {
     pub season: Season,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(super) blink_book: bool,
     #[serde(default = "super::hall::Layout::legacy")]
     pub(super) layout: super::hall::Layout,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -155,6 +164,8 @@ pub struct World {
     pub(super) halls: super::hall::Cache,
     #[serde(skip)]
     pub(super) casts: super::spells::Cues,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) nets: Option<super::spells::Nets>,
     pub tick: u64,
     pub teams: BTreeMap<String, Team>,
     pub actors: BTreeMap<String, Actor>,
@@ -191,11 +202,13 @@ impl World {
     pub fn new(season: Season, now: u64) -> Self {
         Self {
             tick: season.tick_at(now),
+            blink_book: !season.id.starts_with("official-"),
             layout: Default::default(),
             bridge_columns: true,
             impacts: Default::default(),
             halls: Default::default(),
             casts: Default::default(),
+            nets: None,
             frontline_bots: season.id.starts_with("short-") && season.minimum_teams > 1,
             season,
             teams: Default::default(),
@@ -234,6 +247,7 @@ impl World {
                     role: role.into(),
                     room_id: home,
                     hall_step: None,
+                    pve_position: None,
                     bridge_columns: self.bridge_columns,
                     hp: 100,
                     max_hp: 100,

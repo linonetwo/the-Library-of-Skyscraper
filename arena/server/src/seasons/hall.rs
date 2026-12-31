@@ -9,6 +9,7 @@ use std::{io, sync::Arc};
 
 mod cache;
 pub(super) use cache::Cache;
+mod contact;
 mod cover;
 mod furnishing;
 pub(super) mod impacts;
@@ -152,7 +153,7 @@ impl World {
                 json!({
                     "id":actor.id, "owner":actor.owner, "role":actor.role,
                     "hp":actor.hp, "state":actor.state, "x":p.x, "y":p.y, "z":p.z,
-                    "surface":walk::surface(p)
+                    "surface":walk::surface(p), "speedMilli":self.pve_speed(actor)
                 })
             })
             .collect();
@@ -163,7 +164,7 @@ impl World {
             "stairs":a::STAIRS.map(rect), "vent":rect(a::VENT),
             "floors":plan.floors, "furniture":plan.furniture, "actors":actors,
             "events":self.impacts.view(self, id, owner),
-            "casts":self.spell_view(id,owner)
+            "casts":self.spell_view(id,owner),"nets":self.visible_nets(id,owner)
         });
         if let Some(warning) = self
             .resource_pve

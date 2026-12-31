@@ -69,8 +69,8 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
   防守员手掌。`ink/marks.ts` 在人物排序中画杖，方印在同层地板裁剪区内画，
   梯面按对应坡度单独投影。上层、桥和剖面仍由书厅画布遮挡。
 - `ink/pigment.ts` 共用 `spells/programs.ts` 的 `inkStamp`；`tiles.ts` 只开一个
-  WebGL2 上下文，墨印与步法分别按需编译，每种四阶段各最多 16 格，合用一张
-  1920×1760 RGBA 图集（约 12.9 MiB）。无第二个可见画布，
+  WebGL2 上下文，墨印、步法、慢网按需编译，分别占 64、64、16 格，合用一张
+  1920×1920 RGBA 图集（约 14.1 MiB）。无第二个可见画布，
   不是 Pixi 三维深度通道。无 WebGL2/上下文丢失时标记 `data-shader-fallback`，
   用静态轮廓降级；恢复后按当前拍重建。低动效模式保留姿态、折笔和方印。
 
@@ -93,6 +93,33 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
 `blink.test.mjs` 使用桥心 p1 守卫第 29 → 30 步的固定样本。接入支持步法的短赛服务端时，
 在西侧书架鉴定，再从 `ctx.world.blink.landings` 选择登记点 id 施法；
 在 `/hall` 逐拍比对脚点与回执。旧服不需要新增字段或开关。
+
+## 慢网
+
+`slow-net` 的起咏、释放和打断只驱动守卫持杖动作。`net/tensionNet.ts` 仅按
+当前 `/hall.nets` 在 `[startTick, untilTick)` 内织网，在楼板已有裁剪区内再按
+同层 `polygon` 裁切。只对 `affected` 中可见、存活的 `owner: "pve"` 在当前脚点
+收束，重叠不重复。减少动效时保留静态交织网，缺 WebGL2 时使用同边界线框。
+`node --test src/season/hall/net.test.mjs` 可单独回归可见性与时间边界。
+
+## 穿井书箭
+
+只读 `atrium-v1.casts` 中 `folio-bolt / quillFlight-v1` 的本席授权片段。
+起咏在原持杖手折羽，出手不代表命中。飞行使用相邻**已结算**拍之间的
+`segment`，最多落后展示一拍。缺段不补线，不查现在的目标位置。
+实扣只在到达记录的命中点后出现；撞板折断，射尽消隐。
+
+`bolt/pass.ts` 在当前箭头附近建有界 WebGL2 深度通道，不占用三个平面法术的
+图集。毫米世界三角形和按实际人物图块裁切的轮廓写深度，透明羽片与数字
+只读深度。结果按书厅原镜头合回唯一可见的 2D 画布，不改变权威命中。
+WebGL2 失败时标记 `data-shader-fallback="folio-bolt"`，退回层内简笔轮廓。
+
+在 `arena/client` 下运行 `node --test src/season/hall/*.test.mjs`。
+另在带 `esbuild`、`playwright` 及 Chromium 的开发环境中显式运行
+`node tests/bolt/run.mjs /path/to/shots`。只编译书厅绘制入口，不需启动服务或整包构建。
+`tests/bolt/fixture.mjs` 使用固定观测，不是联机战果。桌面和 390px 对照同机位
+像素：4 米固定场的 A/B 遮挡、5 米实桥下的连续片段、斜梯、柜体、角色透明裁切。
+软件 WebGL2 可验编译与遮挡，不能据此认定真机性能达标。
 
 ## 书架
 

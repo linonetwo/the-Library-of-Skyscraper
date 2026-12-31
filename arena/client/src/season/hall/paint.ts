@@ -4,6 +4,11 @@ import { floor } from "./floor";
 import { clamp, project, type Actor, type HallView, type Point } from "./model";
 import { held, seals, type Ink } from "./ink/marks";
 import { departure, turning } from "./blink/leaves";
+import { castingNet } from "./net/rod";
+import { nock } from "./bolt/rod";
+import { sampleBolt, type Flight } from "./bolt/segments";
+import { silhouettes, type Cut } from "./bolt/depth";
+import { quillPass } from "./bolt/pass";
 import { actor, furnishing } from "./sprites";
 import { cover } from "./bookcase";
 import { actorDepth, isCover, type Cover } from "./cover";
@@ -50,6 +55,17 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
   c.translate(clientWidth / 2, clientHeight / 2);
   c.scale(scale, scale);
   c.translate(-eye.x, -eye.y);
+  const flights: Flight[] = [];
+  if (ink?.bolts)
+    for (const cue of ink.bolts) {
+      const flight = sampleBolt(cue, ink.time - 1, ink.reduced);
+      if (flight) flights.push(flight);
+    }
+  const render = flights.length ? quillPass(c) : undefined;
+  if (!flights.length && c.canvas.dataset.shaderFallback === "folio-bolt")
+    delete c.canvas.dataset.shaderFallback;
+  const bodies = render && silhouettes(c.getTransform());
+  let cut: Cut | undefined;
 
   const stair = v.stairs[active];
   const climbing = progress > 0 && !!stair;
@@ -68,8 +84,10 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
     const foot = project(a);
     c.save();
     c.transform(size, 0, 0, size, foot.x * (1 - size), foot.y * (1 - size));
-    const blink = ink && turning(ink, art, a);
-    const cast = blink ?? (ink && held(ink, art, a, v, size));
+    const ground =
+      ink &&
+      (turning(ink, art, a) ?? castingNet(ink, art, a) ?? nock(ink, art, a));
+    const cast = ground ?? (ink && held(ink, art, a, v, size));
     const flight =
       a.surface === "stair" && v.stairs[Math.floor(a.z / v.storey)];
     cast?.underneath(c);
@@ -83,9 +101,10 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
       flight
         ? footing(a.z, v.storey, flight.y[1] - flight.y[0], size)
         : undefined,
-      blink
-        ? (reactions.get(a.id) ?? blink.reaction)
+      ground
+        ? (reactions.get(a.id) ?? ground.reaction)
         : (cast?.reaction ?? reactions.get(a.id)),
+      bodies?.record,
     );
     cast?.above(c);
     c.restore();
@@ -98,6 +117,19 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
     const up = v.stairs[level];
     if (up) stairs(c, art, up, z, v.storey);
     if (up && ink) seals(c, v, ink, level, true);
+    // Without a depth context use a small, static shape in the real layer.
+    // Later actors, cupboards and the next deck can still conceal it.
+    if (!render)
+      for (const f of flights) {
+        if (Math.floor(f.head.z / v.storey) !== level) continue;
+        const p = project(f.head);
+        c.save();
+        c.translate(p.x, p.y);
+        const wing = f.phase === "break" ? 14 : 7;
+        for (const side of [-1, 1])
+          line(c, "#ffdf90", 2, 0, 6, side * wing, -4, 0, -16);
+        c.restore();
+      }
     const covers: Cover[] = [];
     const queue: {
       p: Point;
@@ -167,6 +199,7 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
         });
       },
       c,
+      bodies?.rail,
     );
     queue.sort(
       (a, b) => (a.depth ?? a.p.x + a.p.y) - (b.depth ?? b.p.x + b.p.y),
@@ -228,6 +261,7 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
       stair.x[0] -
       Math.max(0, 0.6 - progress) * v.width +
       Math.max(0, progress - 0.74) ** 2 * 16 * v.width;
+    cut = { x: cutX, y: cutY, z };
     c.save();
     const transform = c.getTransform();
     plane(c, z);
@@ -255,5 +289,18 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
     for (const a of party) person(a);
     for (const cue of cues) if (party.includes(cue.target)) cue.draw(c);
   }
+  if (render && bodies)
+    for (const f of flights)
+      render(
+        c,
+        {
+          view: v,
+          active,
+          cut,
+          pieces: bodies.pieces,
+          railings: bodies.railings,
+        },
+        f,
+      );
   c.resetTransform();
 }

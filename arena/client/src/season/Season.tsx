@@ -26,7 +26,6 @@ import {
   RequestError,
   saved,
   seasonDate as date,
-  seats,
   techNames,
   type Directory,
   type Seat,
@@ -35,6 +34,7 @@ import {
   type Project,
   type Rollback,
 } from "./api";
+import { seatText } from "./seatLabels";
 import { Board } from "./Map";
 import { PveNotice } from "./PveNotice";
 import { isPveGuard, pveText } from "./pve";
@@ -42,6 +42,8 @@ import { Assignments } from "./duties/Assignments";
 import { TaskQueue } from "./tasks/TaskQueue";
 import { Editor } from "./Editor";
 import { CopyInvite } from "./Invite";
+import { ReportScroll } from "./reports/ReportScroll";
+import { english } from "./language";
 import { JoinList } from "./JoinList";
 import { ArchiveList, ArchiveReport } from "./reports/Archive";
 import { ReceiptSearch } from "./reports/Receipt";
@@ -176,14 +178,7 @@ function Battle({
   const squad = actors.filter((a) => a.owner === player.id);
   const study = player.plan.study;
   const bots = new Map(state.standings.map((s) => [s.id, s.bot]));
-  const teamLabel = (id: string) => {
-    const bot = bots.get(id);
-    return bot == null
-      ? id
-      : bot
-        ? `AI ${id.replace(/^bot-/, "")}`
-        : `真人 ${id}`;
-  };
+  const teamLabel = (id: string) => seatText.team(id, bots.get(id));
   function show(next: Panel, id = player.plan.target) {
     setPanel(next);
     setTarget(id);
@@ -242,7 +237,9 @@ function Battle({
         )}
         <button onClick={() => show("rank")} disabled={busy}>
           {season.bots != null && (
-            <small className="sc-players">{seats(season)}</small>
+            <small className="sc-players" title={seatText.note}>
+              {seatText.counts(season)}
+            </small>
           )}
           <Trophy />#
           {state.standings.find((s) => s.id === player.id)?.rank ?? "—"}
@@ -283,7 +280,7 @@ function Battle({
           }}
         >
           <ScrollText />
-          战报
+          {english ? "Report" : "战报"}
         </button>
         <button disabled={busy} onClick={() => show("plan")}>
           <Swords />
@@ -305,17 +302,28 @@ function Battle({
                   plan: room
                     ? `${kinds[room.kind]} (${room.q}, ${room.r})`
                     : "小队策略",
-                  events: "战报",
+                  events: english ? (
+                    <>
+                      <span className="sr-long">Report</span>
+                      <span className="sr-short">Log</span>
+                    </>
+                  ) : (
+                    "战报"
+                  ),
                   duties: "小队分工",
                   tasks: "任务队列",
-                  rank: "赛季排行",
+                  rank: english ? "Standings" : "赛季排行",
                   research: "科技研究",
                   code: "规则编辑",
                 }[sheet]
               }
             </h2>
             <button
-              aria-label="关闭"
+              aria-label={
+                english && (panel === "events" || panel === "rank")
+                  ? "Close"
+                  : "关闭"
+              }
               disabled={busy}
               onClick={() => show(null)}
             >
@@ -341,22 +349,26 @@ function Battle({
             />
           )}
           {panel === "rank" && (
-            <>
-              <strong>{seats(season)}</strong>
+            <ReportScroll label={english ? "Standings" : "赛季排行"}>
+              {season.bots != null && (
+                <>
+                  <strong>{seatText.counts(season)}</strong>
+                  <p>{seatText.note}</p>
+                </>
+              )}
               {!settled && <CopyInvite id={seat.seasonId} />}
               {admission && <p>{admission}</p>}
-            </>
+              {state.standings.map((s) => (
+                <p className="sc-row" key={s.id}>
+                  <span>
+                    #{s.rank}　{teamLabel(s.id)}
+                    {s.id === player.id && seatText.self}
+                  </span>
+                  <b>{s.score}</b>
+                </p>
+              ))}
+            </ReportScroll>
           )}
-          {panel === "rank" &&
-            state.standings.map((s) => (
-              <p className="sc-row" key={s.id}>
-                <span>
-                  #{s.rank}　{teamLabel(s.id)}
-                  {s.id === player.id && "（我）"}
-                </span>
-                <b>{s.score}</b>
-              </p>
-            ))}
           {sheet === "code" && (
             <Editor
               startEscort={panel === "escort"}
@@ -447,7 +459,7 @@ function Battle({
                           )}
                           <b>
                             {a.owner === player.id
-                              ? "己方"
+                              ? seatText.own
                               : teamLabel(a.owner)}{" "}
                             · {actorName(a)}
                           </b>
@@ -582,6 +594,7 @@ export default function Season() {
           <BookOpen size={44} />
           <small>通天书苑：竞技场</small>
           <h1>持续多人赛季</h1>
+          {list?.seasons.some((s) => s.bots != null) && <small>{seatText.note}</small>}
           <p>
             {invite === null
               ? "离线后小队仍按规则行动。席位保存在此浏览器。"

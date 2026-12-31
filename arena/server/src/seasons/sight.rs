@@ -30,6 +30,7 @@ pub struct Room<'a> {
 
 pub struct Sight<'a> {
     pub tick: u64,
+    pub(super) mobile_guards: bool,
     pub rooms: Vec<Room<'a>>,
     pub actors: Vec<&'a Actor>,
 }
@@ -100,6 +101,7 @@ impl World {
             .collect();
         Sight {
             tick: self.tick,
+            mobile_guards: self.pve_mobile(),
             rooms: area.into_iter().map(|pos| self.room(pos)).collect(),
             actors,
         }

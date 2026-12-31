@@ -7,6 +7,46 @@ use axum::{
 };
 use skyscraper_arena_server::{Mode, ScenarioId};
 
+#[tokio::test]
+#[ignore = "requires actual TS compiler and V8 runner"]
+async fn training_never_labels_a_season_chant_as_ink() {
+    let mut session = Session::new_scenario(
+        "training-blink".into(),
+        Mode::Training,
+        42,
+        ScenarioId::FirstExpedition,
+    );
+    session.join("owner".into()).unwrap();
+    let worker = ScriptWorkers::default();
+    let cmd = Command::Cast {
+        actor_id: "p1-guard".into(),
+        skill_id: skyscraper_arena_server::SkillId::Blink,
+        target_id: "hall-step:1".into(),
+    };
+    assert_eq!(
+        execute(&mut session, "p1", cmd, &worker)
+            .await
+            .unwrap_err()
+            .0,
+        StatusCode::BAD_REQUEST
+    );
+    let source = "export function decide(){return {intents:[{type:'cast',skillId:'blink',
+        actorId:'p1-guard',targetId:'hall-step:1',priority:1} as const]}}";
+    let project = SourceProject {
+        entry: None,
+        files: BTreeMap::from([("main.ts".into(), source.into())]),
+    };
+    let bundle = compile_project(&project).await.unwrap()["bundle"].clone();
+    assert!(bundle.is_object());
+    session.publish_script(
+        "p1",
+        skyscraper_arena_server::PublishedScript { project, bundle },
+    );
+    crate::script_driver::advance(&mut session, &worker).await;
+    let blink = "beaaf4297cb0145b944805025d621472ea0c83cbf12c181a7c4ed81681bcebbb";
+    assert!(session.archived_skill_source("p1", blink).is_none());
+}
+
 // Actual compiler + native worker, command-only authority unit; no HTTP service or browser.
 #[tokio::test]
 #[ignore = "requires installed toolchain and the actual T2 runner"]

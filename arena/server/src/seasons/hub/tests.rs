@@ -2,6 +2,7 @@ use super::*;
 use tokio::time::timeout;
 mod cadence;
 mod rotation;
+mod traffic;
 
 #[tokio::test]
 async fn shutdown_reports_failure_but_finishes_other_seasons() {
@@ -77,9 +78,9 @@ async fn failed_input_snapshot_marks_recovery_until_the_same_tick_is_saved() {
         assert!(table.save_before_edit(&disk, &game, &mut durable).is_err());
         assert_eq!(*durable, 0);
         let ops = table.ops.lock().unwrap();
-        assert_eq!(ops.admission(&game.world, 1), Admission::Recovering);
+        assert_eq!(ops.admission(&game.world, 1, false), Admission::Recovering);
         let mut metrics = String::new();
-        ops.metrics(&game.world, 1, &mut metrics);
+        ops.metrics(&game.world, 1, false, &mut metrics);
         assert!(metrics.contains("checkpoint_errors_total{season=\"test-0\"} 1\n"));
         assert!(metrics.contains("ready{season=\"test-0\"} 0\n"));
     }

@@ -49,6 +49,7 @@ export function useLens(
   tickMs: number,
   art?: Art,
   shelf?: ShelfInfo,
+  season?: string,
 ) {
   const rack = shelf?.rack;
   const previous = useRef<ShelfInfo | undefined>(undefined);
@@ -101,14 +102,18 @@ export function useLens(
       performance.now(),
       tickMs,
       player,
+      season,
     );
-  }, [v, tickMs, player]);
+  }, [v, tickMs, player, season]);
   useLayoutEffect(() => {
     const track = motion.current;
     if (
       staff ||
       !track ||
-      (!track.casts.some((c) => c.caster) && !track.folds.length)
+      (!track.casts.some((c) => c.caster) &&
+        !track.folds.length &&
+        !track.weave.casts.length &&
+        !track.bolts.some((b) => b.seq <= 1))
     )
       return;
     let live = true;
@@ -135,19 +140,30 @@ export function useLens(
           performance.now(),
         ));
     previous.current = shelf;
-    const spell = track.casts.length > 0 || track.folds.length > 0;
+    const weave = track.weave;
+    const spell =
+      track.casts.length > 0 ||
+      track.folds.length > 0 ||
+      track.bolts.length > 0 ||
+      weave.casts.length > 0;
+    const movingNet =
+      !reduced &&
+      (weave.entering.size > 0 ||
+        weave.fields.some(
+          (n) => n.startTick === v.tick || n.untilTick === v.tick + 1,
+        ));
     const action = Math.max(track.duration, track.hits.length ? duration : 0);
     const end = Math.max(
-      track.start + Math.max(action, spell ? tickMs : 0),
+      track.start + Math.max(action, spell || movingNet ? tickMs : 0),
       reading ? reading.start + readingMs : 0,
     );
     let frame: number,
       last = -Infinity;
     const draw = (now: number) => {
-      // Both spells have at most 16 samples per band. Don't repaint the
+      // Each spell has at most 16 samples per band. Don't repaint the
       // whole hall at display frequency for a stationary party.
       if (
-        (spell || reading) &&
+        (spell || reading || movingNet) &&
         now < end &&
         now >= track.start + action &&
         now - last < 1000 / 24
@@ -182,15 +198,18 @@ export function useLens(
             reading && rack && eye.z === rack.z
               ? { ...reading, rack }
               : undefined,
-          ink: spell
-            ? {
-                staff,
-                reduced,
-                casts: track.casts,
-                folds: track.folds,
-                time: v.tick + clamp((now - track.start) / tickMs, 0, 1),
-              }
-            : undefined,
+          ink:
+            spell || weave.fields.length
+              ? {
+                  weave,
+                  bolts: track.bolts,
+                  staff,
+                  reduced,
+                  casts: track.casts,
+                  folds: track.folds,
+                  time: v.tick + clamp((now - track.start) / tickMs, 0, 1),
+                }
+              : undefined,
           now,
         },
       );
@@ -198,7 +217,7 @@ export function useLens(
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [art, v, lens, size, player, tickMs, staff, shelf]);
+  }, [art, v, lens, size, player, season, tickMs, staff, shelf]);
 
   const follow = (a?: Actor) =>
     setLens({ target: a ? { id: a.id } : center(v, 0), scale: 1 });

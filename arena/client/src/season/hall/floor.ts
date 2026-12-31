@@ -1,6 +1,7 @@
 import { glow, line, path, plane, rect, type Art, type Brush } from "./art";
 import { holes, type HallView } from "./model";
 import { seals, type Ink } from "./ink/marks";
+import { drawNets } from "./net/draw";
 import { inlay, bridgeTrim, stoneJoints } from "./inlay";
 
 const brass = "#cd9d56";
@@ -189,6 +190,7 @@ export function floor(
       glow(c, f.x, f.y, 4100, 4100, "#ffbe56b0");
   }
   if (ink && camera) {
+    drawNets(c, v, level, ink);
     c.setTransform(camera);
     seals(c, v, ink, level);
   }

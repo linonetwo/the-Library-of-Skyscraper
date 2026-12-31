@@ -148,6 +148,77 @@ fn anonymous_short_season_still_assigns_independent_seats() {
 }
 
 #[test]
+fn pause_is_local_to_one_namespace_and_survives_an_edge_restart() {
+    let dir = std::env::temp_dir().join(format!("arena-pause-{}", uuid::Uuid::new_v4()));
+    let start = || shard_edge(&dir, 1, "7", 3);
+    let server = start();
+    let season = current(&server);
+    let original = signed_join(&server, &season, 1, ACCOUNT);
+    assert_eq!(original.0, 200);
+    let marker = dir.join("seasons/test-7/admission.paused");
+    fs::write(&marker, []).unwrap();
+    let check = |server: &Server| {
+        let (status, list) = server.request("GET", "/api/seasons", "", Value::Null);
+        assert_eq!(status, 200);
+        assert_eq!(list["joinMode"], "edge");
+        assert!(list.get("nextOpen").is_none());
+        for row in list["seasons"].as_array().unwrap() {
+            assert_eq!(row["admissionPaused"], true);
+            assert_eq!(row["admission"], "paused");
+        }
+        assert!(signed_join(server, &season, 1, ACCOUNT) == original);
+        assert_eq!(signed_join(server, &season, 2, ACCOUNT).0, 401);
+        let (code, rejected) = signed_join(server, &season, 1, "new");
+        assert_eq!(code, 409);
+        assert_eq!(rejected["admission"], "paused");
+        assert_eq!(rejected["error"], list["seasons"][0]["reason"]);
+    };
+    check(&server);
+    server.stop();
+    let peer = edge(&dir, 1);
+    assert_eq!(signed_join(&peer, &current(&peer), 1, ACCOUNT).0, 200);
+    peer.stop();
+    let server = start();
+    check(&server);
+    fs::remove_file(marker).unwrap();
+    let list = server.request("GET", "/api/seasons", "", Value::Null).1;
+    assert!(list["nextOpen"].is_number());
+    assert_eq!(list["seasons"][0]["admission"], "open");
+    assert_eq!(signed_join(&server, &season, 1, "new").1["playerId"], "p2");
+    server.stop();
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn anonymous_pause_preserves_the_bearer_but_never_reuses_join() {
+    let dir = std::env::temp_dir().join(format!("arena-anon-pause-{}", uuid::Uuid::new_v4()));
+    let server = Server::with_env(&dir, &[("ARENA_SEASON_PROFILE", "test")]);
+    let root = format!("/api/seasons/{}", current(&server));
+    let join = |token| server.request("POST", &format!("{root}/join"), token, Value::Null);
+    let first = join("").1;
+    let token = first["token"].as_str().unwrap();
+    let marker = dir.join("seasons/test/admission.paused");
+    fs::write(&marker, []).unwrap();
+    assert_eq!(join("").0, 409);
+    assert_eq!(join(token).1["admission"], "paused");
+    let plan = json!({"preset":"defend"});
+    assert_eq!(
+        server
+            .request("POST", &format!("{root}/plan"), token, plan)
+            .0,
+        200
+    );
+    let (status, state) = server.request("GET", &format!("{root}/state"), token, Value::Null);
+    assert_eq!(status, 200);
+    assert_eq!(state["season"]["players"], 1);
+    assert_eq!(state["player"]["plan"]["preset"], "defend");
+    fs::remove_file(marker).unwrap();
+    assert_eq!(join("").1["playerId"], "p2");
+    server.stop();
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn locked_and_retained_results_allow_recovery_not_new_admission() {
     let dir = std::env::temp_dir().join(format!("arena-lock-{}", uuid::Uuid::new_v4()));
     let server = edge(&dir, 1);

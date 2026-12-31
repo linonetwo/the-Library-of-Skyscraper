@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 pub(super) use triggers::Warning;
 
 mod encounter;
+mod movement;
 #[cfg(test)]
 mod tests;
 mod triggers;
@@ -27,11 +28,17 @@ pub(super) struct ResourcePoint {
     resource: Encounter,
     #[serde(skip_serializing_if = "Option::is_none")]
     extra: Option<BTreeMap<Hex, Encounter>>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    mobile: bool,
 }
 
 impl ResourcePoint {
     pub(super) fn preview(sight: &Sight<'_>) -> Option<Self> {
-        let mut result = None;
+        // Preserve this table's capability even when no encounter is in sight.
+        let mut result = sight.mobile_guards.then(|| Self {
+            mobile: true,
+            ..Default::default()
+        });
         for room in &sight.rooms {
             let Some(warning) = &room.pve else { continue };
             let points = result.get_or_insert_with(Self::default);
@@ -68,14 +75,25 @@ impl World {
         if (resource || all) && self.season.id.starts_with("test-") {
             let mut points = ResourcePoint {
                 extra: all.then(BTreeMap::new),
+                mobile: true,
                 ..Default::default()
             };
             points.advance(self.tick, &self.season);
             self.resource_pve = Some(points);
+            self.nets = Some(Default::default());
         }
     }
 
-    pub(super) fn guard_attack(&self, index: &Index<'_>, volley: &mut Volley) {
+    pub(super) fn pve_mobile(&self) -> bool {
+        self.resource_pve.as_ref().is_some_and(|p| p.mobile)
+    }
+
+    pub(super) fn guard_attack(
+        &self,
+        index: &Index<'_>,
+        volley: &mut Volley,
+    ) -> Vec<(Hex, String)> {
+        let mut pursuits = Vec::new();
         for guard in self.guards() {
             // One target from the pre-combat frame; never read pending orders.
             let target = index
@@ -93,8 +111,12 @@ impl World {
                 });
             if let Some(target) = target {
                 volley.strike(self, guard, target, 20);
+                if self.pve_mobile() {
+                    pursuits.push((guard.room_id, target.id.clone()));
+                }
             }
         }
+        pursuits
     }
 
     pub(super) fn guards(&self) -> impl Iterator<Item = &Actor> {

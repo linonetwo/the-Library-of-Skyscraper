@@ -2,6 +2,7 @@ import { Crosshair, Maximize, Minus, Plus, ShieldAlert, Shield } from "lucide-re
 import { kinds, type Room, type State } from "./api";
 import { encounter, isPveGuard } from "./pve";
 import { position, useCamera } from "./camera";
+import { openingRoom } from "./openingRoom";
 import { HallEntry } from "./hall/HallEntry";
 import "./rooms.css";
 import "./pve.css";
@@ -91,6 +92,7 @@ export function Board({
   const { viewport, events, moved, current, focus, adjust, fitAll } = useCamera(
     rooms,
     selected,
+    openingRoom(state),
   );
   const { x, y, scale } = current;
   return (

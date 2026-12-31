@@ -186,19 +186,26 @@ impl Actor {
     // The first five steps converge on the first corner in the original time.
     pub fn hall_position(&self) -> Point {
         if self.owner == super::super::pve::OWNER {
-            return Point {
+            return self.pve_position.unwrap_or(Point {
                 x: 19_200,
                 y: 15_000,
                 z: 0,
-            };
+            });
         }
+        self.position_at(self.hall_step.unwrap_or_default())
+    }
+
+    pub(in crate::seasons) fn hall_steps(&self) -> impl Iterator<Item = (usize, Point)> + '_ {
+        (0..self.route().steps.len()).map(|step| (step, self.position_at(step)))
+    }
+
+    fn position_at(&self, step: usize) -> Point {
         let (number, bot) = match self.owner.strip_prefix("bot-") {
             Some(id) => (id, true),
             None => (self.owner.trim_start_matches('p'), false),
         };
         let seat = (number.parse::<u32>().unwrap_or(1).saturating_sub(1) % 256) as i64;
         let route = self.route();
-        let step = self.hall_step.unwrap_or_default();
         let mut p = route.steps[step.max(APPROACH)];
         // A constant lateral offset keeps each lane on the stair plane and
         // preserves the same turns and support on the return trip.

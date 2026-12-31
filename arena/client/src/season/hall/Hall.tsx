@@ -44,7 +44,7 @@ export default function Hall({
     changeFloor,
     adjust,
     fitAll,
-  } = useLens(view, player, tickMs, assets, shelf);
+  } = useLens(view, player, tickMs, assets, shelf, state.season.id);
   useEffect(() => {
     art ??= loadArt(canvas.current!);
     art.then(setAssets, () => {

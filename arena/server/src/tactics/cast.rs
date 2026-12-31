@@ -17,7 +17,9 @@ impl Session {
         let index = self.enemies.iter().position(|e| e.id == target_id);
         let state = &self.tactics.as_ref().unwrap().actor_states[actor_id];
         let reason = unavailable(self, &actor).or_else(|| {
-            if !actor.appearance.weapon {
+            if skill != SkillId::InkStrike {
+                Some("skill-unavailable")
+            } else if !actor.appearance.weapon {
                 Some("staff-required")
             } else if !chant.is_bound(intent_index, actor_id, target_id, self.tick) {
                 Some("chant-context-mismatch")

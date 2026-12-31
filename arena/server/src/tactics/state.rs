@@ -13,6 +13,8 @@ pub enum ScenarioId {
 #[serde(rename_all = "kebab-case")]
 pub enum SkillId {
     InkStrike,
+    Blink,
+    SlowNet,
 }
 
 /// Private authority state, saved once in the checkpoint. Public views exclude

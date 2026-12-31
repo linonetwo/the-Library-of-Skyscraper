@@ -4,8 +4,9 @@ use super::{
         rules::Outcome,
         world::{Actor, World},
     },
-    INK, Pending,
+    INK, Pending, blink, net,
 };
+use skyscraper_arena_server::{ScriptAction, SkillId};
 use std::collections::BTreeMap;
 
 impl World {
@@ -30,24 +31,63 @@ impl World {
         Ok(())
     }
 
-    fn begin_ink(&mut self, id: &str, target: &str, result: &Outcome) -> Result<(), &'static str> {
+    fn begin_cast(&mut self, id: &str, target: &str, result: &Outcome) -> Result<(), &'static str> {
         let actor = &self.actors[id];
         let tick = self.tick + 1;
         if actor.role != "guard" {
             return Err("staffRequired");
         }
-        if tick + INK.release_delay_ticks > self.season.tick_at(self.season.ends_at) {
+        let ink = &self.teams[&actor.owner].ink;
+        let index = selected_index(actor, &result.intents).unwrap();
+        let ScriptAction::Cast { skill_id, .. } = result.intents[index].action else {
+            unreachable!()
+        };
+        let (ready, cost, delay, recovery) = match skill_id {
+            SkillId::InkStrike => (
+                ink.ready,
+                INK.energy_cost,
+                INK.release_delay_ticks,
+                INK.recovery_ticks,
+            ),
+            SkillId::Blink => (
+                ink.blink.as_ref().ok_or("bookRequired")?.ready,
+                blink::COST,
+                blink::DELAY,
+                // busyUntil is exclusive. The release tick precedes recovery.
+                blink::RECOVERY + 1,
+            ),
+            SkillId::SlowNet => {
+                if self.nets.is_none() || ink.blink.is_none() {
+                    return Err("bookRequired");
+                }
+                (ink.net_ready, net::COST, blink::DELAY, blink::RECOVERY + 1)
+            }
+        };
+        if tick + delay > self.season.tick_at(self.season.ends_at) {
             return Err("seasonEnding");
         }
-        let ink = &self.teams[&actor.owner].ink;
-        if tick < ink.ready {
+        if tick < ready {
             return Err("cooldown");
         }
-        if ink.energy < INK.energy_cost {
+        if ink.energy < cost {
             return Err("energy");
         }
-        self.reach(actor, &self.actors[target])?;
-        let index = selected_index(actor, &result.intents).unwrap();
+        let landing = match skill_id {
+            SkillId::InkStrike => {
+                self.reach(actor, &self.actors[target])?;
+                None
+            }
+            SkillId::Blink => Some(
+                self.landings(actor)
+                    .find(|l| l.id() == target)
+                    .ok_or("surfaceBlocked")?,
+            ),
+            SkillId::SlowNet => Some(
+                self.anchors(actor)
+                    .find(|a| a.id() == target)
+                    .ok_or("surfaceBlocked")?,
+            ),
+        };
         let chant = result
             .chants
             .iter()
@@ -60,15 +100,20 @@ impl World {
             origin: actor.hall_position(),
             start: tick,
             source: chant.skill_source_hash.clone(),
-            failure: chant.failure().map(String::from),
+            failure: chant.failure_for(skill_id).map(String::from),
+            landing,
         };
         let ink = &mut self.teams.get_mut(&actor.owner).unwrap().ink;
         if ink.energy == INK.max_energy {
             ink.regen = tick + INK.regeneration_ticks;
         }
-        ink.energy -= INK.energy_cost;
-        ink.ready = tick + INK.cooldown_ticks;
-        ink.busy = tick + INK.release_delay_ticks + INK.recovery_ticks;
+        ink.energy -= cost;
+        match skill_id {
+            SkillId::InkStrike => ink.ready = tick + INK.cooldown_ticks,
+            SkillId::Blink => ink.blink.as_mut().unwrap().ready = tick + blink::COOLDOWN,
+            SkillId::SlowNet => ink.net_ready = tick + net::COOLDOWN,
+        }
+        ink.busy = tick + delay + recovery;
         ink.pending = Some(cast);
         Ok(())
     }
@@ -82,7 +127,7 @@ impl World {
         for (id, order) in orders {
             if let Order::Cast(target) = order {
                 let result = &scripts[&self.actors[id].owner];
-                if let Err(reason) = self.begin_ink(id, target, result) {
+                if let Err(reason) = self.begin_cast(id, target, result) {
                     blocked.insert(id.clone(), reason);
                 }
             }

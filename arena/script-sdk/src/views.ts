@@ -80,6 +80,18 @@ export interface SquadScriptView {
   readonly actors: readonly ActorScriptView[];
 }
 
+export interface EnemyScriptView {
+  readonly id: string;
+  readonly roomId: string;
+  readonly hp: number;
+  readonly maxHp: number;
+  readonly worldPosition: { readonly x: number; readonly y: number };
+  readonly state: string;
+  readonly pve?: true;
+  /** Movement allowance per mille at the current foot position. */
+  readonly speedMilli?: number;
+}
+
 export interface RoomScriptView {
   readonly id: EntityId;
   readonly pve?: {
@@ -155,16 +167,30 @@ export interface SeasonPages {
 }
 
 /** Team-visible candidates in millimeters. Cast with the id, never coordinates. */
-export type BlinkLanding = Readonly<Point3Milli> & { readonly id: EntityId };
-export interface BlinkView {
+type SpellPoint = Readonly<Point3Milli> & { readonly id: EntityId };
+export type BlinkLanding = SpellPoint;
+export type SlowNetAnchor = SpellPoint;
+/** Visible PvE instance and observed aim point in mm, not a predicted impact. */
+export type BoltTarget = SpellPoint;
+interface PointSpellView {
   readonly known: boolean;
   readonly readyTick: number;
   readonly actorId: EntityId;
+}
+export interface BlinkView extends PointSpellView {
   readonly landings: readonly BlinkLanding[];
+}
+export interface SlowNetView extends PointSpellView {
+  readonly anchors: readonly SlowNetAnchor[];
+}
+export interface FolioBoltView extends PointSpellView {
+  readonly targets: readonly BoltTarget[];
 }
 
 export interface AuthorizedWorldView {
   readonly blink?: BlinkView;
+  readonly slowNet?: SlowNetView;
+  readonly folioBolt?: FolioBoltView;
   readonly pages?: SeasonPages;
   readonly shelf?: ShelfView;
   readonly tactics?: TacticalSnapshot;
@@ -172,7 +198,7 @@ export interface AuthorizedWorldView {
   readonly rooms: readonly RoomScriptView[];
   readonly actors: readonly ActorScriptView[];
   readonly buildings: readonly BuildingScriptView[];
-  readonly enemies?: readonly { readonly id: string; readonly roomId: string; readonly hp: number; readonly maxHp: number; readonly worldPosition: { readonly x: number; readonly y: number }; readonly state: string; readonly pve?: true }[];
+  readonly enemies?: readonly EnemyScriptView[];
   readonly worldMap?: { readonly version: string; readonly links: readonly { readonly from: string; readonly to: string }[]; readonly mobilityEdges?: readonly ReadonlyView<MobilityEdge>[] };
   readonly scenario?: { readonly catalogProgress: number; readonly remainingTicks: number; readonly blockedReason: string | null; readonly counterattackTick: number | null };
   readonly scenarioConfig?: unknown;

@@ -25,6 +25,8 @@ pub enum ChantOp {
     Observe,
     Channel,
     Seal,
+    Pipeline,
+    Decorator,
 }
 impl ChantRecord {
     pub fn is_bound(&self, index: usize, actor: &str, target: &str, tick: u64) -> bool {
@@ -35,9 +37,18 @@ impl ChantRecord {
             && !self.skill_source_hash.is_empty()
     }
     pub fn failure(&self) -> Option<&str> {
+        self.failure_for(super::SkillId::InkStrike)
+    }
+    pub fn failure_for(&self, skill: super::SkillId) -> Option<&str> {
         if let Some(reason) = &self.reason_code {
             return Some(reason);
         }
+        let (middle, end) = match skill {
+            super::SkillId::InkStrike => (ChantOp::Channel, ChantOp::Seal),
+            super::SkillId::Blink | super::SkillId::SlowNet => {
+                (ChantOp::Pipeline, ChantOp::Decorator)
+            }
+        };
         if !matches!(
             self.steps.as_slice(),
             [
@@ -46,14 +57,14 @@ impl ChantRecord {
                     from: None
                 },
                 ChantStep {
-                    op: ChantOp::Channel,
+                    op: second,
                     from: Some(0)
                 },
                 ChantStep {
-                    op: ChantOp::Seal,
+                    op: third,
                     from: Some(1)
                 }
-            ]
+            ] if *second == middle && *third == end
         ) {
             return Some("chant-mismatch");
         }

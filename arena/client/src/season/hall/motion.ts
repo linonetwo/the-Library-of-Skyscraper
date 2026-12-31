@@ -2,6 +2,8 @@ import { clamp, project, type Actor, type HallView } from "./model.ts";
 import { impacts, type Impact } from "./combat.ts";
 import { selectCasts, type Cast } from "./ink/cues.ts";
 import { folds, type Fold } from "./blink/cues.ts";
+import { weave, type Weave } from "./net/cues.ts";
+import { selectBolts, type BoltCue } from "./bolt/cues.ts";
 
 // Pure presentation history: never advance beyond a received pair of samples.
 export type Pose = Actor & {
@@ -10,7 +12,10 @@ export type Pose = Actor & {
 };
 export type Motion = {
   observer?: string;
+  season?: string;
+  bolts: BoltCue[];
   folds: Fold[];
+  weave: Weave;
   casts: Cast[];
   hits: Impact[];
   view: HallView;
@@ -31,8 +36,10 @@ export function advance(
   now: number,
   tickMs: number,
   player?: string,
+  season?: string,
 ): Motion {
-  const previous = prior?.observer === player ? prior : undefined;
+  const previous =
+    prior?.observer === player && prior?.season === season ? prior : undefined;
   if (previous?.view === view) return previous;
   const gap = previous ? view.tick - previous.view.tick : 0;
   const sameHall =
@@ -90,8 +97,11 @@ export function advance(
   return {
     view,
     observer: player,
+    season,
+    bolts: selectBolts(view, previous?.view, previous?.bolts),
     casts,
     folds: folds(view, previous?.view, previous?.folds),
+    weave: weave(view, previous?.view, previous?.weave),
     hits: impacts(previous?.view, view, now, player, casts),
     // Revalidate visibility on a refreshed snapshot but don't restart a
     // phase when the same server tick is delivered twice.

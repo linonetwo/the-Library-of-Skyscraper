@@ -69,19 +69,39 @@ fn owner<'a>(world: &'a World, headers: &HeaderMap) -> Result<&'a str, Error> {
         .ok_or_else(|| error(StatusCode::UNAUTHORIZED, "请恢复本赛季席位"))
 }
 
+// One sample per response, outside table locks. A listing is not a reservation.
+async fn admissions_paused(hub: &Hub) -> bool {
+    let disk = hub.disk.clone();
+    tokio::task::spawn_blocking(move || disk.admissions_paused())
+        .await
+        .unwrap_or(true)
+}
+
 async fn list(State(hub): State<Hub>) -> Json<Value> {
+    let paused = admissions_paused(&hub).await;
     let time = now();
     let mut seasons = Vec::new();
     for table in hub.list().await {
         let game = table.game.read().await;
-        let admission = table.ops.lock().unwrap().admission(&game.world, time);
+        let admission = table
+            .ops
+            .lock()
+            .unwrap()
+            .admission(&game.world, time, paused);
         let mut summary = game.world.summary();
+        if paused {
+            summary["admissionPaused"] = json!(true);
+        }
         summary["admission"] = json!(admission);
         summary["reason"] = json!(admission.reason());
         summary["locksAt"] = json!(game.world.season.locks_at());
         seasons.push(summary);
     }
-    let mut list = json!({"now":time, "nextOpen":hub.schedule.current(time).opens_at+hub.schedule.interval, "seasons":seasons});
+    let mut list = json!({"now":time, "seasons":seasons});
+    // The gateway ignores absent opening times but rejects non-numeric values.
+    if !paused {
+        list["nextOpen"] = json!(hub.schedule.current(time).opens_at + hub.schedule.interval);
+    }
     if matches!(hub.identity, Identity::Edge { .. }) {
         list["joinMode"] = json!("edge");
     }
@@ -89,6 +109,7 @@ async fn list(State(hub): State<Hub>) -> Json<Value> {
 }
 
 async fn metrics(State(hub): State<Hub>) -> String {
+    let paused = admissions_paused(&hub).await;
     let time = now();
     let (stalls, handoffs) = hub.workers.transport_counts();
     let mut body = format!(
@@ -100,7 +121,7 @@ async fn metrics(State(hub): State<Hub>) -> String {
             .ops
             .lock()
             .unwrap()
-            .metrics(&game.world, time, &mut body);
+            .metrics(&game.world, time, paused, &mut body);
     }
     body
 }
@@ -325,7 +346,14 @@ async fn mutate(
         if time >= game.world.season.ends_at || game.world.phase() == Phase::Settled {
             return Err(error(StatusCode::CONFLICT, "本场已结算"));
         }
-        let admission = table.ops.lock().unwrap().admission(&game.world, time);
+        // Re-read under the writer, after ticket deduplication. Never gate
+        // edits, replays or existing seats on an operator's admission switch.
+        let paused = matches!(update, Change::Join(_)) && hub.disk.admissions_paused();
+        let admission = table
+            .ops
+            .lock()
+            .unwrap()
+            .admission(&game.world, time, paused);
         if admission == Admission::Recovering {
             return Err(error(
                 StatusCode::SERVICE_UNAVAILABLE,

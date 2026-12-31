@@ -28,6 +28,19 @@ impl Game {
 }
 
 impl Disk {
+    // Operator-owned, outside snapshots and journals. Only a missing entry
+    // opens the gate; never follow a link or read the marker's contents.
+    pub(super) fn admissions_paused(&self) -> bool {
+        match fs::symlink_metadata(self.root.join("admission.paused")) {
+            Ok(_) => true,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => false,
+            Err(e) => {
+                eprintln!("season admission marker: {e}");
+                true
+            }
+        }
+    }
+
     pub fn open(root: PathBuf) -> io::Result<Self> {
         fs::create_dir_all(&root)?;
         let lock = File::create(root.join("writer.lock"))?;

@@ -76,8 +76,31 @@
   gap: 10px;
 }
 .sh-sheet-title {
+  position: sticky;
+  top: 0;
+  background: #102129;
+  z-index: 1;
+  flex-wrap: wrap;
   padding-bottom: 5px;
   border-bottom: var(--rim);
+}
+.sh-blink > summary {
+  cursor: pointer;
+  color: #98e2cd;
+  padding: 10px 0;
+  min-height: 44px;
+}
+.sh-blink > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  overflow-wrap: anywhere;
+  padding-bottom: 12px;
+  border-bottom: var(--rim);
+}
+.sh-blink .sh-sample button {
+  float: none;
+  width: 100%;
 }
 .sh-sheet-title strong {
   font-size: 18px;
