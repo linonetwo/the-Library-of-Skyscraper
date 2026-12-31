@@ -156,6 +156,45 @@ fn blink_binds_only_registered_landings_and_local_products() {
 }
 
 #[test]
+fn point_spells_cannot_exchange_observations_or_target_lists() {
+    let code = r#"var __arenaRule = {
+      decide(ctx) {
+        const cast = {type:'cast', actorId:'guard', priority:1};
+        ctx.world.slowNet.anchors.push({id:'hall-step:1', x:1, y:2, z:0});
+        return {intents:[
+          {...cast, skillId:'blink', targetId:'hall-step:1'},
+          {...cast, skillId:'slow-net', targetId:'net:0'},
+          {...cast, skillId:'slow-net', targetId:'hall-step:1'},
+          {...cast, skillId:'blink', targetId:'net:0'}
+        ]};
+      },
+      chantBlink(_, api) {
+        globalThis.saved = api.observe();
+        api.decorator(api.pipeline(saved));
+      },
+      chantSlowNet(_, api) {
+        api.observe();
+        api.decorator(api.pipeline(saved));
+      }
+    };"#;
+    let rows = execute(&[json!({"bundle":{"sourceHash":"mixed","code":code},
+        "context":{"tick":33,"world":{
+            "blink":{"actorId":"guard","landings":[{"id":"hall-step:1","x":1,"y":2,"z":0}]},
+            "slowNet":{"actorId":"guard","anchors":[{"id":"net:0","x":1,"y":2,"z":0}]}
+        }}
+    })]);
+    let chants = rows[0]["chants"].as_array().unwrap();
+    assert_eq!(chants.len(), 4);
+    assert!(chants[0].get("reasonCode").is_none());
+    assert_eq!(chants[1]["steps"][1], json!({"op":"pipeline"}));
+    for chant in &chants[1..] {
+        assert_eq!(chant["reasonCode"], "chant-mismatch");
+    }
+    assert_eq!(chants[2]["steps"], json!([]));
+    assert_eq!(chants[3]["steps"], json!([]));
+}
+
+#[test]
 fn compiled_project_fixtures_use_the_same_worker_abi() {
     let fixture: Value = serde_json::from_str(include_str!("fixtures/chant-mixed.json")).unwrap();
     let fixtures = fixture["fixtures"].as_array().unwrap();

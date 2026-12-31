@@ -1,4 +1,4 @@
-import type { BlinkLanding } from './views.ts';
+import type { BlinkLanding, SlowNetAnchor } from './views.ts';
 
 declare const observationHandle: unique symbol;
 declare const channelHandle: unique symbol;
@@ -17,11 +17,18 @@ export interface ChantApi {
 export type ChantInkStrike = (input: ChantInput, api: ChantApi) => void;
 
 declare const pipelineHandle: unique symbol;
+interface PointChantApi<Observation, Route> {
+  observe(): Observation;
+  pipeline(observation: Observation): Route;
+  decorator(route: Route): void;
+}
+
 export type BlinkObservation = BlinkLanding & { readonly [observationHandle]: 'blink' };
 export interface BlinkRoute { readonly [pipelineHandle]: true }
-export interface BlinkChantApi {
-  observe(): BlinkObservation;
-  pipeline(observation: BlinkObservation): BlinkRoute;
-  decorator(route: BlinkRoute): void;
-}
+export interface BlinkChantApi extends PointChantApi<BlinkObservation, BlinkRoute> {}
 export type ChantBlink = (input: ChantInput, api: BlinkChantApi) => void;
+
+export type SlowNetObservation = SlowNetAnchor & { readonly [observationHandle]: 'slow-net' };
+export interface SlowNetRoute { readonly [pipelineHandle]: 'slow-net' }
+export type SlowNetChantApi = PointChantApi<SlowNetObservation, SlowNetRoute>;
+export type ChantSlowNet = (input: ChantInput, api: SlowNetChantApi) => void;
