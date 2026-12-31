@@ -3,6 +3,9 @@
 //! with zero radius and feet on a continuous surface. No pathfinding or fog.
 use crate::Point3Milli;
 
+mod contacts;
+pub use contacts::{Contact, ContactKind, Fraction, box_entry, first_contact};
+mod sweep;
 #[cfg(test)]
 mod tests;
 
@@ -72,7 +75,8 @@ pub enum Block {
     Unsupported,
 }
 
-fn inside(p: Point3Milli) -> bool {
+/// Room bounds only; being inside does not imply line of sight or support.
+pub fn inside(p: Point3Milli) -> bool {
     (0..WIDTH).contains(&p.x) && (0..DEPTH).contains(&p.y) && (0..HEIGHT).contains(&p.z)
 }
 
@@ -184,65 +188,5 @@ pub fn trace(a: Point3Milli, b: Point3Milli, channel: Channel) -> Result<(), Blo
     if !inside(a) || !inside(b) {
         return Err(Block::Outside);
     }
-    // Inside this convex slice neither stairs nor the shaft can intersect a
-    // same-storey ray. Keep the slab's lower boundary on the exact path.
-    // Walking still needs a support check, including over the open well.
-    let open = |p: Point3Milli| {
-        (STAIRS[0].x[1]..CASING.x[0]).contains(&p.x) && p.z % STOREY < STOREY - THICKNESS
-    };
-    if channel != Channel::Walk && a.z / STOREY == b.z / STOREY && open(a) && open(b) {
-        return Ok(());
-    }
-    let (dx, dy, dz) = (b.x - a.x, b.y - a.y, b.z - a.z);
-    // Slats run east-west. Looking up towards +Y (or back along the
-    // same ray), admit slopes 1/10 <= dy/dz <= 1/3.
-    let through_louvers = dy * dz > 0 && 10 * dy.abs() >= dz.abs() && 3 * dy.abs() <= dz.abs();
-    let mut cuts = vec![(0i64, 1i64), (1, 1)];
-    // Insert t where a linear expression changes sign. All denominators
-    // are positive and <= 60,000 because both endpoints are in the room.
-    let mut cut = |start: i64, delta: i64| {
-        let n = -start * delta.signum();
-        if n > 0 && n < delta.abs() {
-            cuts.push((n, delta.abs()));
-        }
-    };
-    for r in [WELL, BRIDGE, STAIRS[0], STAIRS[1], VENT, CASING] {
-        for x in r.x {
-            cut(a.x - x, dx);
-        }
-        for y in r.y {
-            cut(a.y - y, dy);
-        }
-    }
-    let body = if channel == Channel::Walk { BODY } else { 0 };
-    cut(a.z + body - HEIGHT, dz);
-    for level in 0..=2 {
-        let base = level * STOREY;
-        for offset in [0, THICKNESS + body] {
-            cut(a.z + offset - base, dz);
-            if let Some(stair) = STAIRS.get(level as usize) {
-                cut(2 * (a.z + offset - base) - (a.y - stair.y[0]), 2 * dz - dy);
-            }
-        }
-    }
-    cuts.sort_unstable_by(|&(n, d), &(m, e)| (n * e).cmp(&(m * d)));
-    cuts.dedup_by(|a, b| a.0 * b.1 == b.0 * a.1);
-    let check = |(n, d): (i64, i64)| {
-        Sample {
-            x: a.x * d + dx * n,
-            y: a.y * d + dy * n,
-            z: a.z * d + dz * n,
-            d,
-        }
-        .check(channel, through_louvers)
-        .map(|_| ())
-    };
-    // Between consecutive cuts every predicate is constant. Test the exact
-    // boundary and one interior point (the mediant), never a fixed ray step.
-    for pair in cuts.windows(2) {
-        let [(n, d), (m, e)] = [pair[0], pair[1]];
-        check((n, d))?;
-        check((n + m, d + e))?;
-    }
-    check((1, 1))
+    sweep::scan(a, b, channel, Fraction::ONE).map_err(|(_, block)| block)
 }

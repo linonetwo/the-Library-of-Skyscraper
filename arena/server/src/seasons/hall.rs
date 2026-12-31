@@ -9,6 +9,7 @@ use std::{io, sync::Arc};
 
 mod cache;
 pub(super) use cache::Cache;
+mod contact;
 mod cover;
 mod furnishing;
 pub(super) mod impacts;
