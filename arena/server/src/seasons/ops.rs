@@ -40,6 +40,11 @@ impl Admission {
 }
 
 impl Operations {
+    #[cfg(test)]
+    pub(super) fn script_millis(&self) -> u64 {
+        self.script_ms
+    }
+
     pub fn turn(
         &mut self,
         world: &World,
