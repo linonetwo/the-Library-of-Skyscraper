@@ -52,3 +52,31 @@ test("prefer base distance, then actor distance; gather in place and deliver eve
   assert.equal(order(here, 5, rooms).roomId, base.id);
   assert.equal(order(base, 5, rooms).type, "deliver");
 });
+
+function crew(left, members) {
+  const near = room(1, 4, left), far = room(3, 4, 40);
+  const actors = members.map(([q, cargo], i) => ({
+    id: String(i), roomId: room(q).id, cargo, cargoCapacity: 10, hp: 100,
+  }));
+  const { intents } = decide({
+    player: { home: base.id, plan: { target: near.id } },
+    squad: { actors }, world: { rooms: [base, near, far] },
+  });
+  assert.equal(near.resources, left);
+  return actors.map(a => {
+    const intent = intents.find(o => o.actorId === a.id);
+    return intent.roomId ?? intent.type;
+  });
+}
+
+test("last unit goes to one local worker before incoming teammates reserve a slot", () => {
+  assert.deepEqual(crew(1, [[0,0], [1,0], [1,0]]), [room(3).id, "gather", room(3).id]);
+  assert.deepEqual(crew(3, [[1,9], [1,0], [0,1]]), [base.id, "gather", "deliver"]);
+});
+
+test("reserve up to five per arrival, allowing a partial final load", () => {
+  const incoming = [[0,0], [0,0], [0,0]];
+  assert.deepEqual(crew(5, incoming), [room(1).id, room(3).id, room(3).id]);
+  assert.deepEqual(crew(6, incoming), [room(1).id, room(1).id, room(3).id]);
+  assert.deepEqual(crew(3, [[1,9], [1,8], [0,0]]), ["gather", "gather", room(3).id]);
+});

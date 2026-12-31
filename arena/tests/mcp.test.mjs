@@ -3,27 +3,9 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { Client } from '../tools/node_modules/@modelcontextprotocol/sdk/dist/esm/client/index.js';
-import { StdioClientTransport } from '../tools/node_modules/@modelcontextprotocol/sdk/dist/esm/client/stdio.js';
+import { call, connect } from './mcp-client.mjs';
+export { call, connect };
 
-export async function connect(baseURL) {
-  const client = new Client({ name: 'arena-test', version: '1.0.0' });
-  const transport = new StdioClientTransport({
-    command: process.execPath,
-    args: [fileURLToPath(new URL('../tools/server.mjs', import.meta.url))],
-    env: { ...process.env, ARENA_BASE_URL: baseURL },
-    stderr: 'pipe',
-  });
-  let stderr = '';
-  transport.stderr?.on('data', data => { stderr += data; });
-  await client.connect(transport);
-  return { client, transport, stderr: () => stderr };
-}
-export async function call(client, name, args) {
-  const response = await client.callTool({ name, arguments: args });
-  assert.notEqual(response.isError, true, response.content?.[0]?.text);
-  return JSON.parse(response.content[0].text);
-}
 test('official MCP initialize, tools/list, tools/call and private credentials', async t => {
   const requests = [];
   const authority = createServer(async (req, res) => {
@@ -50,9 +32,11 @@ test('official MCP initialize, tools/list, tools/call and private credentials', 
     'Replay.getEvents', 'Replay.export',
     'Page.open', 'Page.getState', 'Page.captureScreenshot', 'Page.close', 'Input.action',
     'Season.list', 'Season.join', 'Season.state', 'Season.plan', 'Season.publish', 'Season.source',
+    'Season.versions', 'Season.version', 'Season.rollback', 'Season.timeline', 'Season.report',
   ].sort());
   for (const tool of tools.tools.filter(tool => tool.name.startsWith('Season.'))) {
-    const readOnly = ['Season.list', 'Season.state', 'Season.source'].includes(tool.name);
+    const readOnly = ['Season.list', 'Season.state', 'Season.source', 'Season.versions', 'Season.version',
+      'Season.timeline', 'Season.report'].includes(tool.name);
     assert.equal(tool.annotations.readOnlyHint, readOnly, tool.name);
     assert.equal(tool.annotations.destructiveHint, !readOnly, tool.name);
   }

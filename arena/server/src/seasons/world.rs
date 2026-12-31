@@ -5,7 +5,7 @@ use super::{
     timeline::Timeline,
 };
 use serde::{Deserialize, Serialize};
-use skyscraper_arena_server::PublishedScript;
+use skyscraper_arena_server::{PublishedScript, ScriptVersionMetadata};
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -69,6 +69,8 @@ pub struct Team {
     pub actors: [String; 3],
     pub events: VecDeque<Event>,
     pub program: Option<Program>,
+    #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
+    pub versions: VecDeque<ScriptVersionMetadata>,
     pub report: Report,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub splits: Vec<super::archive::Split>,
@@ -191,6 +193,7 @@ impl World {
             actors,
             events: VecDeque::new(),
             program: None,
+            versions: VecDeque::new(),
             report: Report::default(),
             splits: Vec::new(),
             publication: AtomicU64::new(0),
