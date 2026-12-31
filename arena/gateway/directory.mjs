@@ -1,4 +1,5 @@
 const timeout = 1500;
+class DirectoryError extends Error {}
 
 export function shardFor(id) {
   const found = /^(?:official|short|test)-(?:([0-9]+)-)?[0-9]+$/.exec(id);
@@ -10,16 +11,34 @@ export async function listing(shard, base, joinMode) {
     signal: AbortSignal.timeout(timeout),
     redirect: "error",
   });
-  if (!response.ok) throw Error(`directory ${response.status}`);
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new DirectoryError("http");
+  }
   const entry = await response.json();
-  if (entry.joinMode !== joinMode) throw Error("join mode mismatch");
-  if (entry.seasons.some(s => shardFor(s.id) !== shard)) throw Error("shard mismatch");
+  if (!Array.isArray(entry?.seasons)) throw new DirectoryError("format");
+  if (entry.joinMode !== joinMode) throw new DirectoryError("mode");
+  if (entry.seasons.some(s => shardFor(s?.id) !== shard)) throw new DirectoryError("shard");
   return entry;
 }
 
-export async function directory(nodes, joinMode) {
-  const results = await Promise.allSettled([...nodes].map(([shard, base]) => listing(shard, base, joinMode)));
-  const up = results.flatMap(r => r.status === "fulfilled" ? [r.value] : []);
+async function probe([shard, base], joinMode) {
+  const start = performance.now();
+  let entry, reason;
+  try {
+    entry = await listing(shard, base, joinMode);
+  } catch (error) {
+    reason = error instanceof DirectoryError ? error.message :
+      error.name === "TimeoutError" ? "timeout" :
+      error instanceof SyntaxError ? "format" : "connection";
+  }
+  return { shard, entry, reason, ms: Math.round(performance.now() - start) };
+}
+
+export async function directory(nodes, joinMode, observe) {
+  const results = await Promise.all([...nodes].map(node => probe(node, joinMode)));
+  observe?.(results);
+  const up = results.flatMap(r => r.entry ? [r.entry] : []);
   const seasons = up.flatMap(node => node.seasons);
   seasons.sort((a,b) => b.opensAt - a.opensAt ||
     (b.admission === "open") - (a.admission === "open") ||

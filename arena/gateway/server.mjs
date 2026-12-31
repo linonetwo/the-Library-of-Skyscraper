@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { Readable } from "node:stream";
 import { directory, listing, shardFor } from "./directory.mjs";
 import { identityFromEnv, joinSigner } from "./identity.mjs";
+import { attachMetrics } from "./metrics.mjs";
 
 const root = "/api/seasons";
 
@@ -31,17 +32,23 @@ async function forward(req, res, url, target, assertion) {
   Readable.fromWeb(response.body).on("error", () => res.destroy()).pipe(res);
 }
 
-export function gateway(nodes, identity) {
+export function gateway(nodes, identity, metrics) {
+  if (metrics && [...nodes.keys()].some(id => !/^\d+$/.test(id))) throw Error("invalid shard id");
   const sign = identity && joinSigner(identity);
   const joinMode = sign ? "edge" : undefined;
   let pending;
+  // Share an in-flight scan, but never serve a cached result to players.
+  const observe = metrics && attachMetrics(metrics, refresh);
+  function refresh() {
+    pending ??= directory(nodes, joinMode, observe).finally(() => { pending = null; });
+    return pending;
+  }
   return createServer(async (req, res) => {
     res.setHeader("cache-control", "no-store");
     const url = new URL(req.url, "http://local");
     if (url.pathname === "/healthz") return answer(res, 200, { ok: true });
     if (req.method === "GET" && [root, "/readyz"].includes(url.pathname)) {
-      pending ??= directory(nodes, joinMode).finally(() => { pending = null; });
-      const report = await pending;
+      const report = await refresh();
       return answer(res, report.shards.available ? 200 : 503,
         url.pathname === root ? report : report.shards);
     }
@@ -72,6 +79,16 @@ export function gateway(nodes, identity) {
 
 if (import.meta.main) {
   const nodes = new Map(Object.entries(JSON.parse(process.env.ARENA_SEASON_NODES)));
-  gateway(nodes, identityFromEnv(process.env)).listen(Number(process.env.ARENA_GATEWAY_PORT ?? 8798),
+  const port = process.env.ARENA_GATEWAY_METRICS_PORT;
+  if (port !== undefined && (!/^\d+$/.test(port) || +port < 1 || +port > 65535)) {
+    throw Error("invalid ARENA_GATEWAY_METRICS_PORT");
+  }
+  const metrics = port === undefined ? undefined : createServer();
+  gateway(nodes, identityFromEnv(process.env), metrics).listen(Number(process.env.ARENA_GATEWAY_PORT ?? 8798),
     process.env.ARENA_GATEWAY_BIND ?? "127.0.0.1");
+  if (metrics) {
+    // A scrape listener failure must not take the game API out of service.
+    metrics.on("error", err => console.error(JSON.stringify({ event: "metrics", code: err.code })));
+    metrics.listen(Number(port), "127.0.0.1");
+  }
 }

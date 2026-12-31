@@ -23,7 +23,28 @@ ARENA_SEASON_NODES='{"1":"http://127.0.0.1:8811","2":"http://127.0.0.1:8812"}' n
 * 新增分片增加并行场次数。单场容量、重启恢复与地图内部分区是独立问题。
 
 `ARENA_TEST_AUTHORITY=/绝对路径/skyscraper-arena-server node --test cluster.test.mjs`
-启动两个临时进程，测试席位隔离、单侧中断、另一场换策和原场重新接入。
+启动两个临时进程，测试席位隔离、单侧中断、写入去向和原端口原卷恢复。
+期间只轮询指标来测失联与恢复耗时，约需 20 秒。无需二进制的测试：
+`node --test ../tests/gateway-metrics.test.mjs`。
+
+## 分片观测（可选）
+
+在启动网关的命令前加 `ARENA_GATEWAY_METRICS_PORT=8799`。默认关闭；开启后仅在
+`127.0.0.1:8799/metrics` 响应 GET。使用本机采集器，不通过游戏入口代理。
+按每个网关实例配置 `job_name: arena-gateway`、唯一 `instance`、10 秒抓取周期，
+加载 `../season-alerts.yml`。取消端口配置并重启即可关闭，记得同步移除抓取目标。
+可在本目录离线执行 `promtool check rules ../season-alerts.yml` 和
+`promtool test rules ../tests/gateway-alerts.test.yml`，核对告警时窗、实例隔离和恢复。
+
+* `arena_gateway_shard_available{shard="1"} 0` 表示该网关无法发现 1 号分片。
+  `/readyz` 只要还有节点就返回 200。连续 30 秒单片不可用告警，全灭 10 秒升级。
+  查该实例 stderr 的 `shard` 事件：`connection`、`timeout`、`http`、`format`、
+  `mode`、`shard` 或 `recovered`。`ms` 是单次目录请求耗时，不是停机时长。
+* `arena_gateway_directory_timestamp_seconds` 是最近一轮完成时间（Unix 秒）。
+  指标抓取可复用 10 秒内的结果，否则主动并发读取各节点；与公开目录合并在途请求。
+  公开目录和就绪检查不使用缓存。抓取失败或样本过期看观测中断告警，不能视为恢复。
+* 目录可见不代表原场已追拍。保持原编号、原卷单写，不重试到其他节点。
+  按 `../season-operations.md` 核对 `arena_season_ready` 和原席重连。
 
 ## 正式席位（可选，需支持 #312 的节点）
 
