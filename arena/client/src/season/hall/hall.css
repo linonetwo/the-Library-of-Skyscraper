@@ -76,6 +76,14 @@
 .sh-title button {
   border-right: var(--rim);
 }
+.sc .sh-dialog .sh-bar button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.sc .sh-title small {
+  font-size: 13px;
+  color: #d4e3db;
+}
 .sh-levels {
   right: 16px;
   top: var(--top);
@@ -101,7 +109,7 @@
   transform: translateX(-50%);
   white-space: nowrap;
 }
-.sh-dock button:first-child {
+.sc .sh-dialog .sh-dock button:first-child {
   min-width: 136px;
   text-align: left;
 }

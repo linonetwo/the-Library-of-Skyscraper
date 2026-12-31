@@ -199,7 +199,7 @@ export function useLens(
   function pick(p: XY) {
     const current = display.current ?? { focus, actors: v.actors };
     const eye = project(current.focus);
-    const sizes = bodySizes(current.actors);
+    const sizes = bodySizes(current.actors, following?.id);
     const hit = current.actors
       .filter(
         (a) =>
