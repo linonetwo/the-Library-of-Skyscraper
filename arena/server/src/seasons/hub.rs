@@ -72,7 +72,7 @@ impl Hub {
         schedule: Schedule,
         shutdown: watch::Receiver<bool>,
     ) -> io::Result<Self> {
-        let disk = Disk::open(directory.join("seasons").join(schedule.name))?;
+        let disk = Disk::open(directory.join("seasons").join(schedule.namespace()))?;
         let hub = Self {
             layout: Arc::new(super::hall::Layout::configured()?),
             tables: Default::default(),
