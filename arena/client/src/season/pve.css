@@ -1,0 +1,39 @@
+.sc-room .sc-pve-hint {
+  color: #ffcb72;
+  margin-right: 3px;
+}
+.sc .sc-room .sc-pve-badge {
+  display: flex;
+  gap: 4px;
+  border-color: #ffcc80;
+  color: #fff1c6;
+  background: #8c3019;
+  font-variant-numeric: tabular-nums;
+}
+.sc .sc-pve-badge[data-pve="guard"] {
+  background: #641e37;
+  border-color: #ff9876;
+}
+.sc .overview .sc-pve-badge {
+  font-size: 19px;
+  height: 28px;
+  padding-inline: 9px;
+}
+.sc-sheet .sc-pve {
+  gap: 6px;
+  border-left: 2px solid var(--gold);
+  padding-left: 8px;
+  line-height: 1.5;
+}
+.sc-sheet .sc-pve:not([data-pve="risk"]) {
+  border-color: #ff9974;
+  background: #b6462b26;
+}
+.sc-sheet .sc-row.sc-pve button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.sc-pve span {
+  flex: 1;
+  text-wrap: balance;
+}

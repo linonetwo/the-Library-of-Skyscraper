@@ -36,6 +36,8 @@ import {
   type Rollback,
 } from "./api";
 import { Board } from "./Map";
+import { PveNotice } from "./PveNotice";
+import { isPveGuard } from "./pve";
 import { Assignments } from "./duties/Assignments";
 import { TaskQueue } from "./tasks/TaskQueue";
 import { Editor } from "./Editor";
@@ -50,7 +52,7 @@ import "./season.css";
 import "./reports/objectives.css";
 
 type Panel =
-  "plan" | "duties" | "tasks" | "rank" | "events" | "code" | "research" | null;
+  "plan" | "duties" | "tasks" | "rank" | "events" | "code" | "escort" | "research" | null;
 function Battle({
   seat,
   leave,
@@ -62,6 +64,7 @@ function Battle({
   const [offline, setOffline] = useState("");
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
+  const sheet = panel === "escort" ? "code" : panel;
   const [reportTab, setReportTab] = useState<ReportTab>("事件");
   const [target, setTarget] = useState<string | null>(null);
   const [preset, setPreset] = useState<Plan["preset"]>("gather");
@@ -184,7 +187,7 @@ function Battle({
         state={state}
         selected={panel === "plan" || panel === "duties" ? room : undefined}
         onSelect={(r) => {
-          if (busy || panel === "code") return;
+          if (busy || sheet === "code") return;
           if (panel === "duties") setTarget(r.id);
           else show("plan", r.id);
         }}
@@ -284,8 +287,8 @@ function Battle({
           规则
         </button>
       </footer>
-      {panel && (
-        <section className={`sc-sheet ${panel}`}>
+      {sheet && (
+        <section className={`sc-sheet ${sheet}`}>
           <div className="sc-row">
             <h2>
               {
@@ -299,7 +302,7 @@ function Battle({
                   rank: "赛季排行",
                   research: "科技研究",
                   code: "规则编辑",
-                }[panel]
+                }[sheet]
               }
             </h2>
             <button
@@ -345,8 +348,9 @@ function Battle({
                 <b>{s.score}</b>
               </p>
             ))}
-          {panel === "code" && (
+          {sheet === "code" && (
             <Editor
+              startEscort={panel === "escort"}
               seat={seat}
               tasksEnabled={!!state.tasks}
               actors={squad}
@@ -379,6 +383,19 @@ function Battle({
           )}
           {panel === "plan" && (
             <>
+              {room && (
+                <PveNotice
+                  room={room}
+                  state={state}
+                  disabled={busy || settled}
+                  escort={() => show("escort")}
+                  avoid={(next) => {
+                    setTarget(next.id);
+                    setPreset("gather");
+                    setReceipt("");
+                  }}
+                />
+              )}
               <div className={state.tasks ? "sp-actions" : "sq-legacy"}>
                 <button
                   className="sd-entry"
@@ -408,7 +425,7 @@ function Battle({
                     <span>防御塔 {room.tower}/100</span>
                   </p>
                   {actors
-                    .filter((a) => a.roomId === room.id)
+                    .filter((a) => a.roomId === room.id && !isPveGuard(a))
                     .map((a) => (
                       <p key={a.id} className="sc-member">
                         {a.role === "guard" ? (

@@ -29,7 +29,11 @@ function restore(key: string, base: Project): Project | undefined {
   }
 }
 
-export function useProject(seat: Seat, initial: Project, scope?: "team") {
+export function useProject(
+  seat: Seat,
+  initial: Project,
+  scope?: "team" | "escort",
+) {
   const seatKey = `arena.season.draft:${seat.seasonId}:${seat.playerId}`;
   const key = scope ? `${seatKey}:${scope}` : seatKey;
   const [current, setCurrent] = useState(initial);
