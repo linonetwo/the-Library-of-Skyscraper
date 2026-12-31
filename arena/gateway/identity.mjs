@@ -22,17 +22,20 @@ export function identityFromEnv({ ARENA_GATEWAY_AUTH_URL: url, ARENA_SEASON_EDGE
   };
 }
 
-export function seasonSigner({ resolveSubject, edgeKey }) {
+// Keep the original two-argument join call. Only the gateway selects the
+// settlement domain; the client cannot supply an operation or a subject.
+export function joinSigner({ resolveSubject, edgeKey }) {
   const key = Buffer.from(edgeKey ?? "", "base64url");
   if (typeof resolveSubject !== "function" || key.length !== 32 ||
       key.toString("base64url") !== edgeKey || !key.some(Boolean)) {
     throw Error("edge admission needs a subject resolver and a 32-byte base64url signing key");
   }
-  return async (req, season, operation) => {
+  return async (req, season, operation = "join") => {
     const subject = await resolveSubject(req);
     if (typeof subject !== "string" || !/^[a-zA-Z0-9._:@-]{1,128}$/.test(subject)) return null;
     const timestamp = String(Math.floor(Date.now() / 1000));
-    const payload = [`arena-season-${operation}-v1`, req.method, `/api/seasons/${season}/${operation}`, timestamp, subject].join("\n");
+    const method = operation === "join" ? "POST" : req.method;
+    const payload = [`arena-season-${operation}-v1`, method, `/api/seasons/${season}/${operation}`, timestamp, subject].join("\n");
     return {
       "x-arena-account": subject,
       "x-arena-timestamp": timestamp,

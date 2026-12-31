@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
 import { directory, listing, shardFor } from "./directory.mjs";
-import { identityFromEnv, seasonSigner } from "./identity.mjs";
+import { identityFromEnv, joinSigner } from "./identity.mjs";
 
 const root = "/api/seasons";
 
@@ -32,7 +32,7 @@ async function forward(req, res, url, target, assertion) {
 }
 
 export function gateway(nodes, identity) {
-  const sign = identity && seasonSigner(identity);
+  const sign = identity && joinSigner(identity);
   const joinMode = sign ? "edge" : undefined;
   let pending;
   return createServer(async (req, res) => {
