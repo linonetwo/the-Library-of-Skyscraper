@@ -87,3 +87,28 @@
 .sr-archive {
   grid-template-columns: minmax(0, 1fr);
 }
+.sr-proof {
+  padding: 8px 10px;
+  background: #091d2466;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sr-proof form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.sr-proof input {
+  min-width: 0;
+  min-height: 44px;
+  background: #091d24;
+  color: var(--paper);
+  padding: 6px;
+  font-size: 16px;
+  border: var(--rim);
+}
+.sr-proof code {
+  display: block;
+  font-size: 12px;
+  user-select: all;
+}

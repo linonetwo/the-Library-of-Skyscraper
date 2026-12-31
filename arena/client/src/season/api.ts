@@ -57,6 +57,7 @@ export function joinRestriction(s: Season, now: number) {
   return s.reason ? "暂停加入" : null;
 }
 export type Directory = {
+  joinMode?: "edge";
   now: number;
   nextOpen: number | null;
   seasons: Season[];

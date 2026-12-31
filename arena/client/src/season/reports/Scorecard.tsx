@@ -3,6 +3,7 @@ import { phases, RequestError, type Seat, type State } from "../api";
 import { useSeasonRead } from "../useSeasonRead";
 import { phaseScores, ruleName, type Report } from "./score";
 import { Goals } from "./Goals";
+import { SeatReceipt } from "./Receipt";
 import { PointsLine, ScoreSources } from "./ScoreSources";
 
 export function Stats({
@@ -61,6 +62,7 @@ export function Scorecard({ seat, live }: { seat: Seat; live?: State }) {
           </button>
         )}
       </div>
+      {season.phase === "settled" && <SeatReceipt seat={seat} />}
       {!!snapshot.objectives?.length && (
         <Goals
           goals={snapshot.objectives}
