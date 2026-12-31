@@ -86,20 +86,25 @@ impl World {
     }
 
     pub(in crate::seasons::spells) fn weave(&self, cast: &Pending, center: Point) -> Field {
-        let polygon = RAYS
-            .map(|dir| {
-                let (mut near, mut far) = (0, RADIUS + 1);
-                while far - near > 1 {
-                    let d = (near + far) / 2;
-                    if self.linked(cast.room, center, along(center, dir, d)) {
-                        near = d
-                    } else {
-                        far = d
-                    }
+        let rim = RAYS.map(|dir| {
+            let (mut near, mut far) = (0, RADIUS + 1);
+            while far - near > 1 {
+                let d = (near + far) / 2;
+                if self.linked(cast.room, center, along(center, dir, d)) {
+                    near = d
+                } else {
+                    far = d
                 }
-                along(center, dir, near)
-            })
-            .to_vec();
+            }
+            along(center, dir, near)
+        });
+        let mut polygon = Vec::with_capacity(rim.len());
+        for (&u, &v) in rim.iter().zip(rim.iter().cycle().skip(1)) {
+            polygon.push(u);
+            if !self.linked(cast.room, u, v) {
+                polygon.push(self.inset(cast.room, center, u, v));
+            }
+        }
         Field {
             id: format!("{}:{}:{}:{}", cast.start, center.x, center.y, center.z),
             room: cast.room,
@@ -107,5 +112,22 @@ impl World {
             start: cast.release_tick(),
             polygon,
         }
+    }
+
+    // Two spokes may straddle a concave corner. Pull the midpoint inward
+    // until both new edges also have continuous floor under them.
+    fn inset(&self, room: Hex, c: Point, u: Point, v: Point) -> Point {
+        let dir = ((u.x + v.x) / 2 - c.x, (u.y + v.y) / 2 - c.y);
+        let (mut lo, mut hi) = (0, 1000);
+        while hi - lo > 1 {
+            let r = (lo + hi) / 2;
+            let p = along(c, dir, r);
+            if [c, u, v].into_iter().all(|a| self.linked(room, a, p)) {
+                lo = r
+            } else {
+                hi = r
+            }
+        }
+        along(c, dir, lo)
     }
 }

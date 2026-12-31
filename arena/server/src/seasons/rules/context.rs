@@ -85,7 +85,7 @@ impl Job<'_> {
                 "squad": {"actors": squad},
                 "world": {"rooms": rooms, "actors": actors, "buildings": buildings, "enemies": enemies,
                     "economy": self.team.economy_view(), "pages":world.pages_view(self.owner),
-                    "blink":world.blink_view(self.owner), "slowNet":world.net_view(self.owner)},
+                    "blink":world.blink_view(self.owner)},
                 "memory": self.program.memory,
                 "tasks": self.team.task_view(None),
                 "limits": {
@@ -99,6 +99,9 @@ impl Job<'_> {
         });
         if let Some(bolt) = world.bolt_view(self.owner) {
             request["context"]["world"]["folioBolt"] = bolt;
+        }
+        if world.nets.is_some() {
+            request["context"]["world"]["slowNet"] = world.net_view(self.owner);
         }
         request
     }
