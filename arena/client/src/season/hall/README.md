@@ -31,8 +31,9 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
 ```
 
 `motion.ts` 只在已经收到的相邻位置间插值，最多滞后一拍，不外推。
-允许漏一拍的同轴直段及同坡度梯段；换房、换人、非直角点之间的跳变和更长
-的缺口直接对齐新快照。`surface` 区分楼梯和桥。`sprites.ts` 复用静态全身
+支持 #331 集合点往返的连续地面斜步；漏一拍只允许同轴直段及同坡度梯段。
+换房、换人、漏刻转角和更长的缺口直接对齐新快照。`surface` 区分楼梯和桥。
+`sprites.ts` 复用静态全身
 图分腿形变，不是新的八向行走图集。在 `arena/client` 下可单跑
 `node --test src/season/hall/*.test.mjs`。
 

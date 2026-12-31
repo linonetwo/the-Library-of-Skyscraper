@@ -42,11 +42,19 @@ export function advance(
     const last = before.get(to.id);
     const a = last?.to ?? to;
     const step = Math.hypot(to.x - a.x, to.y - a.y, to.z - a.z);
-    // #328 stops at corners, steps <= sqrt(2²+1²) m. The switch from
-    // rally formation to a lane can be a discontinuous placement instead.
+    // #331 converges from the ground formation in five short diagonal
+    // steps, in either direction. Don't join across a missed turn, a
+    // relocation, an upper-floor opening or a change of stair lane.
+    const approach =
+      gap === 1 &&
+      a.z === 0 &&
+      to.z === 0 &&
+      a.surface === "floor" &&
+      to.surface === "floor" &&
+      to.state === "moving";
     const straight =
       to.z === a.z
-        ? to.x === a.x || to.y === a.y
+        ? approach || to.x === a.x || to.y === a.y
         : to.x === a.x && to.y - a.y === 2 * (to.z - a.z);
     const distance =
       step <= 2300 * gap && straight && last?.to.owner === to.owner ? step : 0;
