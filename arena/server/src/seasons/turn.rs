@@ -63,6 +63,8 @@ impl World {
         for (owner, result) in scripts {
             let team = self.teams.get_mut(&owner).unwrap();
             let program = team.program.as_mut().unwrap();
+            team.script_health
+                .observe(self.tick + 1, program, result.error.as_deref());
             if let Some(memory) = result.memory {
                 program.memory = memory;
             }

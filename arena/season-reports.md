@@ -8,6 +8,11 @@
 - `breakdown.deliveries`、`control`、`combat`、`objective` 均是分值，合计为 `score`。
   `report` 是交付量、占点次数、击倒数和控制得分等统计，避免与分值重复相加。
 - `materials` 为当前材料，`rule` 为预制类型，或脚本的 `sourceHash` 和 `publishedAtTick`。
+- `scriptHealth` 只统计本队实际结算的 TS 决策，预演和预制规则除外。旧归档可缺此项。
+  `firstTick` 为开始记录的首个结果拍（尚无记录时为 `null`），`decisions` 和 `failures` 是累计执行和失败次数。
+  `incidents` 按时间保留最近六组，同次部署连续相同错误合为一组。每组含 `sourceHash`、
+  `publishedAtTick`、`firstTick`、`lastTick`、`failures`、`message`，拍号与回放一致。
+  `recoveredAtTick` 为紧随其后的同次部署成功拍；错误变化、换版或改用预制时保留 `null`。
 - `closedPhases` 在每个阶段结束时记一次 `phase`、`throughTick`、`score`、`report`、
   `materials` 和 `rule`。数值为截至该拍的累计值，两次相减得到阶段变化。
   中途加入、升级前已结束的阶段无快照。
