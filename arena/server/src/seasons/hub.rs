@@ -33,6 +33,7 @@ pub struct Hub {
     pub schedule: Schedule,
     pub compiler: Arc<super::compiler::Compiler>,
     workers: ScriptWorkers,
+    pub previews: ScriptWorkers,
     shutdown: watch::Receiver<bool>,
 }
 
@@ -56,6 +57,7 @@ impl Hub {
             schedule,
             compiler: Default::default(),
             workers: ScriptWorkers::for_seasons(),
+            previews: ScriptWorkers::default(),
             shutdown,
         };
         let time = now();

@@ -25,6 +25,7 @@ pub fn router(hub: Hub) -> Router<crate::store::Store> {
         .route("/api/seasons/{id}/state", get(state))
         .route("/api/seasons/{id}/plan", post(strategy))
         .route("/api/seasons/{id}/scripts", get(project).post(publish))
+        .route("/api/seasons/{id}/scripts/preview", post(preview))
         .with_state(hub)
 }
 
@@ -118,7 +119,34 @@ async fn publish(
         let game = table.game.read().await;
         owner(&game.world, &headers)?;
     }
-    let mut compilation = hub.compiler.compile(&project).await?;
+    let compilation = hub.compiler.compile(&project).await?;
+    let script = Box::new(program(project, compilation)?);
+    mutate(
+        hub,
+        id,
+        move |world| Ok(Change::Publish(owner(world, &headers)?.to_owned(), script)),
+        World::state,
+    )
+    .await
+}
+
+async fn preview(
+    State(hub): State<Hub>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Json(project): Json<SourceProject>,
+) -> Reply {
+    let table = hub.table(&id).await?;
+    let preview = {
+        let game = table.game.read().await;
+        super::rules::preview::Preview::capture(&game.world, owner(&game.world, &headers)?)
+    };
+    let compilation = hub.compiler.compile(&project).await?;
+    let candidate = program(project, compilation)?;
+    Ok(Json(preview.compare(candidate, &hub.previews).await))
+}
+
+fn program(project: SourceProject, mut compilation: Value) -> Result<PublishedScript, Error> {
     let Some(bundle) = compilation.as_object_mut().unwrap().remove("bundle") else {
         let message = compilation["diagnostics"][0]["message"]
             .as_str()
@@ -130,14 +158,7 @@ async fn publish(
             })),
         ));
     };
-    let script = Box::new(PublishedScript { project, bundle });
-    mutate(
-        hub,
-        id,
-        move |world| Ok(Change::Publish(owner(world, &headers)?.to_owned(), script)),
-        World::state,
-    )
-    .await
+    Ok(PublishedScript { project, bundle })
 }
 
 async fn mutate(
