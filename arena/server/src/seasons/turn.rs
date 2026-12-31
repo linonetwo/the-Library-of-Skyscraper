@@ -20,6 +20,8 @@ impl World {
             Change::Join(ticket) => self.join(ticket),
             Change::Strategy(id, plan) => {
                 let team = self.teams.get_mut(&id).unwrap();
+                // Even re-selecting the same preset cancels older compiles.
+                team.next_publication();
                 team.player.plan = plan;
                 team.program = None;
                 team.record(self.tick, "plan", "小队改用预制规则");
@@ -39,6 +41,8 @@ impl World {
                     last_error: None,
                     memory,
                 });
+                // Rollbacks also publish, but skip compile-time registration.
+                team.next_publication();
                 team.record(self.tick, "publish", "已部署新规则，下一拍生效");
                 id
             }

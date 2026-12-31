@@ -4,8 +4,7 @@ use crate::script_worker::ScriptWorkers;
 use futures_util::{StreamExt, stream::FuturesUnordered};
 use serde_json::{Map, Value};
 use skyscraper_arena_server::ScriptIntent;
-use std::{collections::BTreeMap, time::Duration};
-use tokio::time::timeout;
+use std::collections::BTreeMap;
 
 mod context;
 mod decision;
@@ -44,14 +43,11 @@ impl Job<'_> {
     async fn execute(self, world: &World, workers: &ScriptWorkers) -> Outcome {
         let sight = world.sight(self.owner);
         let request = self.request(world.tick, &sight);
-        // A team's position in the roster must not eat its execution time.
-        // V8 enforces 100ms of its own; also bound IPC and runner startup.
-        match timeout(Duration::from_millis(350), workers.execute(&request)).await {
-            Ok(Ok(response)) => self
+        match workers.execute_season(&request).await {
+            Ok(response) => self
                 .decode(&sight, response)
                 .unwrap_or_else(|e| Outcome::failed(&e)),
-            Ok(Err(message)) => Outcome::failed(&message),
-            Err(_) => Outcome::failed("season script worker timeout"),
+            Err(message) => Outcome::failed(&message),
         }
     }
 }
