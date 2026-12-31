@@ -1,0 +1,23 @@
+groups:
+  - name: arena-seasons
+    rules:
+      - alert: ArenaSeasonBehind
+        expr: arena_season_behind_ticks > 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: '战区 {{ $labels.season }} 落后 {{ $value }} 拍'
+      - alert: ArenaSeasonStorage
+        expr: increase(arena_season_checkpoint_errors_total[5m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: '战区 {{ $labels.season }} 持久化写入失败'
+      - alert: ArenaSeasonRules
+        expr: rate(arena_season_script_errors_total[5m]) / rate(arena_season_script_calls_total[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: '战区 {{ $labels.season }} 规则执行错误占比持续高于 5%'
