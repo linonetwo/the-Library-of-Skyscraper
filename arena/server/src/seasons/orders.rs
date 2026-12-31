@@ -88,9 +88,12 @@ impl World {
         {
             return Order::Move(player.home);
         }
+        let frontline = self.frontline_bots && actor.owner.starts_with("bot-");
         let destination = player
             .plan
             .target
+            // A bot's front-line target is not a supply order for its haulers.
+            .filter(|_| !frontline)
             .filter(|&h| {
                 self.kind(h) == Kind::Resource && (h != here || self.room(h).resources > 0)
             })
@@ -99,7 +102,11 @@ impl World {
                     .home
                     .near(2)
                     .filter(|&p| self.room(p).resources > 0)
-                    .min_by_key(|&p| (p.distance(player.home), p.distance(here)))
+                    .min_by_key(|&p| {
+                        let hostile =
+                            frontline && self.room(p).owner.is_some_and(|o| o != actor.owner);
+                        (hostile, p.distance(player.home), p.distance(here))
+                    })
             });
         match destination {
             Some(p) if p == here => Order::Gather,

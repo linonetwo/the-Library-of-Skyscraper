@@ -2,6 +2,10 @@
 
 与训练局共享编译器和脚本运行器；外层以房间为单位调度。时间戳为 Unix 秒。`GET /api/seasons` → `{now, nextOpen, seasons: Season[]}`。`POST /api/seasons/{id}/join` 无正文 → `{seasonId, playerId, token}`。此后均带 `Authorization: Bearer <token>`，以 `seasonId` 恢复席位。错误为 `{error: string}`。
 
+**参赛 bot**：`short` 默认在首队加入 6 拍后一次补到 `min(4, capacity - 1)` 队；`official` 默认不补。`ARENA_SEASON_MIN_TEAMS` 可覆盖下限。新局的 bot 每 6 拍根据本队视野选点，先回防据点及邻格，采集、扩张队也会截击附近可见的带货队员。目标是最后看到的房间，不跟踪隐藏单位。守卫会在资源点或书架围塔、占领或付费修塔；采运独立选点，扩张期侦察员可运料研读战斗科技，冲突期扩张队争核心。攻击、撤退、倒地掉货与玩家共用同一套结算。已开局旧档保留原策略。
+
+复测：在 `arena/server` 运行 `cargo test --locked --bin skyscraper-arena-server seasons::opponents -- --include-ignored --nocapture`。包含 1/2 人补队、护送对照、旧档及换出生位的 24 场短赛快进。整场对照以扩张 bot 对固定预制，输出各组 6 场合计，数组依次为 bot 与玩家预制；`siege` 为有效削塔动作数，`takeovers` 为敌方控制点转归 bot 次数，两者不等同。
+
 ```ts
 type Season = {id:string, opensAt:number, endsAt:number, phase:'opening'|'expansion'|'conflict'|'settled', tick:number, tickSeconds:number, players:number, capacity:number}
 type Room = {id:string, q:number, r:number, kind:'base'|'resource'|'shelf'|'hall'|'core', resources:number, owner:string|null, tower:number}

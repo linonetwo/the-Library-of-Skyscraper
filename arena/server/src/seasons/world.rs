@@ -158,6 +158,9 @@ pub struct World {
     pub tickets: BTreeMap<String, String>,
     #[serde(default)]
     pub fill_at: Option<u64>,
+    // Freeze the policy before the first join, including the six-tick fill window.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(super) frontline_bots: bool,
 }
 
 // Let serde handle the normal wire format. Hydrate the actor-local cache
@@ -187,6 +190,7 @@ impl World {
             impacts: Default::default(),
             halls: Default::default(),
             casts: Default::default(),
+            frontline_bots: season.minimum_teams > 1,
             season,
             teams: Default::default(),
             actors: Default::default(),
