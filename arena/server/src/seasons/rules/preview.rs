@@ -19,6 +19,7 @@ impl Preview {
         let mut frame = World::new(world.season.clone(), world.season.opens_at);
         frame.tick = world.tick;
         frame.layout = world.layout.clone();
+        frame.nets = world.nets.clone();
         frame.resource_pve = super::super::pve::ResourcePoint::preview(&sight);
         // Reuse the save projection for this one team (excluding transient worker state).
         frame.teams.insert(

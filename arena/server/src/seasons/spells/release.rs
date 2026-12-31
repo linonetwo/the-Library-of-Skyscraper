@@ -1,6 +1,8 @@
 use super::{
     super::{hall::impacts::Volley, world::World},
-    INK, json,
+    INK,
+    blink::Ground,
+    json,
     view::Finish,
 };
 use std::collections::{BTreeMap, VecDeque};
@@ -39,6 +41,7 @@ impl World {
         }
         // Every simultaneous shot sees the pre-blink positions.
         let mut moves = Vec::new();
+        let mut fields = Vec::new();
         while let Some((c, stop)) = due.pop_front() {
             let caster = &self.actors[&c.actor];
             let mut reason = stop.or(match c.failure.as_deref() {
@@ -52,9 +55,19 @@ impl World {
                 if reason.is_none() {
                     if caster.room_id == c.room
                         && caster.hall_position() == c.origin
-                        && self.landings(caster).any(|candidate| candidate == landing)
+                        && match landing.kind {
+                            Ground::Step => {
+                                self.landings(caster).any(|candidate| candidate == landing)
+                            }
+                            Ground::Net => {
+                                self.anchors(caster).any(|candidate| candidate == landing)
+                            }
+                        }
                     {
-                        moves.push((c.actor.clone(), landing.step));
+                        match landing.kind {
+                            Ground::Step => moves.push((c.actor.clone(), landing.step)),
+                            Ground::Net => fields.push(self.weave(&c, landing.point)),
+                        }
                         impact = Some(landing.point);
                     } else {
                         reason = Some("surfaceBlocked");
@@ -100,6 +113,9 @@ impl World {
                 impact,
                 damage,
             });
+        }
+        if let Some(nets) = &mut self.nets {
+            nets.settle(tick, fields);
         }
         for (id, step) in moves {
             self.actors.get_mut(&id).unwrap().hall_step = (step > 0).then_some(step);

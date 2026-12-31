@@ -7,6 +7,8 @@ use skyscraper_arena_server::Point3Milli as Point;
 use std::sync::LazyLock;
 
 mod blink;
+mod net;
+pub(super) use net::Nets;
 mod release;
 mod start;
 mod view;
@@ -53,10 +55,10 @@ struct Pending {
 
 impl Pending {
     fn skill(&self) -> &'static str {
-        if self.landing.is_some() {
-            "blink"
-        } else {
-            "ink-strike"
+        match self.landing.map(|l| l.kind) {
+            Some(blink::Ground::Step) => "blink",
+            Some(blink::Ground::Net) => "slow-net",
+            None => "ink-strike",
         }
     }
 
@@ -80,6 +82,8 @@ pub(super) struct Focus {
     last: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     blink: Option<blink::Book>,
+    #[serde(default)]
+    net_ready: u64,
 }
 
 impl Default for Focus {
@@ -92,6 +96,7 @@ impl Default for Focus {
             pending: None,
             last: None,
             blink: None,
+            net_ready: 0,
         }
     }
 }

@@ -145,6 +145,10 @@ fn supported(action: &ScriptAction, sight: &Sight<'_>, owner: &str) -> bool {
             skill_id: skyscraper_arena_server::SkillId::Blink,
             target_id,
         } => target_id.starts_with("hall-step:"),
+        ScriptAction::Cast {
+            skill_id: skyscraper_arena_server::SkillId::SlowNet,
+            target_id,
+        } => target_id.starts_with("net:"),
         ScriptAction::Cast { target_id: id, .. } => sight
             .actors
             .iter()
