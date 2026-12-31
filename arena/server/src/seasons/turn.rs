@@ -59,6 +59,7 @@ impl World {
         }
         let orders = self.orders(&scripts);
         let mut trace = Turn::begin(self, &scripts, &orders);
+        let mut misses = self.start_spells(&orders, &scripts);
         for (owner, result) in scripts {
             let team = self.teams.get_mut(&owner).unwrap();
             let program = team.program.as_mut().unwrap();
@@ -74,7 +75,7 @@ impl World {
                 );
             }
         }
-        let misses = self.fight(&orders);
+        misses.extend(self.fight(&orders));
         trace.after_combat(self, misses);
         let blocked = self.act(orders);
         self.tick += 1;

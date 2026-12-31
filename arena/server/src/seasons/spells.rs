@@ -1,0 +1,89 @@
+//! A cast spans several decisions. Freeze the worker's receipt at wind-up;
+//! the authority alone decides hits against the geometry at release.
+use super::{hex::Hex, world::Actor};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use skyscraper_arena_server::Point3Milli as Point;
+use std::sync::LazyLock;
+
+mod release;
+mod start;
+mod view;
+pub(super) use view::Cues;
+#[cfg(test)]
+mod tests;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Ink {
+    range_milli: i64,
+    energy_cost: u32,
+    max_energy: u32,
+    regeneration_ticks: u64,
+    release_delay_ticks: u64,
+    recovery_ticks: u64,
+    cooldown_ticks: u64,
+    damage: u32,
+}
+
+static INK: LazyLock<Ink> = LazyLock::new(|| {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Book {
+        ink_strike: Ink,
+    }
+    serde_json::from_str::<Book>(include_str!("../../../shared/seal-contest-v1.json"))
+        .unwrap()
+        .ink_strike
+});
+
+#[derive(Debug, Serialize, Deserialize)]
+struct Pending {
+    actor: String,
+    target: String,
+    room: Hex,
+    origin: Point,
+    start: u64,
+    source: String,
+    failure: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub(super) struct Focus {
+    energy: u32,
+    regen: u64,
+    ready: u64,
+    busy: u64,
+    pending: Option<Pending>,
+    last: Option<Value>,
+}
+
+impl Default for Focus {
+    fn default() -> Self {
+        Self {
+            energy: INK.max_energy,
+            regen: 0,
+            ready: 0,
+            busy: 0,
+            pending: None,
+            last: None,
+        }
+    }
+}
+
+impl Focus {
+    pub fn casting(&self) -> bool {
+        self.pending.is_some()
+    }
+    pub fn receipt(&self, tick: u64) -> Option<Value> {
+        self.last.as_ref().filter(|v| v["tick"] == tick).cloned()
+    }
+    pub fn locked(&self, actor: &Actor, tick: u64) -> bool {
+        actor.role == "guard" && self.busy > tick
+    }
+    pub fn status(&self) -> Value {
+        json!({"energy":self.energy,"maxEnergy":INK.max_energy,
+            "castReadyTick":self.ready,"busyUntil":self.busy,
+            "releaseTick":self.pending.as_ref().map(|p|p.start + INK.release_delay_ticks),"last":self.last})
+    }
+}

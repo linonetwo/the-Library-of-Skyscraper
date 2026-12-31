@@ -21,6 +21,31 @@ pub(in crate::seasons) struct Volley {
 }
 
 impl Volley {
+    pub fn staggered(&self, id: &str) -> bool {
+        self.hits
+            .iter()
+            .any(|h| h.target == id && h.kind == "melee" && h.damage >= 25)
+    }
+    pub fn remaining(&self, actor: &Actor) -> u32 {
+        actor.hp.saturating_sub(
+            self.power
+                .get(&actor.id)
+                .map_or(0, |team| team.values().sum()),
+        )
+    }
+    pub fn spell(&mut self, caster: &Actor, target: &Actor, power: u32) -> u32 {
+        let actual = self.remaining(target).min(power);
+        if actual > 0 {
+            *self
+                .power
+                .entry(target.id.clone())
+                .or_default()
+                .entry(caster.owner.clone())
+                .or_default() += actual;
+        }
+        actual
+    }
+
     pub fn strike(&mut self, world: &World, a: &Actor, b: &Actor, power: u32) {
         let p = a.hall_position();
         let q = b.hall_position();

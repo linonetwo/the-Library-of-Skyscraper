@@ -5,6 +5,14 @@ type ReadonlyView<T> = { readonly [K in keyof T]: ReadonlyView<T[K]> };
 export type EntityId = string;
 
 export interface PlayerScriptView {
+  /** Current short-season spell reserve and exclusive end ticks. */
+  readonly ink?: {
+    readonly energy: number;
+    readonly maxEnergy: number;
+    readonly castReadyTick: number;
+    readonly busyUntil: number;
+    readonly releaseTick: number | null;
+  };
   readonly id: string;
   readonly name: string;
   readonly materials: number;

@@ -20,6 +20,8 @@ pub enum Order {
     Gather,
     Deliver,
     Attack(String),
+    Cast(String),
+    Channel,
     Claim,
     Build,
     Repair,
@@ -28,10 +30,16 @@ pub enum Order {
 }
 
 pub(super) fn selected<'a>(actor: &Actor, intents: &'a [ScriptIntent]) -> Option<&'a ScriptIntent> {
+    selected_index(actor, intents).map(|i| &intents[i])
+}
+
+pub(super) fn selected_index(actor: &Actor, intents: &[ScriptIntent]) -> Option<usize> {
     intents
         .iter()
-        .filter(|i| i.actor_id == actor.id)
-        .max_by(|a, b| a.priority.total_cmp(&b.priority))
+        .enumerate()
+        .filter(|(_, i)| i.actor_id == actor.id)
+        .max_by(|(_, a), (_, b)| a.priority.total_cmp(&b.priority))
+        .map(|(i, _)| i)
 }
 
 fn script_order(
@@ -57,6 +65,7 @@ fn script_order(
         ScriptAction::Attack {
             target_id: Some(id),
         } => Order::Attack(id.clone()),
+        ScriptAction::Cast { target_id, .. } => Order::Cast(target_id.clone()),
         ScriptAction::Claim { room_id } if *room_id == here => Order::Claim,
         ScriptAction::Build { room_id, kind } if *room_id == here && kind == "tower" => {
             Order::Build
@@ -168,6 +177,10 @@ impl World {
                 if actor.hp == 0 {
                     continue;
                 }
+                if team.ink.locked(actor, self.tick + 1) {
+                    orders.insert(id.clone(), Order::Channel);
+                    continue;
+                }
                 let action = match &script {
                     Some((result, area)) => match result.study.as_ref() {
                         Some(study) if study.actor_id == *id => {
@@ -178,7 +191,7 @@ impl World {
                     None => self.preset(actor, &index),
                 };
                 let action = match action {
-                    Order::Climb(_) | Order::Wait | Order::Attack(_) => action,
+                    Order::Climb(_) | Order::Wait | Order::Attack(_) | Order::Cast(_) => action,
                     _ if actor.hall_step.is_some() => Order::Climb(Landing::Ground),
                     _ => action,
                 };

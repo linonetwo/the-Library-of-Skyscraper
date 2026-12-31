@@ -66,6 +66,8 @@ pub struct Team {
     pub(super) timeline: Timeline,
     #[serde(default)]
     pub economy: Economy,
+    #[serde(default)]
+    pub(super) ink: super::spells::Focus,
     pub actors: [String; 3],
     pub events: VecDeque<Event>,
     pub program: Option<Program>,
@@ -135,6 +137,8 @@ pub struct World {
     pub(super) layout: super::hall::Layout,
     #[serde(skip)]
     pub(super) impacts: super::hall::impacts::Impacts,
+    #[serde(skip)]
+    pub(super) casts: super::spells::Cues,
     pub tick: u64,
     pub teams: BTreeMap<String, Team>,
     pub actors: BTreeMap<String, Actor>,
@@ -150,6 +154,7 @@ impl World {
             tick: season.tick_at(now),
             layout: Default::default(),
             impacts: Default::default(),
+            casts: Default::default(),
             season,
             teams: Default::default(),
             actors: Default::default(),
@@ -206,6 +211,7 @@ impl World {
         let mut team = Team {
             timeline: Timeline::new(self.tick),
             economy: Economy::default(),
+            ink: Default::default(),
             player: Player {
                 id: id.clone(),
                 home,

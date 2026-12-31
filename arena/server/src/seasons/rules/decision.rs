@@ -25,6 +25,11 @@ impl Job<'_> {
                 .unwrap_or("script execution failed")
                 .into());
         }
+        let chants = if response["chants"].is_array() {
+            serde_json::from_value(response["chants"].take()).map_err(|e| format!("chant: {e}"))?
+        } else {
+            Vec::new()
+        };
         let decision = response
             .get_mut("decision")
             .and_then(Value::as_object_mut)
@@ -97,6 +102,7 @@ impl Job<'_> {
         };
         Ok(Outcome {
             intents,
+            chants,
             study,
             memory,
             error: None,
@@ -118,7 +124,8 @@ fn supported(action: &ScriptAction, sight: &Sight<'_>, owner: &str) -> bool {
         ScriptAction::Move { room_id } | ScriptAction::Claim { room_id } => visible(room_id),
         ScriptAction::Build { room_id, kind } => kind == "tower" && visible(room_id),
         ScriptAction::Repair { building_id } => visible(building_id),
-        ScriptAction::Attack {
+        ScriptAction::Cast { target_id: id, .. }
+        | ScriptAction::Attack {
             target_id: Some(id),
         } => sight.actors.iter().any(|a| a.owner != owner && &a.id == id),
         _ => false,

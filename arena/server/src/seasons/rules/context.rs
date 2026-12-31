@@ -14,6 +14,7 @@ impl Job<'_> {
         // Keep the season State fields, including home and the original plan.
         let mut player = json!(self.team.player);
         player["name"] = json!(self.owner);
+        player["ink"] = self.team.ink.status();
         player["rule"] = json!({"preset": preset, "retreatHp": 35});
         player["script"] = json!({
             "sourceHash": bundle["sourceHash"],
@@ -23,6 +24,7 @@ impl Job<'_> {
 
         let mut squad = Vec::new();
         let mut actors = Vec::new();
+        let mut enemies = Vec::new();
         for actor in &sight.actors {
             let mut view = json!(actor);
             if actor.hall_step.is_some() {
@@ -38,6 +40,10 @@ impl Job<'_> {
             });
             if actor.owner == self.owner && self.team.actors.contains(&actor.id) {
                 squad.push(view.clone());
+            } else if actor.owner != self.owner {
+                let p = actor.hall_position();
+                enemies.push(json!({"id":actor.id,"roomId":actor.room_id,"hp":actor.hp,
+                    "maxHp":actor.max_hp,"worldPosition":{"x":p.x,"y":p.y},"state":actor.state}));
             }
             actors.push(view);
         }
@@ -66,7 +72,7 @@ impl Job<'_> {
                 "tick": tick,
                 "player": player,
                 "squad": {"actors": squad},
-                "world": {"rooms": rooms, "actors": actors, "buildings": buildings, "enemies": [],
+                "world": {"rooms": rooms, "actors": actors, "buildings": buildings, "enemies": enemies,
                     "economy": self.team.economy_view()},
                 "memory": self.program.memory,
                 "tasks": {"items": []},
