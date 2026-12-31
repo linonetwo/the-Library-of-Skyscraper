@@ -7,8 +7,11 @@ export function identityFromEnv({ ARENA_GATEWAY_AUTH_URL: url, ARENA_SEASON_EDGE
   const endpoint = new URL(url);
   return {
     edgeKey,
-    async resolveSubject({ headers: { origin, cookie } }) {
-      if (origin !== endpoint.origin || !cookie) return null;
+    async resolveSubject({ method, headers: { origin, cookie, "sec-fetch-site": site } }) {
+      // Browsers can omit Origin on a same-origin GET. Never relax a write
+      // or override an explicit (possibly mismatched) Origin.
+      const sameOriginRead = method === "GET" && origin === undefined && site === "same-origin";
+      if (!cookie || (origin !== endpoint.origin && !sameOriginRead)) return null;
       const response = await fetch(endpoint, {
         headers: { cookie }, redirect: "error", signal: AbortSignal.timeout(1500),
       });
@@ -19,17 +22,17 @@ export function identityFromEnv({ ARENA_GATEWAY_AUTH_URL: url, ARENA_SEASON_EDGE
   };
 }
 
-export function joinSigner({ resolveSubject, edgeKey }) {
+export function seasonSigner({ resolveSubject, edgeKey }) {
   const key = Buffer.from(edgeKey ?? "", "base64url");
   if (typeof resolveSubject !== "function" || key.length !== 32 ||
       key.toString("base64url") !== edgeKey || !key.some(Boolean)) {
     throw Error("edge admission needs a subject resolver and a 32-byte base64url signing key");
   }
-  return async (req, season) => {
+  return async (req, season, operation) => {
     const subject = await resolveSubject(req);
     if (typeof subject !== "string" || !/^[a-zA-Z0-9._:@-]{1,128}$/.test(subject)) return null;
     const timestamp = String(Math.floor(Date.now() / 1000));
-    const payload = ["arena-season-join-v1", "POST", `/api/seasons/${season}/join`, timestamp, subject].join("\n");
+    const payload = [`arena-season-${operation}-v1`, req.method, `/api/seasons/${season}/${operation}`, timestamp, subject].join("\n");
     return {
       "x-arena-account": subject,
       "x-arena-timestamp": timestamp,
