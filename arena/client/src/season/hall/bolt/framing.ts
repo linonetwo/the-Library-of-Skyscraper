@@ -19,7 +19,9 @@ export function flightFrame(
   const origin = project(eye);
   const dx = (left+right)/2-origin.x;
   const dy = (top+bottom)/2-origin.y;
-  const fade = clamp(Math.min(time-cue.startedTick,cue.tick+2-time)*2.5,0,1);
+  const done = cue.phase === "hit" || cue.phase === "miss";
+  const remaining = done ? cue.tick + 2 - time : 1;
+  const fade = clamp(Math.min(time - cue.startedTick, remaining) * 2.5, 0, 1);
   const t = reduced ? 1 : fade*fade*(3-2*fade);
   const window = actor.surface === "bridge" ? {
     x: view.well.x[0], y: view.bridge.y[1] + 1200, z: actor.z,

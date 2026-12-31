@@ -4,6 +4,15 @@ import { flightFrame } from "./bolt/framing.ts";
 import { project } from "./model.ts";
 import { guard, hall, target } from "../../../tests/bolt/fixture.mjs";
 
+test("a stationary shot keeps both feet framed across the release boundary", () => {
+  for (const size of [{ w: 390, h: 844 }, { w: 1280, h: 800 }]) {
+    const shot = (n, t) => flightFrame(hall(n), hall(n).casts, guard, guard, 1.08, size, t, false);
+    assert.deepEqual(shot(42, 42.99), shot(43, 43));
+    assert.deepEqual(shot(42, 43), shot(44, 44));
+    assert.equal(shot(45, 47).zoom, 1.08);
+  }
+});
+
 test("bridge shots clear both HUDs while retaining the caster floor and bridge", () => {
   const v = hall(44);
   for (const size of [{ w: 390, h: 844 }, { w: 1280, h: 800 }]) {
