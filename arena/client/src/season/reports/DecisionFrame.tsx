@@ -10,7 +10,11 @@ import { ruleName } from "./score";
 import { action, reasons, type Frame, type Decision } from "./decisions";
 
 function snapshot(value: Decision["before"]) {
-  return `${coordinates(value.roomId)} · ${activity[value.state] ?? value.state} · 生命 ${value.hp} · 携带 ${value.cargo}${value.reviveAt == null ? "" : ` · 第 ${value.reviveAt} 拍复活`}`;
+  const pos = value.hallPosition;
+  const location = pos
+    ? `厅内 ${pos.x / 1000}, ${pos.y / 1000} · 高 ${pos.z / 1000} m`
+    : coordinates(value.roomId);
+  return `${location} · ${activity[value.state] ?? value.state} · 生命 ${value.hp} · 携带 ${value.cargo}${value.reviveAt == null ? "" : ` · 第 ${value.reviveAt} 拍复活`}`;
 }
 
 export function DecisionFrame({

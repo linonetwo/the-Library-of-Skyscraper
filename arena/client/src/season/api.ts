@@ -17,6 +17,7 @@ export const kinds = {
 export const activity: Record<string, string> = {
   studying: "研读",
   moving: "行进",
+  climbing: "上下楼梯",
   gathering: "采集",
   delivering: "交付",
   attacking: "攻击",
