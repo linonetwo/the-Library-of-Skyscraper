@@ -127,6 +127,8 @@ pub struct World {
     pub season: Season,
     #[serde(default)]
     pub(super) layout: super::hall::Layout,
+    #[serde(skip)]
+    pub(super) halls: super::hall::Cache,
     pub tick: u64,
     pub teams: BTreeMap<String, Team>,
     pub actors: BTreeMap<String, Actor>,
@@ -139,6 +141,7 @@ impl World {
         Self {
             tick: season.tick_at(now),
             layout: Default::default(),
+            halls: Default::default(),
             season,
             teams: Default::default(),
             actors: Default::default(),

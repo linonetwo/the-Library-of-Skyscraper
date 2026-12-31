@@ -5,8 +5,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use skyscraper_arena_server::{atrium as a, pcg};
-use std::io;
+use std::{io, sync::Arc};
 
+mod cache;
+pub(super) use cache::Cache;
 mod furnishing;
 pub(super) mod lines;
 #[cfg(test)]
@@ -59,8 +61,15 @@ impl Layout {
     }
 }
 
+#[derive(Debug)]
+struct Plan {
+    digest: String,
+    floors: Vec<Value>,
+    furniture: Vec<Value>,
+}
+
 impl World {
-    pub(super) fn hall(&self, id: Hex, owner: &str) -> Value {
+    fn build_plan(&self, id: Hex) -> Plan {
         let stamp = serde_json::to_vec(&(
             &self.layout,
             id,
@@ -82,6 +91,19 @@ impl World {
             floors.push(json!({"floor": floor, "kind": room.kind, "zone": room.zone,
                 "floorHalfSize": room.floor_half_size}));
         }
+        Plan {
+            digest: format!("{digest:x}"),
+            floors,
+            furniture,
+        }
+    }
+
+    fn hall_plan(&self, id: Hex) -> Arc<Plan> {
+        self.halls.get(id, || self.build_plan(id))
+    }
+
+    pub(super) fn hall(&self, id: Hex, owner: &str) -> Value {
+        let plan = self.hall_plan(id);
         let rect = |r: a::Rect| json!({"x":r.x,"y":r.y});
         let present = self.present(id);
         let actors: Vec<_> = lines::occupants(&present)
@@ -95,11 +117,11 @@ impl World {
             })
             .collect();
         json!({
-            "roomId":id, "tick":self.tick, "version":"atrium-v1", "layoutId":format!("{digest:x}"),
+            "roomId":id, "tick":self.tick, "version":"atrium-v1", "layoutId":plan.digest,
             "width":a::WIDTH, "depth":a::DEPTH, "storey":a::STOREY,
             "well":rect(a::WELL), "bridge":rect(a::BRIDGE),
             "stairs":a::STAIRS.map(rect), "vent":rect(a::VENT),
-            "floors":floors, "furniture":furniture, "actors":actors
+            "floors":plan.floors, "furniture":plan.furniture, "actors":actors
         })
     }
 }
