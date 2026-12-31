@@ -21,6 +21,7 @@ impl World {
             Change::Join(ticket) => self.join(ticket),
             Change::Strategy(id, plan) => {
                 let team = self.teams.get_mut(&id).unwrap();
+                team.index_active();
                 // Even re-selecting the same preset cancels older compiles.
                 team.next_publication();
                 team.player.plan = plan;
@@ -30,6 +31,7 @@ impl World {
             }
             Change::Publish(id, script) => {
                 let team = self.teams.get_mut(&id).unwrap();
+                team.deploy_version(&script, self.tick);
                 let memory = team
                     .program
                     .take()
