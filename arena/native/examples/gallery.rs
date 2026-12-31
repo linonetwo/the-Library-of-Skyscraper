@@ -20,7 +20,7 @@ fn main() {
         .insert_resource(ClearColor(Color::srgb_u8(23, 29, 57)))
         .add_systems(
             Startup,
-            (view, levels, guardrails, inlay_and_posts, actors::spawn),
+            (view, levels, guardrails, inlay_and_posts, actors::spawn::<false>),
         )
         .add_systems(Update, (actors::update, capture).chain())
         .run();

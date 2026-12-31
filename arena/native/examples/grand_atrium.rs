@@ -1,27 +1,35 @@
 //! cargo run --example grand_atrium
 //! ATRIUM_CLOSE=1 cuts above the ground floor. ATRIUM_CAPTURE=/path/view.png saves and exits.
+//! ATRIUM_PLAY=1 enables WASD, arrow keys, C (cape), X (cutaway), R (reset), T (walkthrough).
 use arena_native::pcg_art_1229::{Module, ModuleKit};
 use bevy::{camera::ScalingMode, core_pipeline::tonemapping::Tonemapping, prelude::*};
 use std::f32::consts::FRAC_PI_2;
+#[path = "gallery/cel.rs"]
+mod cel;
+#[path = "grand_atrium/play.rs"]
+mod play;
 
 const STOREY: f32 = 5.;
 const VIEW: Vec3 = Vec3::new(10., 8.16497, 10.);
 
 fn main() {
-    App::new()
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(Window {
-                title: "Arena · Atrium".into(),
-                resolution: (1920, 1200).into(),
-                ..default()
-            }),
+    let mut app = App::new();
+    if std::env::var("ATRIUM_PLAY").as_deref() == Ok("1") {
+        play::install(&mut app);
+    }
+    app.add_plugins(DefaultPlugins.set(WindowPlugin {
+        primary_window: Some(Window {
+            title: "Arena · Atrium".into(),
+            resolution: (1920, 1200).into(),
             ..default()
-        }))
-        .insert_resource(ClearColor(Color::srgb_u8(19, 25, 48)))
-        .insert_resource(AmbientLight::NONE)
-        .add_systems(Startup, setup)
-        .add_systems(Update, capture)
-        .run();
+        }),
+        ..default()
+    }))
+    .insert_resource(ClearColor(Color::srgb_u8(19, 25, 48)))
+    .insert_resource(AmbientLight::NONE)
+    .add_systems(Startup, setup)
+    .add_systems(Update, capture)
+    .run();
 }
 
 fn capture(mut c: Commands, mut frame: Local<u32>) {
@@ -61,14 +69,18 @@ struct Hall<'a, 'w, 's> {
     cube: Handle<Mesh>,
     paint: [Handle<StandardMaterial>; 9],
     close: bool,
+    playing: bool,
+    blockers: play::Blockers,
 }
 
 fn setup(
     mut c: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    player: Option<Res<play::Walker>>,
 ) {
-    let close = std::env::var("ATRIUM_CLOSE").as_deref() == Ok("1");
+    let playing = player.is_some();
+    let close = !playing && std::env::var("ATRIUM_CLOSE").as_deref() == Ok("1");
     let (focus, height) = if close {
         (Vec3::new(3.5, 1.1, 4.7), 8.)
     } else {
@@ -102,6 +114,8 @@ fn setup(
     });
     let mut hall = Hall {
         close,
+        playing,
+        blockers: default(),
         c: &mut c,
         kit: ModuleKit::new(&mut meshes, &mut materials),
         cube: meshes.add(Cuboid::default()),
@@ -114,6 +128,9 @@ fn setup(
             hall.stairs(level);
         }
         hall.vent(level);
+    }
+    if playing {
+        hall.c.insert_resource(hall.blockers);
     }
 }
 
@@ -151,10 +168,10 @@ fn section(level: i32, x: i32, z: i32) -> bool {
     }
 }
 
-fn shown(p: Vec3) -> bool {
+fn shown(p: Vec3, playing: bool) -> bool {
     let level = (p.y / STOREY) as i32;
     let (x, z) = (p.x.floor() as i32, p.z.floor() as i32);
-    floor_at(level, x, z) && section(level, x, z)
+    floor_at(level, x, z) && (playing || section(level, x, z))
 }
 
 #[test]
@@ -182,18 +199,35 @@ fn atrium_and_crossings() {
 
 impl Hall<'_, '_, '_> {
     fn fitting(&mut self, kind: Module, p: Vec3, angle: f32) {
-        if !shown(p) {
+        if !shown(p, self.playing) {
             return;
         }
-        self.kit.spawn_module(
+        let root = self.kit.spawn_module(
             self.c,
             kind,
             Transform::from_translation(p).with_rotation(Quat::from_rotation_y(angle)),
             true,
         );
+        if self.playing {
+            let extent = kind.footprint() * 0.5;
+            let extent = if angle == 0. {
+                extent
+            } else {
+                Vec2::new(extent.y, extent.x)
+            };
+            self.blockers.add(p, extent);
+            let height = match kind {
+                Module::Archive | Module::SteamWall => 2.5,
+                Module::WritingDesk => 1.35,
+                Module::Settle => 1.12,
+            };
+            self.c
+                .entity(root)
+                .insert(play::Cut::upright(p, extent, height));
+        }
     }
     fn lantern(&mut self, p: Vec3) {
-        if !shown(p) {
+        if !shown(p, self.playing) {
             return;
         }
         let cool = p.z > 4. && p.z < 10. || p.z == -7.;
@@ -203,6 +237,16 @@ impl Hall<'_, '_, '_> {
         } else {
             p.z == -0.88 || (p.x.abs() < 6. && p.z == 1.4)
         };
+        let root = self
+            .c
+            .spawn((Transform::from_translation(p), Visibility::default()))
+            .id();
+        if self.playing {
+            self.blockers.add(p, Vec2::splat(0.2));
+            self.c
+                .entity(root)
+                .insert(play::Cut::upright(p, Vec2::splat(0.25), 3.1 + extension));
+        }
         for (h, w, d, f) in [
             (0.1, 0.42, 0.2, Deep),
             (0.25, 0.26, 0.12, Brass),
@@ -220,13 +264,14 @@ impl Hall<'_, '_, '_> {
             } else {
                 (h, d)
             };
-            self.fixture(f, p + Vec3::Y * h, [w, d, w]);
+            self.fixture(root, f, Vec3::Y * h, [w, d, w]);
         }
         for x in [-0.17, 0.17] {
             for z in [-0.17, 0.17] {
                 self.fixture(
+                    root,
                     Deep,
-                    p + Vec3::new(x, 2.36 + extension, z),
+                    Vec3::new(x, 2.36 + extension, z),
                     [0.03, 0.62, 0.03],
                 );
             }
@@ -247,8 +292,9 @@ impl Hall<'_, '_, '_> {
         ));
     }
     // The point represents the whole luminous volume, not a pinhole inside the cage.
-    fn fixture(&mut self, f: Finish, p: Vec3, size: [f32; 3]) {
+    fn fixture(&mut self, root: Entity, f: Finish, p: Vec3, size: [f32; 3]) {
         self.c.spawn((
+            ChildOf(root),
             Mesh3d(self.cube.clone()),
             MeshMaterial3d(self.paint[f as usize].clone()),
             Transform::from_translation(p).with_scale(size.into()),
@@ -292,8 +338,11 @@ impl Hall<'_, '_, '_> {
                 (3., -11.),
             ] {
                 let base = at(x, z);
-                if !shown(base + Vec3::Y * STOREY) {
+                if !shown(base + Vec3::Y * STOREY, self.playing) {
                     continue;
+                }
+                if self.playing {
+                    self.blockers.add(base, Vec2::splat(0.44));
                 }
                 self.brick(Deep, base + Vec3::Y * 2.4, [0.58, 4.8, 0.58]);
                 for (h, w, thickness, f) in [
@@ -333,6 +382,19 @@ impl Hall<'_, '_, '_> {
             self.lantern(at(0., -3.));
             self.lantern(at(0., 13.8));
         } else {
+            // The static section omits this promenade. Walking restores it on both balconies.
+            if self.playing {
+                for x in [-15., -9., -4., 2., 8., 14.] {
+                    self.lantern(at(x, 11.));
+                }
+                if level == 2 {
+                    self.lantern(at(10., 2.5));
+                    self.lantern(at(11., -3.5));
+                }
+                for x in [-12., -6., 0., 6., 12.] {
+                    self.fitting(Archive, at(x, 14.45), std::f32::consts::PI);
+                }
+            }
             for x in [-10., -5., 0., 5., 11.] {
                 self.lantern(at(x, -8.6));
             }
@@ -362,13 +424,16 @@ impl Hall<'_, '_, '_> {
         }
     }
     fn part(&mut self, f: Finish, p: Vec3, size: Vec3, rot: Quat) {
-        self.c.spawn((
+        let mut entity = self.c.spawn((
             Mesh3d(self.cube.clone()),
             MeshMaterial3d(self.paint[f as usize].clone()),
             Transform::from_translation(p)
                 .with_scale(size)
                 .with_rotation(rot),
         ));
+        if self.playing {
+            entity.insert(play::Cut::new(p, rot, size));
+        }
     }
     fn brick(&mut self, f: Finish, p: Vec3, size: [f32; 3]) {
         self.part(f, p, size.into(), Quat::IDENTITY);
@@ -377,7 +442,7 @@ impl Hall<'_, '_, '_> {
         let y = level as f32 * STOREY;
         for x in -18..18 {
             for z in -15..15 {
-                if !floor_at(level, x, z) || !section(level, x, z) {
+                if !floor_at(level, x, z) || (!self.playing && !section(level, x, z)) {
                     continue;
                 }
                 let p = Vec3::new(x as f32 + 0.5, y, z as f32 + 0.5);

@@ -29,6 +29,30 @@ GALLERY_CAPTURE=/tmp/gallery-near.png cargo run --locked --example gallery
 GALLERY_WIDE=1 GALLERY_CAPTURE=/tmp/gallery-far.png cargo run --locked --example gallery
 ```
 
+## 三层书厅 · 本地行走
+
+在 `arena/native` 运行 `ATRIUM_PLAY=1 cargo run --locked --example grand_atrium`。
+不设 `ATRIUM_PLAY` 仍是原有静态预览。行走与 `gallery` 共用 1.62 米主角、
+披风与脚影；近景保持标准等距投影，镜头沿连续坡面跟随，鞋底对齐可见台阶。
+
+- WASD 按画面方向移动；方向键沿场景坐标移动（右为 +X，下为 +Z），左 Shift 加速。
+- T 从阅读区开始自动步行，经过西梯、二层桥和东梯到三楼，按移动键即可接手。R 回起点。
+- 空格切换 6.4 / 10 米视高，X 对照局部剖切开关，C 切换披风。
+- 两座楼梯均朝 +Z 上升：从 `z=-5` 一端上楼，`z=5` 一端下楼。
+  西梯中心 `x=-13.5`，东梯中心 `x=13.5`；二层沿 `z=0` 过桥。
+
+示例使用 #287 的米制几何，原点在厅中央；本地 `x,z` 加 `18,15` 后对应服务端平面米数。
+空洞、风井和楼梯净空限制通行，另对家具、灯座和柱子加了本地矩形避让。
+剖切仅改变可见性，不改变楼板或碰撞。未连接服务器，不模拟射线、战斗或联网同步。
+
+`cargo test --locked --example grand_atrium` 检查楼板、双向换层和输入。以下命令在有显示服务时
+按同一路线加速步行，输出 `atrium-{before,after,west,bridge,east,top}.png` 后退出：
+
+```sh
+mkdir -p /tmp/atrium-proof
+ATRIUM_PLAY=1 ATRIUM_PROOF=/tmp/atrium-proof cargo run --locked --example grand_atrium
+```
+
 ## 资产方向
 
 从 `arena/art/rig-lab` 执行，工具为 Sculta 0.4.7、Blender 4.5.9 LTS：
