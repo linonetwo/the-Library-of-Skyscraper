@@ -37,6 +37,8 @@ import {
 } from "./api";
 import { Board } from "./Map";
 import { Editor } from "./Editor";
+import { ArchiveList, ArchiveReport } from "./reports/Archive";
+import { BattleReport } from "./reports/BattleReport";
 import { Research } from "./Research";
 import "./season.css";
 
@@ -53,7 +55,7 @@ function Battle({
   leave,
 }: {
   seat: Seat;
-  leave: (expired?: boolean) => void;
+  leave: (reason?: "expired" | "archive") => void;
 }) {
   const [state, setState] = useState<State>();
   const [offline, setOffline] = useState("");
@@ -96,7 +98,10 @@ function Battle({
         delay = next.season.tickSeconds;
       } catch (e) {
         if (!active) return;
-        if (e instanceof RequestError && e.status === 401) return leave(true);
+        if (e instanceof RequestError && e.status === 401)
+          return leave("expired");
+        if (e instanceof RequestError && e.status === 404)
+          return leave("archive");
         setOffline(`${(e as Error).message} · 正在重连`);
       }
       timer = window.setTimeout(poll, Math.max(0.25, delay) * 1000);
@@ -128,7 +133,7 @@ function Battle({
       );
       return true;
     } catch (e) {
-      if (e instanceof RequestError && e.status === 401) leave(true);
+      if (e instanceof RequestError && e.status === 401) leave("expired");
       setReceipt(
         e instanceof RequestError
           ? `提交失败 · ${e.message}`
@@ -285,20 +290,7 @@ function Battle({
               <X />
             </button>
           </div>
-          {panel === "events" && state.report && (
-            <div>
-              交付 {state.report.delivered}　占领 {state.report.captures}　击败{" "}
-              {state.report.defeats}　控制得分 {state.report.controlScore}
-            </div>
-          )}
-          {panel === "events" &&
-            (state.events.length
-              ? [...state.events].reverse().map((e, i) => (
-                  <p key={i}>
-                    <b>#{e.tick}</b> {coordinates(e.message)}
-                  </p>
-                ))
-              : "暂无战报")}
+          {panel === "events" && <BattleReport seat={seat} state={state} />}
           {panel === "research" && state.economy && (
             <Research
               economy={state.economy}
@@ -411,11 +403,12 @@ function Battle({
 }
 export default function Season() {
   const [seat, setSeat] = useState(() => saved());
+  const [archive, setArchive] = useState<Seat | null>(null);
   const [error, setError] = useState("");
   const [list, setList] = useState<Directory>();
   const [joining, setJoining] = useState(false);
   useEffect(() => {
-    if (seat) return;
+    if (seat || archive) return;
     let active = true;
     const refresh = () =>
       request<Directory>()
@@ -431,7 +424,7 @@ export default function Season() {
       active = false;
       clearInterval(timer);
     };
-  }, [seat]);
+  }, [seat, archive]);
   async function join(id: string, resume: Seat | null) {
     setJoining(true);
     setError("");
@@ -448,11 +441,14 @@ export default function Season() {
   }
   return (
     <div className="sc">
-      {seat ? (
+      {archive ? (
+        <ArchiveReport seat={archive} back={() => setArchive(null)} />
+      ) : seat ? (
         <Battle
           seat={seat}
-          leave={(expired = false) => {
-            if (expired) {
+          leave={(reason) => {
+            if (reason === "archive") setArchive(seat);
+            if (reason === "expired") {
               expire(seat);
               setError("席位授权已失效，请重新加入。");
             }
@@ -471,6 +467,7 @@ export default function Season() {
           <small>通天书苑：竞技场</small>
           <h1>持续多人赛季</h1>
           <p>离线后小队仍按规则行动。席位保存在此浏览器。</p>
+          {list && !joining && <ArchiveList list={list} open={setArchive} />}
           {list?.seasons.map((s) => {
             const resume = saved(s.id);
             const restriction = joinRestriction(s, list.now);

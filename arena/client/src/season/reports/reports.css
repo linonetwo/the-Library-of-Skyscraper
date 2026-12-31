@@ -1,0 +1,89 @@
+.sc .sc-sheet.events {
+  width: min(420px, 100%);
+  grid-template-columns: minmax(0, 1fr);
+}
+.sc .events .sr-tabs button {
+  max-width: none;
+}
+.sr-card,
+.sr-decision {
+  display: grid;
+  gap: 7px;
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sr-card small {
+  line-height: 1.55;
+  font-size: 13px;
+}
+.sr-heading,
+.sr-points,
+.sr-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.sr-heading strong {
+  font: 600 20px serif;
+}
+.sr-points {
+  background: #091d2470;
+  padding: 10px 12px;
+}
+.sr-points b {
+  font: 20px Georgia;
+}
+.sr-card details,
+.sr-decision {
+  border-top: var(--rim);
+  padding-top: 6px;
+}
+.sr-card summary,
+.sr-archives summary {
+  line-height: 44px;
+  min-height: 44px;
+}
+.sr-card summary small {
+  float: right;
+  line-height: 44px;
+}
+.sr-stats {
+  font-size: 13px;
+}
+.sr-decision {
+  gap: 2px;
+}
+.sr-blocked {
+  color: #ffb09c;
+}
+.sr-pager {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 44px;
+  gap: 5px;
+}
+.sc .sr-pager button,
+.sr-pager select {
+  padding: 4px 7px;
+  border: var(--rim);
+}
+.sr-pager select {
+  background: #10282d;
+  color: var(--paper);
+  font-size: 16px;
+  min-width: 0;
+}
+.sr-archives {
+  width: 100%;
+  border-block: var(--rim);
+}
+.sr-archives button {
+  width: 100%;
+  border-top: 1px solid #ffe0af28;
+}
+.sr-archive {
+  grid-template-columns: minmax(0, 1fr);
+}
