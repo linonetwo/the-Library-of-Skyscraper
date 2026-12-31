@@ -166,6 +166,7 @@ export function rails(
     paint: () => void,
   ) => void,
   c: Brush,
+  silhouette?: (a: Point, b?: Point) => void,
 ) {
   const z = level * v.storey;
   // Adjacent spans (and corners) share one upright. Painting both copies
@@ -177,6 +178,7 @@ export function rails(
     posts.add(key);
     const p = project(base);
     add(base, p, p, () => {
+      if (c.globalAlpha >= 0.5) silhouette?.(base);
       line(c, "#34242a", 7, p.x, p.y, p.x, p.y - 76);
       line(c, "#edb765", 2, p.x - 1, p.y, p.x - 1, p.y - 78);
       line(c, "#b37a3e", 12, p.x, p.y, p.x, p.y - 9);
@@ -194,6 +196,7 @@ export function rails(
       const a = project(at(i / n)),
         b = project(at((i + 1) / n));
       add(at((i + 0.5) / n), a, b, () => {
+        if (c.globalAlpha >= 0.5) silhouette?.(at(i / n), at((i + 1) / n));
         for (const d of [22, 71]) {
           line(c, "#261f29", 9, a.x, a.y - d, b.x, b.y - d);
           line(c, "#e6af65", 3, a.x, a.y - d - 2, b.x, b.y - d - 2);

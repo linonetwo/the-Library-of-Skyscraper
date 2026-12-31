@@ -6,11 +6,13 @@ import { pigment } from "./pigment";
 import { palm, type Staff } from "./staff";
 import type { Fold } from "../blink/cues";
 import type { Weave } from "../net/cues";
+import type { BoltCue } from "../bolt/cues";
 
 export type Ink = {
   casts: Cast[];
   folds?: Fold[];
   weave?: Weave;
+  bolts?: BoltCue[];
   time: number;
   reduced: boolean;
   staff?: Staff;
