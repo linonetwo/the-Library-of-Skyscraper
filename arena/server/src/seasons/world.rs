@@ -135,10 +135,12 @@ pub struct Site {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct World {
     pub season: Season,
-    #[serde(default)]
+    #[serde(default = "super::hall::Layout::legacy")]
     pub(super) layout: super::hall::Layout,
     #[serde(skip)]
     pub(super) impacts: super::hall::impacts::Impacts,
+    #[serde(skip)]
+    pub(super) halls: super::hall::Cache,
     #[serde(skip)]
     pub(super) casts: super::spells::Cues,
     pub tick: u64,
@@ -156,6 +158,7 @@ impl World {
             tick: season.tick_at(now),
             layout: Default::default(),
             impacts: Default::default(),
+            halls: Default::default(),
             casts: Default::default(),
             season,
             teams: Default::default(),
