@@ -47,7 +47,7 @@ impl Job<'_> {
 
     async fn execute(self, world: &World, workers: &ScriptWorkers) -> Outcome {
         let sight = world.sight(self.owner);
-        let request = self.request(world.tick, &sight);
+        let request = self.request(world, &sight);
         match workers.execute_season(&request).await {
             Ok(response) => self
                 .decode(&sight, response)

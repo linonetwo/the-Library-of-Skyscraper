@@ -1,0 +1,5 @@
+{
+  "opening":   { "objectiveId": "delivery", "progressRequired": 1,  "scoreValue": 5 },
+  "expansion": { "objectiveId": "shelf",    "progressRequired": 10, "scoreValue": 10 },
+  "conflict":  { "objectiveId": "core",     "progressRequired": 50, "scoreValue": 15 }
+}

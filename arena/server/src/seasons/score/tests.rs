@@ -54,6 +54,10 @@ fn legacy_checkpoint_is_a_baseline_not_a_fabricated_phase_or_event() {
     let dir = std::env::temp_dir().join(format!("legacy-score-{}", uuid::Uuid::new_v4()));
     let disk = Disk::open(dir.clone()).unwrap();
     let mut old = json!(Game::from_world(arena(205)));
+    old["world"]["season"]
+        .as_object_mut()
+        .unwrap()
+        .remove("objectiveRules");
     let team = &mut old["world"]["teams"]["p1"];
     team.as_object_mut().unwrap().remove("ledger");
     team["player"]["score"] = json!(48);
@@ -70,7 +74,7 @@ fn legacy_checkpoint_is_a_baseline_not_a_fabricated_phase_or_event() {
     let card = disk.load("test-7-0").unwrap().world.report_for("p1");
     assert_eq!(
         card["breakdown"],
-        json!({"deliveries":10,"combat":10,"control":31})
+        json!({"deliveries":10,"combat":10,"control":31,"objective":0})
     );
     assert_eq!(card["score"], 51);
     let ledger = &card["scoreLedger"];
@@ -87,6 +91,10 @@ fn repairing_a_pre_ledger_final_snapshot_keeps_its_score_without_replaying() {
     let dir = std::env::temp_dir().join(format!("legacy-repair-{}", uuid::Uuid::new_v4()));
     let disk = Disk::open(dir.clone()).unwrap();
     let mut old = json!(Game::from_world(arena(600)));
+    old["world"]["season"]
+        .as_object_mut()
+        .unwrap()
+        .remove("objectiveRules");
     let team = &mut old["world"]["teams"]["p1"];
     team.as_object_mut().unwrap().remove("ledger");
     team["player"]["score"] = json!(15);
@@ -102,6 +110,7 @@ fn repairing_a_pre_ledger_final_snapshot_keeps_its_score_without_replaying() {
         .personal("private-ticket")
         .unwrap();
     assert_eq!(card["breakdown"]["combat"], 5);
+    assert_eq!(card["objectives"], json!([]));
     assert_eq!(sum(&card["breakdown"]), 15);
     assert_eq!(card["scoreLedger"]["priorScore"], 15);
     assert_eq!(card["scoreLedger"]["trackedFromTick"], 600);
@@ -156,6 +165,8 @@ fn full_season_eviction_restart_and_seal_keep_the_same_points_and_ids() {
 fn final_turn_of_each_phase_keeps_combat_delivery_and_income_together() {
     for (tick, phase) in [(199, "opening"), (399, "expansion"), (599, "conflict")] {
         let mut w = arena(tick);
+        // A running pre-objective season keeps the original four awards.
+        w.season.objective_rules = None;
         w.join("other-ticket".into());
         held(&mut w, Hex(5, 0));
         held(&mut w, Hex(4, 1));
@@ -171,13 +182,13 @@ fn final_turn_of_each_phase_keeps_combat_delivery_and_income_together() {
         assert_eq!(card["standings"][0]["score"], 24);
         assert_eq!(
             card["breakdown"],
-            json!({"deliveries":4,"combat":5,"control":15})
+            json!({"deliveries":4,"combat":5,"control":15,"objective":0})
         );
         assert_eq!(card["closedPhases"][0]["throughTick"], tick + 1);
         assert_eq!(card["closedPhases"][0]["score"], 24);
         assert_eq!(
             ledger["bySource"],
-            json!({"resource_efficiency":4,"combat":5,"control":5,"catalog":10})
+            json!({"resource_efficiency":4,"combat":5,"control":5,"catalog":10,"objective":0})
         );
         assert_eq!(ledger["byPhase"][phase], ledger["bySource"]);
         let events = ledger["events"].as_array().unwrap();

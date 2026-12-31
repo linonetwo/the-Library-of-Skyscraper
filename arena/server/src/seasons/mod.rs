@@ -12,6 +12,7 @@ mod history;
 mod hub;
 mod identity;
 mod logistics;
+mod objectives;
 mod opponents;
 mod ops;
 mod orders;

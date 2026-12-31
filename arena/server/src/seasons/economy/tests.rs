@@ -73,7 +73,8 @@ fn needs_two_real_trips_and_control_before_atomic_payment() {
     assert_eq!(done["memeFlow"], 0);
     assert_eq!(done["supplies"], 0);
     assert_eq!(done["catalogScore"], 10);
-    assert_eq!(w.teams["p1"].player.score, 15);
+    assert_eq!(w.teams["p1"].player.score, 20);
+    assert_eq!(w.report_for("p1")["breakdown"]["objective"], 5);
     assert_eq!(w.actors[READER].cargo, 0);
     for id in &w.teams["p1"].actors {
         assert_eq!(w.actors[id].cargo_capacity, 15);
@@ -240,9 +241,38 @@ fn core_and_shelf_bonus_count_once_and_do_not_leak_into_standings() {
     assert_eq!(view["economy"]["memeFlow"], 4);
     // First 10 points, then 10+2 for the shelf and 50+2 for the core.
     assert_eq!(view["economy"]["catalogScore"], 74);
-    assert_eq!(view["player"]["score"], 79);
-    assert_eq!(view["standings"][0]["score"], 79);
+    // Delivery +5; the income at clock 400 belongs to decision tick 399 (+10 shelf).
+    assert_eq!(view["player"]["score"], 94);
+    assert_eq!(view["standings"][0]["score"], 94);
+    assert_eq!(view["objectives"][1]["completedAtTick"], 399);
+    assert_eq!(view["objectives"][2]["progress"], 0);
     assert!(view["standings"][0].get("economy").is_none());
+}
+
+#[test]
+fn guarded_objectives_only_advance_on_paid_income_including_catalog_tech() {
+    let mut w = trained(Tech::Catalog);
+    w.actors.get_mut(READER).unwrap().room_id = HOME;
+    w.tick = 210;
+    w.accrue();
+    assert_eq!(w.state("p1")["objectives"][1]["progress"], 0);
+    w.sites.get_mut(&SHELF).unwrap().tower = 25;
+    w.actors.get_mut("p2-guard").unwrap().room_id = SHELF;
+    w.tick = 220;
+    w.accrue();
+    assert_eq!(w.state("p1")["objectives"][1]["progress"], 0);
+    w.actors.get_mut("p2-guard").unwrap().room_id = Hex(4, -4);
+    for tick in [230, 240] {
+        w.tick = tick;
+        w.accrue();
+    }
+    let card = w.report_for("p1");
+    let phase = &card["scoreLedger"]["byPhase"]["expansion"];
+    assert_eq!(phase["catalog"], 24);
+    assert_eq!(phase["objective"], 10);
+    assert_eq!(card["objectives"][1]["completedAtTick"], 229);
+    let events = card["scoreLedger"]["events"].as_array().unwrap();
+    assert_eq!(events.last().unwrap()["catalogSplit"]["shelf"], 12);
 }
 
 #[test]
