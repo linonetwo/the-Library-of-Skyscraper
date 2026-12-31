@@ -1,9 +1,11 @@
 mod action_runtime;
 mod actions;
 mod appearance;
+pub mod atrium;
 mod checkpoint;
 mod commands;
 mod economy;
+pub mod pcg;
 pub mod script_state;
 mod script_tasks;
 mod script_types;
