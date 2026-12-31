@@ -107,6 +107,7 @@ export type Economy = Omit<Cost, "cargo"> & {
   } | null;
 };
 export type Project = { entry: string; files: Record<string, string> };
+export type Rollback = { sourceHash: string };
 export type State = {
   season: Season;
   economy?: Economy;
@@ -157,7 +158,7 @@ export class RequestError extends Error {
 export async function request<T>(
   path = "",
   seat?: Seat,
-  body?: Plan | Project,
+  body?: Plan | Project | Rollback,
 ): Promise<T> {
   const write = !!body || path.endsWith("/join");
   const response = await fetch("/api/seasons" + path, {

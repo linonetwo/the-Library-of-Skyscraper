@@ -33,6 +33,7 @@ import {
   type State,
   type Plan,
   type Project,
+  type Rollback,
 } from "./api";
 import { Board } from "./Map";
 import { Editor } from "./Editor";
@@ -106,20 +107,21 @@ function Battle({
       clearTimeout(timer);
     };
   }, [busy, settled, base, seat, leave]);
-  async function submit(data: Plan | Project) {
+  async function submit(data: Plan | Project | Rollback) {
     setBusy(true);
     setReceipt("");
     try {
-      const code = "files" in data;
+      const rollback = "sourceHash" in data;
+      const code = "files" in data || rollback;
       const next = await request<State>(
-        base + (code ? "/scripts" : "/plan"),
+        base + (rollback ? "/scripts/rollback" : code ? "/scripts" : "/plan"),
         seat,
         data,
       );
       setState(next);
       setReceipt(
         code
-          ? `发布成功 · 第 ${next.script?.publishedAtTick} 刻 · ${next.script?.sourceHash}`
+          ? `${rollback ? "回滚成功，下一拍生效" : "发布成功"} · 第 ${next.script?.publishedAtTick} 刻 · ${next.script?.sourceHash.slice(0, 12)}`
           : panel === "research"
             ? `第 ${next.season.tick} 刻 · ${next.player.plan.study ? "已安排研读" + techNames[next.player.plan.study] : "已停止研读"}`
             : `第 ${next.season.tick} 刻 · 已启用${presets[next.player.plan.preset]} · ${coordinates(next.player.plan.target ?? "自动选点")}`,
@@ -327,8 +329,10 @@ function Battle({
             <Editor
               seat={seat}
               script={script}
-              disabled={busy || settled}
+              disabled={busy}
+              settled={settled}
               publish={submit}
+              clearReceipt={() => setReceipt("")}
             />
           )}
           {panel === "plan" && (
