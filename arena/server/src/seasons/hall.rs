@@ -10,6 +10,7 @@ use std::io;
 mod furnishing;
 #[cfg(test)]
 mod tests;
+pub(super) mod walk;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(super) struct Layout {
@@ -90,9 +91,11 @@ impl World {
             .iter()
             .zip(furnishing::formation(present.len()))
             .map(|(actor, (x, y))| {
+                let p = actor.hall_position(x, y);
                 json!({
                     "id":actor.id, "owner":actor.owner, "role":actor.role,
-                    "hp":actor.hp, "state":actor.state, "x":x, "y":y, "z":0
+                    "hp":actor.hp, "state":actor.state, "x":p.x, "y":p.y, "z":p.z,
+                    "surface":walk::surface(p)
                 })
             })
             .collect();

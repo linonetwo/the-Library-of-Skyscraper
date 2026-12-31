@@ -1,5 +1,6 @@
 use super::super::{
     economy::Tech,
+    hall::walk::Landing,
     hex::Hex,
     orders::{Order, selected},
     rules::Outcome,
@@ -44,6 +45,8 @@ pub(super) struct Frame {
 #[serde(rename_all = "camelCase")]
 struct Snapshot {
     hp: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    hall_position: Option<skyscraper_arena_server::Point3Milli>,
     room_id: Hex,
     cargo: u32,
     state: String,
@@ -54,6 +57,7 @@ impl From<&Actor> for Snapshot {
     fn from(a: &Actor) -> Self {
         Self {
             hp: a.hp,
+            hall_position: a.hall_step.map(|_| a.hall_position(0, 0)),
             room_id: a.room_id,
             cargo: a.cargo,
             state: a.state.clone(),
@@ -83,6 +87,7 @@ struct Member {
 enum Intent {
     Wait,
     Move { room_id: Hex },
+    Climb { target: Landing },
     Gather,
     Deliver,
     Attack { target_id: String },
@@ -98,6 +103,7 @@ impl Intent {
         match order {
             Order::Wait => Self::Wait,
             Order::Move(to) => Self::Move { room_id: *to },
+            Order::Climb(target) => Self::Climb { target: *target },
             Order::Gather => Self::Gather,
             Order::Deliver => Self::Deliver,
             Order::Attack(id) => Self::Attack {

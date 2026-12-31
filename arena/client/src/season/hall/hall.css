@@ -1,0 +1,145 @@
+.sh-entry {
+  grid-area: 2/1;
+  z-index: 1;
+  place-self: end center;
+  margin: 0 360px 12px 0;
+  display: grid;
+  justify-items: center;
+}
+.sh-entry button,
+.sh-entry span {
+  padding: 8px 16px;
+  background: #0a2027;
+  border: 1px solid #ffdfa1;
+  box-shadow:
+    0 5px 18px #05151dcc,
+    inset 0 0 0 3px #32271e29;
+}
+.sh-entry button svg {
+  color: inherit;
+}
+.sh-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: none;
+  overflow: hidden;
+  background: radial-gradient(ellipse, #245054, #0b202a 70%, #061520);
+  color: var(--paper);
+  user-select: none;
+  --top: max(14px, env(safe-area-inset-top));
+  --bottom: max(14px, env(safe-area-inset-bottom));
+}
+.sh-dialog canvas,
+.sh-dialog::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.sh-dialog canvas:active {
+  cursor: grabbing;
+}
+.sh-dialog::after {
+  content: "";
+  pointer-events: none;
+  background: radial-gradient(ellipse, transparent 36%, #060b1852);
+  outline: 1px solid #edc68961;
+  outline-offset: -6px;
+}
+.sh-message,
+.sh-bar {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding: 5px;
+  border: var(--rim);
+  background: linear-gradient(120deg, #203b3cf5, #0b2028f5);
+  box-shadow:
+    0 6px 18px #050d1a80,
+    inset 0 0 0 3px #122328,
+    inset 0 0 0 4px #f1c1774d;
+}
+.sh-title {
+  left: 16px;
+  top: var(--top);
+  padding-right: 16px;
+  gap: 12px;
+}
+.sh-title button {
+  border-right: var(--rim);
+}
+.sh-levels {
+  right: 16px;
+  top: var(--top);
+  flex-direction: column;
+}
+.sc .sh-levels button {
+  flex-direction: column;
+  white-space: nowrap;
+  gap: 2px;
+  width: 64px;
+}
+.sh-levels [aria-pressed="true"] {
+  background: #d7ac6440;
+  outline: 1px solid #e7c07a;
+}
+.sh-levels button[aria-pressed="true"] :is(b, small) {
+  color: #ffe5ad;
+}
+.sh-dock,
+.sh-message {
+  left: 50%;
+  bottom: var(--bottom);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.sh-dock button:first-child {
+  min-width: 136px;
+  text-align: left;
+}
+.sh-dock button + button {
+  border-left: var(--rim);
+}
+.sh-message {
+  top: 50%;
+  bottom: auto;
+  padding: 12px 20px;
+}
+@media (max-width: 910px) {
+  .sh-entry {
+    margin-right: min(44vw, 360px);
+  }
+}
+@media (max-width: 650px) {
+  .sh-entry {
+    margin: 0 0 6px;
+  }
+  .sh-title {
+    left: 9px;
+    right: 9px;
+    padding-right: 12px;
+    gap: 8px;
+  }
+  .sh-title small {
+    margin-left: auto;
+  }
+  .sh-levels {
+    top: calc(var(--top) + 66px);
+    right: 9px;
+  }
+  .sc .sh-levels button {
+    padding: 4px;
+    width: 46px;
+  }
+  .sh-dock button {
+    padding-inline: 6px;
+  }
+}

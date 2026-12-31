@@ -315,7 +315,38 @@
   padding-left: 0.15em;
   color: #ffe4ae;
 }
-.sc-gate > button {
+.sc-entry {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.sc .sc-entry .sc-copy {
+  border-block: var(--rim);
+  border-left: var(--rim);
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  width: 52px;
+  padding: 3px;
+  color: var(--gold);
+}
+.sc-manual {
+  grid-column: 1/-1;
+  display: grid;
+  gap: 8px;
+  padding: 8px 5px;
+  width: 100%;
+  min-width: 0;
+}
+.sc-manual input {
+  width: 100%;
+  font-size: 16px;
+  color: var(--paper);
+  background: #091d24;
+  padding: 8px;
+}
+.sc-gate > button,
+.sc-gate .sc-join {
   width: 100%;
   text-align: left;
   justify-content: space-between;
@@ -324,13 +355,16 @@
   line-height: 2;
   font-size: 13px;
 }
-.sc-gate > button b {
+.sc-gate > button b,
+.sc-join b {
   white-space: nowrap;
 }
-.sc-gate > button:disabled {
+.sc-gate > button:disabled,
+.sc-join:disabled {
   opacity: 0.82;
 }
-.sc-gate > button small {
+.sc-gate > button small,
+.sc-join small {
   color: #ffcb9e;
   overflow-wrap: anywhere;
 }

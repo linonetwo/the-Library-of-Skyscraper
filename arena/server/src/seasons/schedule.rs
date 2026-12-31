@@ -27,6 +27,8 @@ pub struct Season {
     pub capacity: usize,
     #[serde(default)]
     pub control: Control,
+    #[serde(default)]
+    pub minimum_teams: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -36,17 +38,20 @@ pub struct Schedule {
     duration: u64,
     tick_seconds: u64,
     capacity: usize,
+    minimum_teams: usize,
 }
 
 impl Schedule {
+    pub fn opened(self, id: &str) -> Option<u64> {
+        let (profile, timestamp) = id.split_once('-')?;
+        (profile == self.name)
+            .then(|| timestamp.parse().ok())
+            .flatten()
+    }
+
     pub fn past_retention(self, id: &str, time: u64) -> bool {
-        let Some((profile, opened)) = id.rsplit_once('-') else {
-            return false;
-        };
-        profile == self.name
-            && opened
-                .parse::<u64>()
-                .is_ok_and(|at| time.saturating_sub(at) >= self.duration + self.interval)
+        self.opened(id)
+            .is_some_and(|at| time.saturating_sub(at) >= self.duration + self.interval)
     }
 
     pub fn new(name: &str, capacity: usize) -> Result<Self, &'static str> {
@@ -62,6 +67,11 @@ impl Schedule {
             duration,
             tick_seconds,
             capacity,
+            minimum_teams: if name == "short" {
+                4.min(capacity.saturating_sub(1))
+            } else {
+                0
+            },
         })
     }
 
@@ -74,7 +84,13 @@ impl Schedule {
             tick_seconds: self.tick_seconds,
             capacity: self.capacity,
             control: Control::Guarded,
+            minimum_teams: self.minimum_teams,
         }
+    }
+
+    pub fn with_minimum(mut self, count: usize) -> Self {
+        self.minimum_teams = count.min(self.capacity);
+        self
     }
 }
 

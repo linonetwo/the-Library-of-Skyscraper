@@ -79,6 +79,7 @@ impl World {
             let home = self.teams[&a.owner].player.home;
             if a.revive_at == Some(self.tick) {
                 a.room_id = home;
+                a.hall_step = None;
                 a.hp = a.max_hp;
                 a.revive_at = None;
                 a.state = "idle".into();

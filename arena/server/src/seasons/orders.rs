@@ -1,5 +1,6 @@
 use super::{
     economy::Tech,
+    hall::walk::Landing,
     hex::Hex,
     rules::Outcome,
     schedule::Phase,
@@ -9,11 +10,13 @@ use super::{
 use skyscraper_arena_server::{ScriptAction, ScriptIntent};
 use std::collections::BTreeMap;
 
-#[derive(Debug, Default, PartialEq)]
+#[derive(Debug, Default, PartialEq, serde::Serialize)]
+#[serde(tag = "type", content = "target", rename_all = "camelCase")]
 pub enum Order {
     #[default]
     Wait,
     Move(Hex),
+    Climb(Landing),
     Gather,
     Deliver,
     Attack(String),
@@ -41,6 +44,9 @@ fn script_order(
     };
     let here = String::from(actor.room_id);
     match &choice.action {
+        ScriptAction::Climb { edge_id } => Landing::from_edge(edge_id)
+            .map(Order::Climb)
+            .unwrap_or_default(),
         ScriptAction::Move { room_id } => Hex::try_from(room_id.clone())
             .ok()
             .filter(|pos| area.contains(pos))
@@ -174,6 +180,11 @@ impl World {
                         _ => script_order(actor, &result.intents, area),
                     },
                     None => self.preset(actor, &index),
+                };
+                let action = match action {
+                    Order::Climb(_) | Order::Wait | Order::Attack(_) => action,
+                    _ if actor.hall_step.is_some() => Order::Climb(Landing::Ground),
+                    _ => action,
                 };
                 orders.insert(id.clone(), action);
             }

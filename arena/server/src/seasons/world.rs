@@ -5,7 +5,7 @@ use super::{
     timeline::Timeline,
 };
 use serde::{Deserialize, Serialize};
-use skyscraper_arena_server::PublishedScript;
+use skyscraper_arena_server::{PublishedScript, ScriptVersionMetadata};
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -50,7 +50,7 @@ pub struct Program {
     pub memory: serde_json::Map<String, serde_json::Value>,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
     pub delivered: u32,
@@ -63,13 +63,17 @@ pub struct Report {
 pub struct Team {
     pub player: Player,
     #[serde(default)]
-    pub timeline: Timeline,
+    pub(super) timeline: Timeline,
     #[serde(default)]
     pub economy: Economy,
     pub actors: [String; 3],
     pub events: VecDeque<Event>,
     pub program: Option<Program>,
+    #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
+    pub versions: VecDeque<ScriptVersionMetadata>,
     pub report: Report,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub splits: Vec<super::archive::Split>,
     // Only protects in-flight compiles. No request survives a restart.
     #[serde(skip)]
     publication: AtomicU64,
@@ -96,13 +100,15 @@ impl Team {
     }
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Actor {
     pub id: String,
     pub owner: String,
     pub role: String,
     pub room_id: Hex,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hall_step: Option<usize>,
     pub hp: u32,
     pub max_hp: u32,
     pub cargo: u32,
@@ -111,7 +117,7 @@ pub struct Actor {
     pub revive_at: Option<u64>,
 }
 
-#[derive(Default, Debug, Serialize, Deserialize)]
+#[derive(Clone, Default, Debug, Serialize, Deserialize)]
 pub struct Site {
     pub owner: Option<String>,
     pub tower: u32,
@@ -130,6 +136,8 @@ pub struct World {
     pub actors: BTreeMap<String, Actor>,
     pub sites: BTreeMap<Hex, Site>,
     pub tickets: BTreeMap<String, String>,
+    #[serde(default)]
+    pub fill_at: Option<u64>,
 }
 
 impl World {
@@ -142,6 +150,7 @@ impl World {
             actors: Default::default(),
             sites: Default::default(),
             tickets: Default::default(),
+            fill_at: None,
         }
     }
 
@@ -150,9 +159,18 @@ impl World {
     }
 
     pub fn join(&mut self, ticket: String) -> String {
+        if self.teams.is_empty() && self.season.minimum_teams > 1 {
+            self.fill_at = Some(self.tick + 6);
+        }
+        let id = format!("p{}", self.teams.len() + 1);
+        self.spawn_team(id.clone());
+        self.tickets.insert(ticket, id.clone());
+        id
+    }
+
+    pub fn spawn_team(&mut self, id: String) {
         let index = self.teams.len();
         let home = Hex::spawn(index);
-        let id = format!("p{}", index + 1);
         let actors = ["scout", "gatherer", "guard"].map(|role| {
             let key = format!("{id}-{role}");
             self.actors.insert(
@@ -162,6 +180,7 @@ impl World {
                     owner: id.clone(),
                     role: role.into(),
                     room_id: home,
+                    hall_step: None,
                     hp: 100,
                     max_hp: 100,
                     cargo: 0,
@@ -192,7 +211,9 @@ impl World {
             actors,
             events: VecDeque::new(),
             program: None,
+            versions: VecDeque::new(),
             report: Report::default(),
+            splits: Vec::new(),
             publication: AtomicU64::new(0),
         };
         team.record(
@@ -200,8 +221,6 @@ impl World {
             "join",
             format!("小队抵达据点 ({}, {})", home.0, home.1),
         );
-        self.teams.insert(id.clone(), team);
-        self.tickets.insert(ticket, id.clone());
-        id
+        self.teams.insert(id, team);
     }
 }
