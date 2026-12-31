@@ -3,7 +3,7 @@ use super::*;
 use crate::seasons::turn::Change;
 use skyscraper_arena_server::{PublishedScript, SourceProject};
 
-async fn example() -> PublishedScript {
+pub(super) async fn example() -> PublishedScript {
     let source = include_str!("../../../../../script-sdk/examples/season-pages.ts");
     let project = SourceProject {
         files: BTreeMap::from([("main.ts".into(), source.into())]),
