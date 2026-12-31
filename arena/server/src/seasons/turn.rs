@@ -21,6 +21,7 @@ impl World {
             Change::Join(ticket) => self.join(ticket),
             Change::Strategy(id, plan) => {
                 let team = self.teams.get_mut(&id).unwrap();
+                team.index_active();
                 // Even re-selecting the same preset cancels older compiles.
                 team.next_publication();
                 team.player.plan = plan;
@@ -30,6 +31,7 @@ impl World {
             }
             Change::Publish(id, script) => {
                 let team = self.teams.get_mut(&id).unwrap();
+                team.deploy_version(&script, self.tick);
                 let memory = team
                     .program
                     .take()
@@ -80,6 +82,10 @@ impl World {
         self.accrue();
         trace.finish(self, blocked);
         let phase = self.phase();
+        if phase != Phase::Settled {
+            self.fill_roster();
+            self.update_opponents();
+        }
         if phase != old_phase {
             let message = match phase {
                 Phase::Opening => unreachable!(),
