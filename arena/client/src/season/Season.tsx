@@ -40,6 +40,8 @@ import { Assignments } from "./duties/Assignments";
 import { TaskQueue } from "./tasks/TaskQueue";
 import { Editor } from "./Editor";
 import { CopyInvite } from "./Invite";
+import { ReportScroll } from "./reports/ReportScroll";
+import { english } from "./reports/language";
 import { JoinList } from "./JoinList";
 import { ArchiveList, ArchiveReport } from "./reports/Archive";
 import { ReceiptSearch } from "./reports/Receipt";
@@ -170,7 +172,7 @@ function Battle({
       ? id
       : bot
         ? `AI ${id.replace(/^bot-/, "")}`
-        : `真人 ${id}`;
+        : `${english ? "Player" : "真人"} ${id}`;
   };
   function show(next: Panel, id = player.plan.target) {
     setPanel(next);
@@ -271,7 +273,7 @@ function Battle({
           }}
         >
           <ScrollText />
-          战报
+          {english ? "Report" : "战报"}
         </button>
         <button disabled={busy} onClick={() => show("plan")}>
           <Swords />
@@ -293,17 +295,28 @@ function Battle({
                   plan: room
                     ? `${kinds[room.kind]} (${room.q}, ${room.r})`
                     : "小队策略",
-                  events: "战报",
+                  events: english ? (
+                    <>
+                      <span className="sr-long">Report</span>
+                      <span className="sr-short">Log</span>
+                    </>
+                  ) : (
+                    "战报"
+                  ),
                   duties: "小队分工",
                   tasks: "任务队列",
-                  rank: "赛季排行",
+                  rank: english ? "Standings" : "赛季排行",
                   research: "科技研究",
                   code: "规则编辑",
                 }[panel]
               }
             </h2>
             <button
-              aria-label="关闭"
+              aria-label={
+                english && (panel === "events" || panel === "rank")
+                  ? "Close"
+                  : "关闭"
+              }
               disabled={busy}
               onClick={() => show(null)}
             >
@@ -329,22 +342,25 @@ function Battle({
             />
           )}
           {panel === "rank" && (
-            <>
-              <strong>{seats(season)}</strong>
+            <ReportScroll label={english ? "Standings" : "赛季排行"}>
+              <strong>
+                {english && season.bots != null
+                  ? `Players ${season.players - season.bots} · AI ${season.bots}`
+                  : seats(season)}
+              </strong>
               {!settled && <CopyInvite id={seat.seasonId} />}
               {admission && <p>{admission}</p>}
-            </>
+              {state.standings.map((s) => (
+                <p className="sc-row" key={s.id}>
+                  <span>
+                    #{s.rank}　{teamLabel(s.id)}
+                    {s.id === player.id && (english ? " (you)" : "（我）")}
+                  </span>
+                  <b>{s.score}</b>
+                </p>
+              ))}
+            </ReportScroll>
           )}
-          {panel === "rank" &&
-            state.standings.map((s) => (
-              <p className="sc-row" key={s.id}>
-                <span>
-                  #{s.rank}　{teamLabel(s.id)}
-                  {s.id === player.id && "（我）"}
-                </span>
-                <b>{s.score}</b>
-              </p>
-            ))}
           {panel === "code" && (
             <Editor
               seat={seat}

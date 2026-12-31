@@ -210,8 +210,7 @@
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .sc .sc-sheet:is(.events, .rank) {
-    margin: 0;
-    max-height: 100%;
+    margin-top: 0;
     padding-block: 6px;
   }
 }
