@@ -174,6 +174,36 @@ export function chantBlink(input: ChantInput, api: BlinkChantApi): void {
 按顺序原样传递。少写 `decorator` 能编译，但配方不匹配；异常或返回 Promise
 也不会改用官方稿。训练墨印仍独立使用 `chantInkStrike` 和 `observe → channel → seal`。
 
+## 慢网：显式启用测试服的地面锚点
+
+仅在开放该能力的 PvE 测试场景提供 `world.slowNet`。`SlowNetRuleDecisionResult`
+在步法、书架和常规动作之外允许 `SlowNetIntentDraft`，不改变旧稿的默认意图集合。
+锚点允许在原位，使用本拍 `anchors` 中的 ID，不传半径、速度或受影响的实体。
+
+```ts
+import type { RuleContext, SlowNetRuleDecisionResult, ChantInput, SlowNetChantApi } from '@skyscraper/arena-script-sdk';
+
+export function decide(ctx: RuleContext): SlowNetRuleDecisionResult {
+  const net = ctx.world.slowNet;
+  const point = net?.anchors[0];
+  const focus = ctx.player.ink;
+  const next = ctx.tick + 1;
+  if (!net?.known || !point || next < net.readyTick ||
+      !focus || focus.energy < 2 || next < focus.busyUntil) return { intents: [] };
+  return { intents: [
+    { type: 'cast', actorId: net.actorId, skillId: 'slow-net', targetId: point.id, priority: 1 },
+  ] };
+}
+
+export function chantSlowNet(input: ChantInput, api: SlowNetChantApi): void {
+  const anchor = api.observe();
+  if (anchor.id === input.targetId) api.decorator(api.pipeline(anchor));
+}
+```
+
+不导出 `chantSlowNet` 时使用[慢网官方稿](skills/slow-net.js)。与步法同为三步，
+但不能跨技能复用观测或管线结果。网的范围、持续时间和减速由权威端结算。
+
 ## 后续接口
 
 - `ArenaScriptApi` 的实体/建筑/资源/任务查询、路径估算与目标评分工具。

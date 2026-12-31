@@ -151,16 +151,24 @@ export interface SeasonPages {
 }
 
 /** Team-visible candidates in millimeters. Cast with the id, never coordinates. */
-export type BlinkLanding = Readonly<Point3Milli> & { readonly id: EntityId };
-export interface BlinkView {
+type SpellPoint = Readonly<Point3Milli> & { readonly id: EntityId };
+export type BlinkLanding = SpellPoint;
+export type SlowNetAnchor = SpellPoint;
+interface PointSpellView {
   readonly known: boolean;
   readonly readyTick: number;
   readonly actorId: EntityId;
+}
+export interface BlinkView extends PointSpellView {
   readonly landings: readonly BlinkLanding[];
+}
+export interface SlowNetView extends PointSpellView {
+  readonly anchors: readonly SlowNetAnchor[];
 }
 
 export interface AuthorizedWorldView {
   readonly blink?: BlinkView;
+  readonly slowNet?: SlowNetView;
   readonly pages?: SeasonPages;
   readonly shelf?: ShelfView;
   readonly tactics?: TacticalSnapshot;
