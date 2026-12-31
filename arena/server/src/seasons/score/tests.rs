@@ -83,6 +83,35 @@ fn legacy_checkpoint_is_a_baseline_not_a_fabricated_phase_or_event() {
 }
 
 #[test]
+fn repairing_a_pre_ledger_final_snapshot_keeps_its_score_without_replaying() {
+    let dir = std::env::temp_dir().join(format!("legacy-repair-{}", uuid::Uuid::new_v4()));
+    let disk = Disk::open(dir.clone()).unwrap();
+    let mut old = json!(Game::from_world(arena(600)));
+    let team = &mut old["world"]["teams"]["p1"];
+    team.as_object_mut().unwrap().remove("ledger");
+    team["player"]["score"] = json!(15);
+    team["report"]["delivered"] = json!(10);
+    team["report"]["defeats"] = json!(1);
+    disk.store("test-7-0", &serde_json::to_vec(&old).unwrap())
+        .unwrap();
+    fs::write(dir.join("test-7-0.results"), b"{").unwrap();
+    fs::write(dir.join("test-7-0.log"), b"unfinished").unwrap();
+    let card = disk
+        .results("test-7-0")
+        .unwrap()
+        .personal("private-ticket")
+        .unwrap();
+    assert_eq!(card["breakdown"]["combat"], 5);
+    assert_eq!(sum(&card["breakdown"]), 15);
+    assert_eq!(card["scoreLedger"]["priorScore"], 15);
+    assert_eq!(card["scoreLedger"]["trackedFromTick"], 600);
+    assert_eq!(card["scoreLedger"]["events"], json!([]));
+    assert_eq!(fs::read(dir.join("test-7-0.log")).unwrap(), b"unfinished");
+    drop(disk);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn full_season_eviction_restart_and_seal_keep_the_same_points_and_ids() {
     let dir = std::env::temp_dir().join(format!("full-score-{}", uuid::Uuid::new_v4()));
     let disk = Disk::open(dir.clone()).unwrap();

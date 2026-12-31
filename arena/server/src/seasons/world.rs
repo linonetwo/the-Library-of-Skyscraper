@@ -5,7 +5,7 @@ use super::{
     timeline::Timeline,
 };
 use serde::{Deserialize, Serialize};
-use skyscraper_arena_server::PublishedScript;
+use skyscraper_arena_server::{PublishedScript, ScriptVersionMetadata};
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -69,6 +69,8 @@ pub struct Team {
     pub actors: [String; 3],
     pub events: VecDeque<Event>,
     pub program: Option<Program>,
+    #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
+    pub versions: VecDeque<ScriptVersionMetadata>,
     pub report: Report,
     #[serde(default)]
     pub(super) ledger: super::score::Ledger,
@@ -132,6 +134,8 @@ pub struct World {
     pub actors: BTreeMap<String, Actor>,
     pub sites: BTreeMap<Hex, Site>,
     pub tickets: BTreeMap<String, String>,
+    #[serde(default)]
+    pub fill_at: Option<u64>,
 }
 
 impl World {
@@ -143,6 +147,7 @@ impl World {
             actors: Default::default(),
             sites: Default::default(),
             tickets: Default::default(),
+            fill_at: None,
         }
     }
 
@@ -151,9 +156,18 @@ impl World {
     }
 
     pub fn join(&mut self, ticket: String) -> String {
+        if self.teams.is_empty() && self.season.minimum_teams > 1 {
+            self.fill_at = Some(self.tick + 6);
+        }
+        let id = format!("p{}", self.teams.len() + 1);
+        self.spawn_team(id.clone());
+        self.tickets.insert(ticket, id.clone());
+        id
+    }
+
+    pub fn spawn_team(&mut self, id: String) {
         let index = self.teams.len();
         let home = Hex::spawn(index);
-        let id = format!("p{}", index + 1);
         let actors = ["scout", "gatherer", "guard"].map(|role| {
             let key = format!("{id}-{role}");
             self.actors.insert(
@@ -193,6 +207,7 @@ impl World {
             actors,
             events: VecDeque::new(),
             program: None,
+            versions: VecDeque::new(),
             report: Report::default(),
             ledger: super::score::Ledger::new(self.tick),
             splits: Vec::new(),
@@ -203,8 +218,6 @@ impl World {
             "join",
             format!("小队抵达据点 ({}, {})", home.0, home.1),
         );
-        self.teams.insert(id.clone(), team);
-        self.tickets.insert(ticket, id.clone());
-        id
+        self.teams.insert(id, team);
     }
 }

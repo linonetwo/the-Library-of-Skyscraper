@@ -1,92 +1,174 @@
-import { useEffect, useState } from "react";
-import { endpoint, request, type Project, type Seat, type State } from "./api";
-import { example } from "./example";
+import { useState } from "react";
+import { Preview, usePreview } from "./Preview";
+import type { Project, Rollback, Seat, State } from "./api";
 import { editorProject, type SavedProject } from "./project";
+import { readProject, useProject } from "./useProject";
+import { useSeasonRead } from "./useSeasonRead";
+import { selectStyle, Versions } from "./Versions";
 
-export function Editor({
-  seat,
-  script,
-  disabled,
-  publish,
-}: {
+type Props = {
   seat: Seat;
+  actors: State["actors"];
   script: State["script"];
   disabled: boolean;
-  publish: (data: Project) => Promise<boolean>;
-}) {
-  const [project, setProject] = useState<Project>();
-  const [source, setSource] = useState("");
-  const [error, setError] = useState("");
-  const key = `arena.season.draft:${seat.seasonId}:${seat.playerId}`;
-  useEffect(() => {
-    let active = true;
-    request<SavedProject | null>(endpoint(seat.seasonId) + "/scripts", seat)
-      .then((data) => {
-        if (!active) return;
-        const current = editorProject(data);
-        setSource(localStorage.getItem(key) ?? current.files[current.entry]);
-        setProject(current);
-      })
-      .catch((e) => {
-        if (active) setError(e.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [seat, key]);
-  if (!project) return <p>{error || "读取项目中…"}</p>;
+  settled: boolean;
+  publish: (data: Project | Rollback) => Promise<boolean>;
+  clearReceipt: () => void;
+};
+
+export function Editor(props: Props) {
+  const { data, error } = useSeasonRead<SavedProject | null>(
+    props.seat,
+    "/scripts",
+  );
+  const initial = readProject(data);
+  if (!initial.project)
+    return <p>{error?.message || initial.error || "读取项目中…"}</p>;
+  return <ProjectEditor {...props} initial={initial.project} />;
+}
+
+function ProjectEditor({
+  seat,
+  actors,
+  script,
+  disabled,
+  settled,
+  publish,
+  clearReceipt,
+  initial,
+}: Props & { initial: Project }) {
+  const [history, setHistory] = useState(false);
+  const { project, draft, file, setFile, edit, replace, deployed, error } =
+    useProject(seat, initial);
   const { entry, files } = project;
-  function edit(value: string) {
-    setSource(value);
-    localStorage.setItem(key, value);
+  const preview = usePreview(seat, project);
+  if (preview.trial)
+    return (
+      <Preview
+        {...preview}
+        trial={preview.trial}
+        actors={actors}
+        settled={settled}
+      />
+    );
+  const unavailable = disabled || settled || !files[entry]?.trim();
+  function take(next?: Project) {
+    if (
+      history &&
+      draft &&
+      !window.confirm("取回此版本将替换未发布的本地草稿，是否继续？")
+    )
+      return;
+    replace(next);
+    clearReceipt();
+    setHistory(false);
   }
   return (
     <>
       <div className="sc-row">
-        <b>
-          {entry} {source !== files[entry] && "· 草稿"}
-        </b>
-        <button disabled={disabled} onClick={() => edit(files[entry])}>
-          还原
-        </button>
-        <button disabled={disabled} onClick={() => edit(example)}>
-          采集示例
+        <small>
+          {script
+            ? `已发布 · 第 ${script.publishedAtTick} 刻 · ${script.sourceHash.slice(0, 12)}`
+            : "预制策略"}
+        </small>
+        <button
+          disabled={disabled}
+          onClick={() => {
+            clearReceipt();
+            setHistory(!history);
+          }}
+        >
+          {history ? "返回编辑" : "版本历史"}
         </button>
       </div>
-      {script && (
-        <small title={script.sourceHash}>
-          已发布 · 第 {script.publishedAtTick} 刻 ·{" "}
-          {script.sourceHash.slice(0, 12)}
-        </small>
+      {error && <p role="alert">{error}</p>}
+      {history ? (
+        <Versions
+          key={script?.sourceHash}
+          seat={seat}
+          disabled={disabled}
+          settled={settled}
+          take={take}
+          rollback={async (sourceHash, next) => {
+            if (await publish({ sourceHash })) {
+              deployed(next, true);
+              setHistory(false);
+            }
+          }}
+        />
+      ) : (
+        <>
+          <div className="sc-row">
+            <b>
+              {entry} {draft && "· 草稿"}
+            </b>
+            <button disabled={disabled || !draft} onClick={() => take()}>
+              还原
+            </button>
+            <button
+              disabled={disabled}
+              onClick={() => take(editorProject(null))}
+            >
+              采集示例
+            </button>
+          </div>
+          {Object.keys(files).length > 1 && (
+            <select
+              className="room-select"
+              style={selectStyle}
+              aria-label="项目文件"
+              value={file}
+              disabled={disabled}
+              onChange={(e) => setFile(e.target.value)}
+            >
+              {Object.keys(files).map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                  {entry === name ? " · 入口" : ""}
+                </option>
+              ))}
+            </select>
+          )}
+          <textarea
+            aria-label="TypeScript 源码"
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="off"
+            readOnly={disabled}
+            value={files[file] ?? ""}
+            onChange={(e) => {
+              edit(e.target.value);
+              clearReceipt();
+            }}
+          />
+          <details>
+            <summary>decide · 可用指令</summary>
+            每人执行 priority 最大的一项，必填 actorId。move /
+            claim（roomId）、gather、deliver、attack（targetId）、build（roomId，kind:
+            "tower"）、repair（buildingId 为房间编号）。每刻移动一格。
+          </details>
+          <div className="sp-actions">
+            <button
+              disabled={unavailable}
+              onClick={() => {
+                clearReceipt();
+                void preview.run();
+              }}
+            >
+              试跑对比
+            </button>
+            <button
+              className="sc-gold"
+              disabled={unavailable}
+              onClick={async () => {
+                if (await publish(project)) deployed(project, false);
+              }}
+            >
+              发布并启用
+            </button>
+          </div>
+        </>
       )}
-      <textarea
-        aria-label="TypeScript 源码"
-        spellCheck={false}
-        autoCorrect="off"
-        autoCapitalize="off"
-        readOnly={disabled}
-        value={source}
-        onChange={(e) => edit(e.target.value)}
-      />
-      <details>
-        <summary>decide · 可用指令</summary>
-        每人执行 priority 最大的一项，必填 actorId。move /
-        claim（roomId）、gather、deliver、attack（targetId）、build（roomId，kind:
-        "tower"）、repair（buildingId 为房间编号）。每刻移动一格。
-      </details>
-      <button
-        className="sc-gold"
-        disabled={disabled || !source.trim()}
-        onClick={async () => {
-          const next = { entry, files: { ...files, [entry]: source } };
-          if (await publish(next)) {
-            setProject(next);
-            localStorage.removeItem(key);
-          }
-        }}
-      >
-        发布并启用
-      </button>
     </>
   );
 }
