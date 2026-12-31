@@ -8,6 +8,7 @@ use skyscraper_arena_server::{atrium as a, pcg};
 use std::io;
 
 mod furnishing;
+mod lines;
 #[cfg(test)]
 mod tests;
 pub(super) mod walk;
@@ -59,7 +60,7 @@ impl Layout {
 }
 
 impl World {
-    pub(super) fn hall(&self, id: Hex) -> Value {
+    pub(super) fn hall(&self, id: Hex, owner: &str) -> Value {
         let stamp = serde_json::to_vec(&(
             &self.layout,
             id,
@@ -82,16 +83,13 @@ impl World {
                 "floorHalfSize": room.floor_half_size}));
         }
         let rect = |r: a::Rect| json!({"x":r.x,"y":r.y});
-        let present: Vec<_> = self
+        let spotted = self.spotter(owner);
+        let actors: Vec<_> = self
             .actors
             .values()
-            .filter(|actor| actor.room_id == id && actor.hp > 0)
-            .collect();
-        let actors: Vec<_> = present
-            .iter()
-            .zip(furnishing::formation(present.len()))
-            .map(|(actor, (x, y))| {
-                let p = actor.hall_position(x, y);
+            .filter(|actor| actor.hp > 0 && actor.room_id == id && spotted(actor))
+            .map(|actor| {
+                let p = actor.hall_position();
                 json!({
                     "id":actor.id, "owner":actor.owner, "role":actor.role,
                     "hp":actor.hp, "state":actor.state, "x":p.x, "y":p.y, "z":p.z,

@@ -139,6 +139,31 @@ fn vent_screens_are_not_portals_or_projectile_paths() {
 }
 
 #[test]
+fn open_central_rays_do_not_skip_slab_edges_stairs_or_casing() {
+    for channel in [Sight, Projectile] {
+        both(p(6000, 0, 1600), p(26899, 29999, 4799), channel, Ok(()));
+        both(
+            p(6000, 12000, 1600),
+            p(6000, 12000, 4800),
+            channel,
+            Err(Block::Solid(Surface::Floor(1))),
+        );
+        both(
+            p(6000, 15000, 2400),
+            p(5999, 15000, 2400),
+            channel,
+            Err(Block::Solid(Surface::Stair(0))),
+        );
+        both(
+            p(26899, 4000, 1600),
+            p(26900, 4000, 1600),
+            channel,
+            Err(Block::ShaftWall),
+        );
+    }
+}
+
+#[test]
 fn finite_bounds_and_zero_length_segments() {
     let ground = p(0, 0, 0);
     both(ground, ground, Walk, Ok(()));

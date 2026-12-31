@@ -26,7 +26,7 @@ impl Job<'_> {
         for actor in &sight.actors {
             let mut view = json!(actor);
             if actor.hall_step.is_some() {
-                let point = actor.hall_position(0, 0);
+                let point = actor.hall_position();
                 view["hallPosition"] = json!(point);
                 view["hallSurface"] = json!(super::super::hall::walk::surface(point));
             }

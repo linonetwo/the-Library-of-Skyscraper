@@ -57,7 +57,7 @@ impl From<&Actor> for Snapshot {
     fn from(a: &Actor) -> Self {
         Self {
             hp: a.hp,
-            hall_position: a.hall_step.map(|_| a.hall_position(0, 0)),
+            hall_position: a.hall_step.map(|_| a.hall_position()),
             room_id: a.room_id,
             cargo: a.cargo,
             state: a.state.clone(),

@@ -108,11 +108,7 @@ impl World {
         if actor.hp < 75 && here == player.home {
             return Order::Wait;
         }
-        if let Some(enemy) = index
-            .at(here)
-            .iter()
-            .filter(|a| a.owner != actor.owner)
-            .min_by_key(|a| a.hp)
+        if let Some(enemy) = index.weakest_enemy(here, &actor.owner, |a| self.clear_shot(actor, a))
         {
             return Order::Attack(enemy.id.clone());
         }

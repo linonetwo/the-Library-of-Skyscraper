@@ -16,13 +16,16 @@ fn editor_layout_and_occupants_survive_checkpoint() {
         kind: "reading".into(),
         floor_half_size: 2,
     });
-    let view = world.hall(home);
+    let view = world.hall(home, &player);
     assert_eq!(view["floors"][1]["kind"], "reading");
     assert_eq!(view["floors"][1]["zone"], "fixed");
     assert_eq!(view["actors"].as_array().unwrap().len(), 3);
     let saved: World = serde_json::from_value(serde_json::to_value(&world).unwrap()).unwrap();
-    assert_ne!(saved.hall(Hex(-90, 80))["layoutId"], view["layoutId"]);
-    assert_eq!(saved.hall(home), view);
+    assert_ne!(
+        saved.hall(Hex(-90, 80), &player)["layoutId"],
+        view["layoutId"]
+    );
+    assert_eq!(saved.hall(home, &player), view);
     for item in view["furniture"].as_array().unwrap() {
         let p: Point3Milli = serde_json::from_value(item.clone()).unwrap();
         assert!(a::support_at(p).is_some());
@@ -31,14 +34,38 @@ fn editor_layout_and_occupants_survive_checkpoint() {
 
 #[test]
 fn dense_formation_stays_on_the_ground() {
-    let mut occupied = BTreeSet::new();
-    for (x, y) in furnishing::formation(768) {
-        assert!(occupied.insert((x, y)));
-        assert_eq!(
-            a::support_at(Point3Milli { x, y, z: 0 }),
-            Some(a::Surface::Floor(0))
-        );
+    let mut world = World::new(Schedule::new("test", 256).unwrap().current(0), 0);
+    for seat in 1..=256 {
+        world.join(format!("ticket-{seat}"));
     }
+    let mut occupied = BTreeSet::new();
+    for actor in world.actors.values_mut() {
+        for owner in [actor.owner.clone(), actor.owner.replacen('p', "bot-", 1)] {
+            actor.owner = owner;
+            let start = actor.hall_position();
+            assert!(occupied.insert((start.x, start.y)));
+            assert_eq!(a::support_at(start), Some(a::Surface::Floor(0)));
+            for goal in [walk::Landing::Upper, walk::Landing::Ground] {
+                loop {
+                    let from = actor.hall_position();
+                    if actor.walk_to(goal) == "idle" {
+                        break;
+                    }
+                    let to = actor.hall_position();
+                    if from == start || to == start {
+                        assert!((to.x - from.x).pow(2) + (to.y - from.y).pow(2) <= 2000 * 2000);
+                    }
+                    assert_eq!(
+                        a::trace(from, to, a::Channel::Walk),
+                        Ok(()),
+                        "{from:?} → {to:?}"
+                    );
+                }
+            }
+            assert_eq!(actor.hall_position(), start);
+        }
+    }
+    assert_eq!(occupied.len(), 2 * 768);
 }
 
 #[test]
@@ -51,7 +78,7 @@ fn route_resumes_on_stairs_and_returns_to_ground() {
         world.actors.get_mut(key).unwrap().walk_to(Upper);
     }
     let mut actor = world.actors.remove(key).unwrap();
-    assert_eq!(walk::surface(actor.hall_position(0, 0)), "stair");
+    assert_eq!(walk::surface(actor.hall_position()), "stair");
     let json = serde_json::to_string(&actor).unwrap();
     actor = serde_json::from_str(&json).unwrap();
     for goal in [Bridge, Upper, Ground] {
@@ -60,7 +87,7 @@ fn route_resumes_on_stairs_and_returns_to_ground() {
                 break;
             }
         }
-        let p = actor.hall_position(18_000, 15_000);
+        let p = actor.hall_position();
         match goal {
             Bridge => assert_eq!(walk::surface(p), "bridge"),
             Upper => assert_eq!(p.z, 10_000),

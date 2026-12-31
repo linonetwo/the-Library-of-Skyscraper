@@ -89,10 +89,11 @@ impl World {
 
     pub fn sight(&self, owner: &str) -> Sight<'_> {
         let area = self.visible(owner);
+        let spotted = self.spotter(owner);
         let actors = self
             .actors
             .values()
-            .filter(|a| a.owner == owner || (a.hp > 0 && area.contains(&a.room_id)))
+            .filter(|a| a.owner == owner || (a.hp > 0 && area.contains(&a.room_id) && spotted(a)))
             .collect();
         Sight {
             rooms: area.into_iter().map(|pos| self.room(pos)).collect(),
@@ -114,5 +115,22 @@ impl<'a> Index<'a> {
 
     pub fn at(&self, id: Hex) -> &[&'a Actor] {
         self.0.get(&id).map_or(&[], Vec::as_slice)
+    }
+
+    // Keep the first tie in actor-ID order. Once a hittable candidate exists,
+    // equal or healthier targets cannot win and need no geometric trace.
+    pub fn weakest_enemy(
+        &self,
+        id: Hex,
+        owner: &str,
+        hittable: impl Fn(&Actor) -> bool,
+    ) -> Option<&'a Actor> {
+        let mut best: Option<&Actor> = None;
+        for &actor in self.at(id) {
+            if actor.owner != owner && best.is_none_or(|b| actor.hp < b.hp) && hittable(actor) {
+                best = Some(actor);
+            }
+        }
+        best
     }
 }
