@@ -36,6 +36,7 @@ import {
   type Rollback,
 } from "./api";
 import { Board } from "./Map";
+import { Assignments } from "./duties/Assignments";
 import { Editor } from "./Editor";
 import { CopyInvite } from "./Invite";
 import { JoinList } from "./JoinList";
@@ -44,7 +45,7 @@ import { BattleReport } from "./reports/BattleReport";
 import { Research } from "./Research";
 import "./season.css";
 
-type Panel = "plan" | "rank" | "events" | "code" | "research" | null;
+type Panel = "plan" | "duties" | "rank" | "events" | "code" | "research" | null;
 function Battle({
   seat,
   leave,
@@ -175,9 +176,11 @@ function Battle({
     <>
       <Board
         state={state}
-        selected={panel === "plan" ? room : undefined}
+        selected={panel === "plan" || panel === "duties" ? room : undefined}
         onSelect={(r) => {
-          if (!busy && panel !== "code") show("plan", r.id);
+          if (busy || panel === "code") return;
+          if (panel === "duties") setTarget(r.id);
+          else show("plan", r.id);
         }}
       />
       <header>
@@ -271,6 +274,7 @@ function Battle({
                     ? `${kinds[room.kind]} (${room.q}, ${room.r})`
                     : "小队策略",
                   events: "战报",
+                  duties: "小队分工",
                   rank: "赛季排行",
                   research: "科技研究",
                   code: "规则编辑",
@@ -324,8 +328,24 @@ function Battle({
               clearReceipt={() => setReceipt("")}
             />
           )}
+          {panel === "duties" && (
+            <Assignments
+              key={script?.sourceHash}
+              seat={seat}
+              squad={squad}
+              script={script}
+              room={room}
+              phase={season.phase}
+              busy={busy}
+              publish={submit}
+              clearReceipt={() => setReceipt("")}
+            />
+          )}
           {panel === "plan" && (
             <>
+              <button className="sd-entry" disabled={busy} onClick={() => show("duties", target)}>
+                <Swords /> 小队分工 <small>逐人安排策略</small>
+              </button>
               {room && (
                 <>
                   <p className="sc-row">

@@ -7,9 +7,11 @@ import { useTimeline } from "./useTimeline";
 export function Timeline({
   seat,
   actors,
+  current,
 }: {
   seat: Seat;
   actors: State["actors"];
+  current?: State["script"];
 }) {
   const { page, index, setIndex, refresh, error, retry } = useTimeline(seat);
   const [tick, setTick] = useState<number>();
@@ -53,6 +55,15 @@ export function Timeline({
           <RefreshCw />
         </button>
       </div>
+      {current && frame && (
+        <small>
+          {frame.source.kind === "script" &&
+          frame.source.sourceHash === current.sourceHash &&
+          frame.source.publishedAtTick === current.publishedAtTick
+            ? "本拍使用当前发布版本"
+            : "本拍使用其他策略，可刷新查看最新一拍。"}
+        </small>
+      )}
       {error ? (
         <>
           <p role="alert">{error}</p>
