@@ -5,8 +5,10 @@ import { editorProject, type SavedProject } from "./project";
 import { readProject, useProject } from "./useProject";
 import { useSeasonRead } from "./useSeasonRead";
 import { selectStyle, Versions } from "./Versions";
+import { taskExample } from "./tasks/example";
 
 type Props = {
+  tasksEnabled: boolean;
   seat: Seat;
   actors: State["actors"];
   script: State["script"];
@@ -28,6 +30,7 @@ export function Editor(props: Props) {
 }
 
 function ProjectEditor({
+  tasksEnabled,
   seat,
   actors,
   script,
@@ -98,7 +101,7 @@ function ProjectEditor({
         />
       ) : (
         <>
-          <div className="sc-row">
+          <div className="sc-row sq-samples">
             <b>
               {entry} {draft && "· 草稿"}
             </b>
@@ -111,6 +114,22 @@ function ProjectEditor({
             >
               采集示例
             </button>
+            {tasksEnabled && (
+              <button
+                disabled={disabled}
+                onClick={() => {
+                  if (
+                    !draft ||
+                    window.confirm(
+                      "载入任务示例将替换未发布的本地草稿，是否继续？",
+                    )
+                  )
+                    take(taskExample());
+                }}
+              >
+                任务示例
+              </button>
+            )}
           </div>
           {Object.keys(files).length > 1 && (
             <select

@@ -1,8 +1,9 @@
-import { type Plan, type Tech } from "./api";
+import { type Plan, type Tech, type State } from "./api";
 import { action } from "./reports/decisions";
 
 type Order = { type: string; target?: string | [string, Tech] };
 export type Side = {
+  tasks?: State["tasks"];
   preset?: Plan["preset"];
   sourceHash?: string;
   memoryBytes?: number;

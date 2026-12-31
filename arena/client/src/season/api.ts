@@ -1,5 +1,6 @@
 import { roleNames } from "../roleTerms";
 import type { Objective } from "./reports/objectives";
+import type { TaskQueueView } from "./tasks/queue";
 
 export const phases = {
   opening: "开局期",
@@ -112,6 +113,7 @@ export type Project = { entry: string; files: Record<string, string> };
 export type Rollback = { sourceHash: string };
 export type State = {
   season: Season;
+  tasks?: TaskQueueView;
   objectives?: Objective[];
   economy?: Economy;
   player: {

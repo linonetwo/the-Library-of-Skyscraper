@@ -3,7 +3,7 @@
   color: var(--gold);
   background: #d7ac6410;
 }
-.sc-sheet.duties {
+.sc-sheet:is(.duties, .tasks) {
   width: min(420px, 100%);
   grid-template-columns: minmax(0, 1fr);
 }
@@ -20,10 +20,10 @@
   gap: 5px;
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  .sc:has(.sc-sheet.duties) :is(header, footer, .sc-squad, .sc-tools) {
+  .sc:has(.sc-sheet:is(.duties, .tasks)) :is(header, footer, .sc-squad, .sc-tools) {
     display: none;
   }
-  .sc .sc-sheet.duties {
+  .sc .sc-sheet:is(.duties, .tasks) {
     grid-area: 1/1/-1/-1;
     align-self: center;
     margin: 0;
