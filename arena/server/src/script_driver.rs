@@ -1,6 +1,6 @@
 use crate::{script_routes::player_rule_context, script_worker::ScriptWorkers};
 use serde_json::json;
-use skyscraper_arena_server::{ScriptDecision, Session};
+use skyscraper_arena_server::{ScriptAction, ScriptDecision, Session, SkillId};
 
 pub async fn advance(session: &mut Session, workers: &ScriptWorkers) {
     if session.result.is_some() {
@@ -77,6 +77,13 @@ pub async fn advance(session: &mut Session, workers: &ScriptWorkers) {
         if let Some(chants) = &decision.chants {
             for chant in chants {
                 if let skyscraper_arena_server::RecordedChant::Worker(record) = chant
+                    && matches!(
+                        decision.intents.get(record.intent_index).map(|i| &i.action),
+                        Some(ScriptAction::Cast {
+                            skill_id: SkillId::InkStrike,
+                            ..
+                        })
+                    )
                     && Some(record.skill_source_hash.as_str())
                         != script.bundle["sourceHash"].as_str()
                 {

@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use skyscraper_arena_server::Point3Milli as Point;
 use std::sync::LazyLock;
 
+mod blink;
 mod release;
 mod start;
 mod view;
@@ -46,6 +47,27 @@ struct Pending {
     start: u64,
     source: String,
     failure: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    landing: Option<blink::Landing>,
+}
+
+impl Pending {
+    fn skill(&self) -> &'static str {
+        if self.landing.is_some() {
+            "blink"
+        } else {
+            "ink-strike"
+        }
+    }
+
+    fn release_tick(&self) -> u64 {
+        self.start
+            + if self.landing.is_some() {
+                blink::DELAY
+            } else {
+                INK.release_delay_ticks
+            }
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -56,6 +78,8 @@ pub(super) struct Focus {
     busy: u64,
     pending: Option<Pending>,
     last: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    blink: Option<blink::Book>,
 }
 
 impl Default for Focus {
@@ -67,6 +91,7 @@ impl Default for Focus {
             busy: 0,
             pending: None,
             last: None,
+            blink: None,
         }
     }
 }
@@ -84,6 +109,6 @@ impl Focus {
     pub fn status(&self) -> Value {
         json!({"energy":self.energy,"maxEnergy":INK.max_energy,
             "castReadyTick":self.ready,"busyUntil":self.busy,
-            "releaseTick":self.pending.as_ref().map(|p|p.start + INK.release_delay_ticks),"last":self.last})
+            "releaseTick":self.pending.as_ref().map(Pending::release_tick),"last":self.last})
     }
 }
