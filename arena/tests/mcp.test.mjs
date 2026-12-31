@@ -3,27 +3,9 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import { Client } from '../tools/node_modules/@modelcontextprotocol/sdk/dist/esm/client/index.js';
-import { StdioClientTransport } from '../tools/node_modules/@modelcontextprotocol/sdk/dist/esm/client/stdio.js';
+import { call, connect } from './mcp-client.mjs';
+export { call, connect };
 
-export async function connect(baseURL) {
-  const client = new Client({ name: 'arena-test', version: '1.0.0' });
-  const transport = new StdioClientTransport({
-    command: process.execPath,
-    args: [fileURLToPath(new URL('../tools/server.mjs', import.meta.url))],
-    env: { ...process.env, ARENA_BASE_URL: baseURL },
-    stderr: 'pipe',
-  });
-  let stderr = '';
-  transport.stderr?.on('data', data => { stderr += data; });
-  await client.connect(transport);
-  return { client, transport, stderr: () => stderr };
-}
-export async function call(client, name, args) {
-  const response = await client.callTool({ name, arguments: args });
-  assert.notEqual(response.isError, true, response.content?.[0]?.text);
-  return JSON.parse(response.content[0].text);
-}
 test('official MCP initialize, tools/list, tools/call and private credentials', async t => {
   const requests = [];
   const authority = createServer(async (req, res) => {
@@ -42,7 +24,23 @@ test('official MCP initialize, tools/list, tools/call and private credentials', 
   const connection = await connect(`http://127.0.0.1:${authority.address().port}`);
   t.after(() => connection.client.close());
   const tools = await connection.client.listTools();
-  assert.equal(tools.tools.length, 22);
+  assert.deepEqual(tools.tools.map(tool => tool.name).sort(), [
+    'Session.create', 'Session.join', 'Session.getState',
+    'Simulation.command', 'Simulation.pause', 'Simulation.step', 'Simulation.reset',
+    'Script.compile', 'Script.preview', 'Script.publish', 'Script.disable',
+    'Script.listVersions', 'Script.getVersion', 'Script.rollback', 'Script.getState',
+    'Replay.getEvents', 'Replay.export',
+    'Page.open', 'Page.getState', 'Page.captureScreenshot', 'Page.close', 'Input.action',
+    'Season.list', 'Season.join', 'Season.state', 'Season.plan', 'Season.publish', 'Season.source',
+    'Season.versions', 'Season.version', 'Season.rollback', 'Season.timeline', 'Season.report', 'Season.preview',
+    'Season.hall',
+  ].sort());
+  for (const tool of tools.tools.filter(tool => tool.name.startsWith('Season.'))) {
+    const readOnly = ['Season.list', 'Season.state', 'Season.source', 'Season.versions', 'Season.version',
+      'Season.timeline', 'Season.report', 'Season.preview', 'Season.hall'].includes(tool.name);
+    assert.equal(tool.annotations.readOnlyHint, readOnly, tool.name);
+    assert.equal(tool.annotations.destructiveHint, !readOnly, tool.name);
+  }
   assert.equal(tools.tools.find(tool => tool.name === 'Script.publish').annotations.readOnlyHint, false);
   assert.equal(tools.tools.find(tool => tool.name === 'Script.disable').annotations.readOnlyHint, false);
   assert.equal(tools.tools.find(tool => tool.name === 'Script.listVersions').annotations.readOnlyHint, true);
@@ -101,6 +99,81 @@ test('official MCP initialize, tools/list, tools/call and private credentials', 
   }
 
 });
+test('Season routes keep seat credentials private and separate from Session handles', async t => {
+  const requests = [];
+  const seasonId = 'test-123';
+  const root = `/api/seasons/${seasonId}`;
+  const files = { 'main.ts': 'export function decide() { return { intents: [] }; }' };
+  const project = { files, entry: 'main.ts' };
+  let seats = 0;
+  const authority = createServer(async (req, res) => {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    const auth = req.headers.authorization;
+    requests.push([req.method, req.url, auth, raw ? JSON.parse(raw) : null]);
+    res.setHeader('Content-Type', 'application/json');
+    if (req.url === '/api/sessions') {
+      res.end(JSON.stringify({ sessionId: 'session-1', playerId: 'p1', token: 'PRIVATE_SESSION' }));
+    } else if (req.url === '/api/seasons') {
+      res.end(JSON.stringify({ seasons: [{ id: seasonId }] }));
+    } else if (req.url === `${root}/join`) {
+      seats++;
+      res.end(JSON.stringify({ seasonId, playerId: `p${seats}`, token: `PRIVATE_${seats}` }));
+    } else if (req.url === `${root}/scripts` && req.method === 'GET') {
+      res.end(JSON.stringify(auth === 'Bearer PRIVATE_1' ? project : null));
+    } else if (req.url === `${root}/plan` && JSON.parse(raw).target === 'hidden') {
+      res.writeHead(400).end(JSON.stringify({ error: `Rejected ${auth}` }));
+    } else {
+      res.end(JSON.stringify({ tick: 7 }));
+    }
+  });
+  await new Promise(resolve => authority.listen(0, '127.0.0.1', resolve));
+  t.after(() => authority.close());
+  const { client, stderr } = await connect(`http://127.0.0.1:${authority.address().port}`);
+  t.after(() => client.close());
+  assert.deepEqual(await call(client, 'Season.list', {}), { seasons: [{ id: seasonId }] });
+  const a = await call(client, 'Season.join', { seasonId });
+  const b = await call(client, 'Season.join', { seasonId });
+  assert.notEqual(a.handle, b.handle);
+  for (const [seat, playerId] of [[a, 'p1'], [b, 'p2']]) {
+    assert.deepEqual(seat, { seasonId, playerId, handle: seat.handle });
+    assert.doesNotMatch(seat.handle, /PRIVATE_/);
+  }
+  const handle = a.handle;
+  assert.deepEqual(await call(client, 'Season.state', { handle }), { tick: 7 });
+  await call(client, 'Season.plan', { handle: b.handle, preset: 'expand' });
+  await call(client, 'Season.publish', { handle, files });
+  assert.deepEqual(await call(client, 'Season.source', { handle }), project);
+  assert.equal(await call(client, 'Season.source', { handle: b.handle }), null);
+  const rejected = await client.callTool({ name: 'Season.plan', arguments: { handle, preset: 'defend', target: 'hidden' } });
+  assert.equal(rejected.isError, true);
+  assert.match(rejected.content[0].text, /HTTP 400/);
+  assert.doesNotMatch(JSON.stringify(rejected), /PRIVATE_|Bearer/);
+  assert.deepEqual(requests, [
+    ['GET', '/api/seasons', undefined, null],
+    ['POST', `${root}/join`, undefined, null],
+    ['POST', `${root}/join`, undefined, null],
+    ['GET', `${root}/state`, 'Bearer PRIVATE_1', null],
+    ['POST', `${root}/plan`, 'Bearer PRIVATE_2', { preset: 'expand', target: null }],
+    ['POST', `${root}/scripts`, 'Bearer PRIVATE_1', project],
+    ['GET', `${root}/scripts`, 'Bearer PRIVATE_1', null],
+    ['GET', `${root}/scripts`, 'Bearer PRIVATE_2', null],
+    ['POST', `${root}/plan`, 'Bearer PRIVATE_1', { preset: 'defend', target: 'hidden' }],
+  ]);
+  const session = await call(client, 'Session.create', { mode: 'training' });
+  const count = requests.length;
+  for (const [name, args] of [
+    ['Season.state', { handle: session.handle }],
+    ['Session.getState', { handle }],
+    ['Season.plan', { handle, preset: 'explore' }],
+    ['Season.join', { seasonId: '..' }],
+  ]) {
+    assert.equal((await client.callTool({ name, arguments: args })).isError, true);
+  }
+  assert.equal(requests.length, count);
+  assert.doesNotMatch(stderr(), /PRIVATE_/);
+});
+
 test('tactical scenario and commands cross the official SDK transport with private handles', async t => {
   const received=[];
   const authority=createServer(async(req,res)=>{

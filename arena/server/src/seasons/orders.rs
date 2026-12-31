@@ -1,4 +1,6 @@
 use super::{
+    economy::Tech,
+    hall::walk::Landing,
     hex::Hex,
     rules::Outcome,
     schedule::Phase,
@@ -8,17 +10,28 @@ use super::{
 use skyscraper_arena_server::{ScriptAction, ScriptIntent};
 use std::collections::BTreeMap;
 
-#[derive(Debug, Default, PartialEq)]
+#[derive(Debug, Default, PartialEq, serde::Serialize)]
+#[serde(tag = "type", content = "target", rename_all = "camelCase")]
 pub enum Order {
     #[default]
     Wait,
     Move(Hex),
+    Climb(Landing),
     Gather,
     Deliver,
     Attack(String),
     Claim,
     Build,
     Repair,
+    LoadForStudy(Hex, Tech),
+    Study(Hex, Tech),
+}
+
+pub(super) fn selected<'a>(actor: &Actor, intents: &'a [ScriptIntent]) -> Option<&'a ScriptIntent> {
+    intents
+        .iter()
+        .filter(|i| i.actor_id == actor.id)
+        .max_by(|a, b| a.priority.total_cmp(&b.priority))
 }
 
 fn script_order(
@@ -26,15 +39,14 @@ fn script_order(
     intents: &[ScriptIntent],
     area: &std::collections::BTreeSet<Hex>,
 ) -> Order {
-    let Some(choice) = intents
-        .iter()
-        .filter(|i| i.actor_id == actor.id)
-        .max_by(|a, b| a.priority.total_cmp(&b.priority))
-    else {
+    let Some(choice) = selected(actor, intents) else {
         return Order::Wait;
     };
     let here = String::from(actor.room_id);
     match &choice.action {
+        ScriptAction::Climb { edge_id } => Landing::from_edge(edge_id)
+            .map(Order::Climb)
+            .unwrap_or_default(),
         ScriptAction::Move { room_id } => Hex::try_from(room_id.clone())
             .ok()
             .filter(|pos| area.contains(pos))
@@ -104,6 +116,11 @@ impl World {
         {
             return Order::Attack(enemy.id.clone());
         }
+        if actor.role == "scout"
+            && let Some(order) = self.research_trip(actor)
+        {
+            return order;
+        }
         if actor.role == "gatherer"
             || (player.plan.preset == Preset::Gather && actor.role == "scout")
         {
@@ -156,8 +173,18 @@ impl World {
                     continue;
                 }
                 let action = match &script {
-                    Some((result, area)) => script_order(actor, &result.intents, area),
+                    Some((result, area)) => match result.study.as_ref() {
+                        Some(study) if study.actor_id == *id => {
+                            Order::Study(study.room_id, study.tech)
+                        }
+                        _ => script_order(actor, &result.intents, area),
+                    },
                     None => self.preset(actor, &index),
+                };
+                let action = match action {
+                    Order::Climb(_) | Order::Wait | Order::Attack(_) => action,
+                    _ if actor.hall_step.is_some() => Order::Climb(Landing::Ground),
+                    _ => action,
                 };
                 orders.insert(id.clone(), action);
             }

@@ -20,6 +20,9 @@ use std::{
 };
 use tokio::sync::{Mutex, RwLock, watch};
 
+#[cfg(test)]
+mod tests;
+
 #[derive(Clone)]
 pub struct Table {
     pub game: Arc<RwLock<Game>>,
@@ -27,16 +30,34 @@ pub struct Table {
     // Rule edits and turns share one order. Observers can read a consistent frame
     // while V8 is working or the checkpoint is being flushed.
     pub writer: Arc<Mutex<()>>,
+    // The durable tick. A single background flush holds this gate, never the
+    // simulation lock. An input waits for it before appending to the journal.
+    pub checkpoint: Arc<Mutex<u64>>,
+}
+
+impl Table {
+    // Startup seals restored results before registration. During play the
+    // durable tick reaches the final tick only after Disk::save also sealed it.
+    pub(super) fn can_retire(&self, world: &World) -> bool {
+        world.phase() == Phase::Settled
+            && (world.teams.is_empty()
+                || self
+                    .checkpoint
+                    .try_lock()
+                    .is_ok_and(|tick| *tick == world.tick))
+    }
 }
 
 #[derive(Clone)]
 pub struct Hub {
+    layout: Arc<super::hall::Layout>,
     tables: Arc<RwLock<BTreeMap<String, Table>>>,
-    pub identity: Identity,
+    pub(super) identity: Identity,
     pub disk: Arc<Disk>,
     pub schedule: Schedule,
     pub compiler: Arc<super::compiler::Compiler>,
     workers: ScriptWorkers,
+    pub previews: ScriptWorkers,
     shutdown: watch::Receiver<bool>,
 }
 
@@ -57,15 +78,20 @@ impl Hub {
         let disk = Disk::open(root.clone())?;
         let hub = Self {
             identity: Identity::open(&root)?,
+            layout: Arc::new(super::hall::Layout::configured()?),
             tables: Default::default(),
             disk: Arc::new(disk),
             schedule,
             compiler: Default::default(),
             workers: ScriptWorkers::for_seasons(),
+            previews: ScriptWorkers::default(),
             shutdown,
         };
         let time = now();
         for id in hub.disk.ids()? {
+            if schedule.past_retention(&id, time) && hub.disk.sealed(&id) {
+                continue;
+            }
             let game = match hub.disk.load(&id) {
                 Ok(game) => game,
                 Err(e) if schedule.past_retention(&id, time) => {
@@ -74,6 +100,7 @@ impl Hub {
                 }
                 Err(e) => return Err(e),
             };
+            hub.disk.seal(&game.world)?;
             if game.world.phase() != Phase::Settled
                 || time < game.world.season.ends_at + schedule.interval
             {
@@ -99,21 +126,23 @@ impl Hub {
     async fn rotate(&self, time: u64) {
         let season = self.schedule.current(time);
         if !self.tables.read().await.contains_key(&season.id) {
-            self.register(Game::from_world(World::new(season, time)))
-                .await;
+            let mut world = World::new(season, time);
+            world.layout = (*self.layout).clone();
+            self.register(Game::from_world(world)).await;
         }
         self.tables.write().await.retain(|_, table| {
             let Ok(game) = table.game.try_read() else {
                 return true;
             };
             time < game.world.season.ends_at + self.schedule.interval
-                || game.world.phase() != Phase::Settled
+                || !table.can_retire(&game.world)
         });
     }
 
     async fn register(&self, game: Game) {
         let id = game.world.season.id.clone();
         let table = Table {
+            checkpoint: Arc::new(Mutex::new(game.world.tick)),
             game: Arc::new(RwLock::new(game)),
             ops: Default::default(),
             writer: Default::default(),
@@ -128,6 +157,9 @@ impl Hub {
             loop {
                 tokio::select! { _=shutdown.changed()=>break, _=interval.tick()=>{} }
                 let _writer = table.writer.lock().await;
+                if *shutdown.borrow() {
+                    break;
+                }
                 match tick(&table, &workers, &disk, now()).await {
                     Ok(true) => break,
                     Ok(false) => {}
@@ -138,12 +170,13 @@ impl Hub {
     }
 
     pub async fn table(&self, id: &str) -> Result<Table, Error> {
-        self.tables
-            .read()
+        self.live(id)
             .await
-            .get(id)
-            .cloned()
             .ok_or_else(|| error(StatusCode::NOT_FOUND, "赛季已归档"))
+    }
+
+    pub async fn live(&self, id: &str) -> Option<Table> {
+        self.tables.read().await.get(id).cloned()
     }
 
     pub async fn list(&self) -> Vec<Table> {
@@ -202,19 +235,5 @@ async fn tick(
             .unwrap()
             .turn(&game.world, started.elapsed(), scripts, count, failed);
     }
-    let game = table.game.clone().read_owned().await;
-    let settled = game.world.phase() == Phase::Settled;
-    let disk = disk.clone();
-    let started = Instant::now();
-    let saved = tokio::task::spawn_blocking(move || disk.save(&game))
-        .await
-        .map_err(io::Error::other)
-        .and_then(|r| r);
-    table
-        .ops
-        .lock()
-        .unwrap()
-        .saved(started.elapsed(), saved.is_ok());
-    saved?;
-    Ok(settled)
+    table.checkpoint(disk, retry).await
 }

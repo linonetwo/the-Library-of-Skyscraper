@@ -1,4 +1,5 @@
 import {mapStudyIndex} from "./mapStudyIndex";
+import { inkProfile } from "./spells/liveInk";
 import { Assets } from "pixi.js";
 import { animationActions } from "./animationCatalog";
 import { animationLayerNames } from "./walkLayers";
@@ -31,7 +32,7 @@ export function loadMainDefinition() {
       if(!response.ok)throw new Error(`角色资源索引 ${response.status}`);
       return response.json() as Promise<AssetSetIndex>;
     });
-    const study=new URLSearchParams(window.location.search).get("study")==="cast-recover";
+    const study=inkProfile() || new URLSearchParams(window.location.search).get("study")==="cast-recover";
     const [main,preview]=await Promise.all([
       readIndex("/assets/iso-v030-base/index.json"),
       study?readIndex("/assets/iso-v070-combat-study/index.json"):Promise.resolve(undefined),

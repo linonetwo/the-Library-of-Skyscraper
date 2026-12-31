@@ -71,6 +71,7 @@ fn reassignment_finishes_delivery_before_contesting_an_open_objective() {
         Plan {
             preset: Preset::Expand,
             target: None,
+            study: None,
         },
     ));
     for _ in 0..6 {
@@ -141,6 +142,7 @@ fn acknowledged_edit_survives_exit_between_ticks() {
             Plan {
                 preset: Preset::Defend,
                 target: None,
+                study: None,
             },
         ),
     )

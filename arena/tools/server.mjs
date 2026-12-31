@@ -26,12 +26,12 @@ const commandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('build'), roomId: identifier, kind: z.enum(['tower', 'catalog']) }).strict(),
   z.object({ type: z.literal('rule'), preset: z.enum(['gather', 'defend', 'explore']), retreatHp: z.number().int().min(0).max(100), assignTasks: z.boolean().optional() }).strict(),
 ]);
-async function request(path, body, token) {
+async function request(path, body, token, { method = body === undefined ? 'GET' : 'POST', timeout = 10000 } = {}) {
   const response = await fetch(new URL(path, base), {
-    method: body === undefined ? 'GET' : 'POST',
+    method,
     headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(timeout),
     redirect: 'error',
   });
   if (!response.ok) {
@@ -73,11 +73,66 @@ function tool(name, description, inputSchema, run, readOnly = false) {
       // Fixed SDK/API messages only, no stack or credentials on stdout.
       const message = error.message?.startsWith('Arena authority rejected')
         || error.message?.startsWith('Unknown session handle')
+        || error.message?.startsWith('Unknown season handle')
         ? error.message : 'Arena request failed; check the configured authority is running';
       return { isError: true, content: [{ type: 'text', text: message }] };
     }
   });
 }
+const seats = new Map();
+const seatSchema = { handle: identifier.describe('Opaque local handle from Season.join, valid in this MCP process only.') };
+function seasonRequest(handle, suffix, body, options) {
+  const seat = seats.get(handle);
+  if (!seat) throw new Error('Unknown season handle; join a season first');
+  return request(`/api/seasons/${encodeURIComponent(seat.seasonId)}/${suffix}`, body, seat.token, options);
+}
+tool('Season.list', 'List seasons, clocks, occupancy and next opening.', {}, () => request('/api/seasons'), true);
+tool('Season.join', 'Take a new seat. Reuse the returned handle after a connection failure; joining again creates another player.',
+  { seasonId: identifier.regex(/^[\w-]+$/) }, async ({ seasonId }) => {
+    const reply = await request(`/api/seasons/${encodeURIComponent(seasonId)}/join`, undefined, undefined, { method: 'POST' });
+    const { playerId, token } = z.object({ seasonId: z.literal(seasonId), playerId: identifier, token: z.string().min(1) }).parse(reply);
+    const handle = randomUUID();
+    seats.set(handle, { seasonId, token });
+    return { handle, seasonId, playerId };
+  });
+tool('Season.state', 'Read this seat’s visible rooms, actors, standings, events and script status. Poll at season.tickSeconds.',
+  seatSchema, ({ handle }) => seasonRequest(handle, 'state'), true);
+tool('Season.hall', 'Read a visible room’s full hall at one tick: floors, geometry, furniture and actors in millimetres. Refresh with Season.state; rooms outside squad sight return 404.',
+  { ...seatSchema, roomId: identifier.regex(/^pcg:-?\d+:-?\d+$/).describe('Visible rooms[].id from Season.state, e.g. pcg:4:0.') },
+  ({ handle, roomId }) => seasonRequest(handle, `rooms/${encodeURIComponent(roomId)}/hall`), true);
+tool('Season.timeline', 'Read recent decisions for this seat, oldest first within each page. Pass nextBeforeTick as beforeTick for older frames; gaps mark missing history. Unavailable after archival.',
+  { ...seatSchema, beforeTick: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+    limit: z.number().int().min(1).max(24).optional() },
+  ({ handle, beforeTick, limit }) => {
+    const query = new URLSearchParams();
+    if (beforeTick !== undefined) query.set('beforeTick', String(beforeTick));
+    if (limit !== undefined) query.set('limit', String(limit));
+    return seasonRequest(handle, query.size ? `timeline?${query}` : 'timeline');
+  }, true);
+tool('Season.report', 'Read this seat’s score breakdown, closed phases and standings. Reuse the same handle after archival, even when state and timeline return 404.',
+  seatSchema, ({ handle }) => seasonRequest(handle, 'report'), true);
+tool('Season.plan', 'Switch from script to preset. Target a visible room or omit for automatic selection. Omit study or pass null to stop research. Returns state including economy.',
+  { ...seatSchema, preset: z.enum(['gather', 'expand', 'defend']), target: identifier.nullable().optional(),
+    study: z.enum(['logistics', 'construction', 'catalog', 'combat', 'chant']).nullable().optional() },
+  ({ handle, preset, target = null, study }) => seasonRequest(handle, 'plan', { preset, target, study }));
+const seasonProject = { ...seatSchema, files: z.record(z.string(), z.string()), entry: z.string().optional() };
+function submitProject(path, { handle, files, entry = 'main.ts' }) {
+  return seasonRequest(handle, path, { files, entry }, { timeout: 45000 });
+}
+tool('Season.preview', 'Compare the active preset or rule and a TypeScript draft on one tick. Read active/draft orders by actor ID and check each side’s error. Does not publish or commit memory.',
+  seasonProject, args => submitProject('scripts/preview', args), true);
+tool('Season.publish', 'Compile and activate a TypeScript decide(ctx) rule for subsequent ticks. Returns state; check script.lastError.',
+  seasonProject, args => submitProject('scripts', args));
+tool('Season.source', 'Read this seat’s active TypeScript project or null.',
+  seatSchema, ({ handle }) => seasonRequest(handle, 'scripts'), true);
+const versionSchema = { ...seatSchema, sourceHash: identifier.regex(/^[\w-]+$/).describe('A sourceHash from Season.versions for this seat.') };
+tool('Season.versions', 'List this seat’s 12 most recently used distinct rules and activeSourceHash (null on preset).',
+  seatSchema, ({ handle }) => seasonRequest(handle, 'scripts/versions'), true);
+tool('Season.version', 'Read metadata and the original TypeScript project for a retained rule, without activating it.',
+  versionSchema, ({ handle, sourceHash }) => seasonRequest(handle, `scripts/versions/${encodeURIComponent(sourceHash)}`), true);
+tool('Season.rollback', 'Activate a retained rule next tick without rewinding the season. Switching versions resets script memory. Returns state.',
+  versionSchema, ({ handle, sourceHash }) => seasonRequest(handle, 'scripts/rollback', { sourceHash }));
+
 tool('Session.create', 'Create an isolated training session or an online room. Credentials stay in MCP process memory; returned handle expires when this process exits.',
   { mode: z.enum(['training', 'online']), scenarioId:z.enum(['first-expedition','seal-contest']).optional(), seed: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional() },
   args => saveSession('/api/sessions', args));

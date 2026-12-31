@@ -1,26 +1,40 @@
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::{
+    collections::VecDeque,
     io,
     path::PathBuf,
     process::Stdio,
-    sync::{
-        Arc,
-        atomic::{AtomicUsize, Ordering},
-    },
+    sync::{Arc, Mutex},
+    time::Duration,
 };
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     process::{Child, ChildStdin, ChildStdout, Command},
-    sync::Mutex,
+    sync::{Semaphore, SemaphorePermit},
+    time::timeout,
 };
 
 #[derive(Clone)]
 pub struct ScriptWorkers(Arc<Pool>);
 
 struct Pool {
-    slots: Vec<Mutex<Option<Worker>>>,
-    next: AtomicUsize,
+    capacity: usize,
+    available: Semaphore,
+    idle: Mutex<VecDeque<Option<Worker>>>,
     launch: fn() -> io::Result<Command>,
+}
+
+struct Slot<'a> {
+    pool: &'a Pool,
+    _permit: SemaphorePermit<'a>,
+    worker: Option<Worker>,
+}
+
+impl Drop for Slot<'_> {
+    fn drop(&mut self) {
+        // Return the slot before releasing the permit, even on cancellation.
+        self.pool.idle.lock().unwrap().push_back(self.worker.take());
+    }
 }
 
 struct Worker {
@@ -42,43 +56,103 @@ impl ScriptWorkers {
 
     pub fn for_seasons() -> Self {
         let cpus = std::thread::available_parallelism().map_or(2, usize::from);
-        Self::pool(cpus.clamp(2, 8), runner_command)
+        Self::season_pool(cpus.clamp(2, 8))
+    }
+
+    pub(crate) fn season_pool(count: usize) -> Self {
+        Self::pool(count, runner_command)
     }
 
     pub fn capacity(&self) -> usize {
-        self.0.slots.len()
+        self.0.capacity
     }
 
     fn pool(count: usize, launch: fn() -> io::Result<Command>) -> Self {
         Self(Arc::new(Pool {
-            slots: (0..count).map(|_| Mutex::new(None)).collect(),
-            next: AtomicUsize::new(0),
+            capacity: count,
+            available: Semaphore::new(count),
+            idle: Mutex::new((0..count).map(|_| None).collect()),
             launch,
         }))
     }
 
     pub async fn execute(&self, request: &Value) -> Result<Value, String> {
-        let index = self.0.next.fetch_add(1, Ordering::Relaxed) % self.0.slots.len();
-        let slots = &self.0.slots;
-        let mut slot = match slots[index..]
-            .iter()
-            .chain(&slots[..index])
-            .find_map(|s| s.try_lock().ok())
-        {
-            Some(free) => free,
-            None => slots[index].lock().await,
+        let mut slot = self.acquire().await;
+        let worker = slot.take_live()?.map_or_else(|| self.launch(), Ok)?;
+        slot.exchange(worker, request).await
+    }
+
+    pub async fn execute_season(&self, request: &Value) -> Result<Value, String> {
+        let mut slot = self.acquire().await;
+        let worker = match slot.take_live()? {
+            Some(worker) => worker,
+            None => {
+                // Only a fixed host probe gets the cold filesystem/V8 startup
+                // allowance. Never send a player's bundle under this deadline.
+                timeout(Duration::from_secs(10), self.start_season_worker())
+                    .await
+                    .map_err(|_| "season script worker startup timeout")??
+            }
         };
+        timeout(Duration::from_millis(350), slot.exchange(worker, request))
+            .await
+            .map_err(|_| "season script worker timeout".to_owned())?
+    }
+
+    fn launch(&self) -> Result<Worker, String> {
+        Worker::spawn((self.0.launch)().map_err(message)?)
+    }
+
+    async fn start_season_worker(&self) -> Result<Worker, String> {
+        let pool = self.clone();
+        let mut worker = tokio::task::spawn_blocking(move || pool.launch())
+            .await
+            .map_err(message)??;
+        let probe = json!({
+            "bundle": {
+                "sourceHash": "season-warmup",
+                "code": "var __arenaRule = {decide: () => ({intents: []})};"
+            },
+            "context": {"tick": 0}
+        });
+        let ready = worker.exchange(&probe).await?;
+        if ready["decision"]["intents"] != json!([]) {
+            return Err("season script worker startup failed".into());
+        }
+        Ok(worker)
+    }
+
+    async fn acquire(&self) -> Slot<'_> {
+        // One FIFO wait queue for all tables. Any returned worker can serve
+        // its head; no waiter is pinned to a particular busy child.
+        let permit = self.0.available.acquire().await.unwrap();
+        let worker = self.0.idle.lock().unwrap().pop_front().unwrap();
+        Slot {
+            pool: &self.0,
+            _permit: permit,
+            worker,
+        }
+    }
+}
+
+impl Slot<'_> {
+    fn take_live(&mut self) -> Result<Option<Worker>, String> {
+        let Some(mut worker) = self.worker.take() else {
+            return Ok(None);
+        };
+        Ok(worker
+            .child
+            .try_wait()
+            .map_err(message)?
+            .is_none()
+            .then_some(worker))
+    }
+
+    async fn exchange(mut self, mut worker: Worker, request: &Value) -> Result<Value, String> {
         // Ownership leaves the slot during exchange: cancellation also drops
         // the child, so its pending response cannot become another tick's result.
-        let mut worker = match slot.take() {
-            Some(worker) => worker,
-            None => Worker::spawn((self.0.launch)().map_err(message)?)?,
-        };
-        if worker.child.try_wait().map_err(message)?.is_some() {
-            worker = Worker::spawn((self.0.launch)().map_err(message)?)?;
-        }
         let response = worker.exchange(request).await?;
-        *slot = Some(worker);
+        self.worker = Some(worker);
         Ok(response)
     }
 }

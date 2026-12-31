@@ -204,7 +204,7 @@ async fn main() {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| "data".into());
     let store = Store::open(directory.clone()).expect("restore arena sessions");
-    let seasons = seasons::router(directory, &store).await;
+    let (seasons, season_hub) = seasons::router(directory, &store).await;
     let port: u16 = std::env::var("ARENA_PORT")
         .unwrap_or_else(|_| "8787".into())
         .parse()
@@ -275,12 +275,13 @@ async fn main() {
         )
         .with_state(store.clone());
     println!("Arena authority listening on http://{address}");
-    axum::serve(listener, app)
+    let served = axum::serve(listener, app)
         .with_graceful_shutdown(lifecycle::shutdown(store.clone(), clock))
-        .await
-        .unwrap();
-    store
-        .checkpoint()
-        .await
-        .expect("save arena sessions on shutdown");
+        .await;
+    // Drain HTTP writers first. Also stop clocks if the listener itself failed.
+    store.shutdown.send_replace(true);
+    let (season_result, sessions) = tokio::join!(season_hub.flush(), store.checkpoint());
+    season_result.expect("save arena seasons on shutdown");
+    sessions.expect("save arena sessions on shutdown");
+    served.expect("serve arena");
 }

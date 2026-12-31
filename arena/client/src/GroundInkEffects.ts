@@ -4,8 +4,9 @@ import {clipDuration,frameAt,type ClipTiming} from './animationTiming';
 import {inkRelease} from './tacticalAnimation';
 import {project} from './isoGeometry';
 import type {Snapshot} from './types';
+import { InkLayer } from "./spells/InkLayer";
+import { inkProfile, selectInkCues, type InkPose, type Viewport } from "./spells/liveInk";
 type InkDescriptor=Pick<AtlasDescriptor,'groundPivot'|'renderScale'|'layers'>&{clip:ClipTiming};
-type ReleasePose={id:string;castReleaseTip?:{x:number;y:number}};
 /** A separate ground atlas: its source already has the correct 2:1 ellipse. */
 export async function loadGroundInk(){
  const root='/assets/iso-v070-combat-study/ink-fx';
@@ -17,12 +18,26 @@ export async function loadGroundInk(){
 }
 export class GroundInkEffects{
  private nodes=new Map<number,{node:Container;ink:Sprite;ray:Graphics}>();
- constructor(private parent:Container,private assets:Awaited<ReturnType<typeof loadGroundInk>>){}
- update(snapshot:Snapshot,simTimeMs:number,poses:readonly ReleasePose[]){
+ private readonly shader?: InkLayer;
+ constructor(private parent:Container,private assets:Awaited<ReturnType<typeof loadGroundInk>>,entities:Container){
+  if (inkProfile()) this.shader = new InkLayer(parent, entities);
+ }
+ destroy(){
+  this.shader?.destroy();
+  for(const {node} of this.nodes.values()) node.destroy({children:true});
+  this.nodes.clear();
+ }
+ update(snapshot:Snapshot|undefined,simTimeMs:number,poses:readonly InkPose[],viewport:Viewport){
   const visible=new Set<number>(),report:{eventId:number;frame:number;x:number;y:number}[]=[];
   const {descriptor,textures}=this.assets,duration=clipDuration(descriptor.clip);
-  for(const event of snapshot.events){
-   const point=inkRelease(event.tactical),elapsed=simTimeMs-event.tick*(snapshot.tickDurationMs??500);
+  if (this.shader) {
+    const cues = snapshot ? selectInkCues(snapshot, simTimeMs, poses, duration) : [];
+    return this.shader.sample(cues, viewport).map(({eventId, age, point}) => ({
+      eventId, frame: frameAt(descriptor.clip, age * duration), ...point
+    }));
+  }
+  for(const event of snapshot?.events ?? []){
+   const point=inkRelease(event.tactical),elapsed=simTimeMs-event.tick*(snapshot?.tickDurationMs??500);
    if(!point||elapsed<0||elapsed>=duration)continue;
    visible.add(event.id);
    let view=this.nodes.get(event.id);

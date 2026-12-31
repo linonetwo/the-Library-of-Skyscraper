@@ -6,6 +6,7 @@ const target = loadEnv(mode, ".", "").ARENA_PROXY_TARGET || "http://127.0.0.1:87
 const proxy = { "/api": { target }, "/ws": { target, ws: true } };
 
 return {
+  build: { rollupOptions: { input: ["index.html", "layout/index.html"] } },
   plugins: [react()],
   optimizeDeps: {
     include: [
