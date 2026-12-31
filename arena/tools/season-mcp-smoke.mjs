@@ -40,9 +40,9 @@ try {
     env: { ...process.env, ARENA_BASE_URL: origin },
   }));
   const { tools } = await client.listTools();
-  for (const name of ['list', 'join', 'state', 'plan', 'publish', 'source', 'versions', 'version', 'rollback']) {
+  for (const name of ['list', 'join', 'state', 'plan', 'publish', 'source', 'versions', 'version', 'rollback', 'timeline', 'report']) {
     assert.equal(tools.find(t => t.name === `Season.${name}`).annotations.readOnlyHint,
-      ['list', 'state', 'source', 'versions', 'version'].includes(name));
+      ['list', 'state', 'source', 'versions', 'version', 'timeline', 'report'].includes(name));
   }
   const { seasons } = await call('list');
   const seasonId = seasons.sort((a, b) => b.opensAt - a.opensAt)[0].id;
@@ -107,6 +107,34 @@ try {
   assert.equal(other.player.plan.study, 'logistics');
   const stopped = await call('plan', { handle: b.handle, preset: 'expand', study: null });
   assert.equal(stopped.player.plan.study ?? null, null);
+  const latest = await call('timeline', { handle, limit: 1 });
+  assert.equal(latest.playerId, a.playerId);
+  assert.equal(latest.frames.length, 1);
+  assert.equal(latest.nextBeforeTick, latest.frames[0].tick);
+  const older = await call('timeline', { handle, beforeTick: latest.nextBeforeTick, limit: 24 });
+  assert.equal(older.frames.at(-1).tick, latest.nextBeforeTick - 1);
+  assert([...older.frames, ...latest.frames].some(f => f.source.sourceHash === sourceHash));
+  const report = await call('report', { handle });
+  assert.equal(report.playerId, a.playerId);
+  assert.equal(report.season.id, seasonId);
+  assert(report.breakdown && report.closedPhases && report.standings);
+  console.log('Timeline and report:', latest.tick, older.frames.length, report.season.phase);
+  if (process.argv.includes('--archive')) {
+    await call('plan', { handle, preset: 'gather' });
+    const deadline = Date.now() + 15 * 60_000;
+    while ((await call('list')).seasons.some(s => s.id === seasonId)) {
+      assert(Date.now() < deadline, 'Season did not rotate out');
+      await delay(5000);
+    }
+    for (const name of ['state', 'timeline']) await assert.rejects(call(name, { handle }), /HTTP 404/);
+    for (const seat of [a, b]) {
+      const card = await call('report', { handle: seat.handle });
+      assert.equal(card.season.id, seasonId);
+      assert.equal(card.playerId, seat.playerId);
+      assert.equal(card.season.phase, 'settled');
+      console.log('Archived report:', card.playerId, card.score, card.closedPhases.length);
+    }
+  }
   console.log('Season MCP OK:', seasonId, a.playerId, b.playerId, sourceHash, other.economy.tech);
 } finally {
   await client.close();

@@ -53,6 +53,14 @@ values from previous results; keep the MCP process running):
    activating it. Use a hash from this seat's `versions`, not another player's.
 9. `Season.rollback({handle, sourceHash})` → state. The rule runs next tick;
    switching hashes clears script memory but does not rewind the world.
+10. `Season.timeline({handle, limit:12})` → recent decisions, oldest first on
+    each page. `limit` is 1–24. For earlier frames pass `beforeTick` equal to
+    `nextBeforeTick` (exclusive); stop on `null`. Only the last 64 ticks can
+    be retained. Respect `gaps`, including after a restart.
+11. `Season.report({handle})` → your score breakdown, closed phases and standings.
+    After the season leaves `Season.list` and state/timeline return 404, keep
+    the original handle and MCP process: report still reads the archived result.
+    Neither read advances the season.
 
 Run the two-seat stdio smoke from `arena/tools` with real local binaries:
 
@@ -63,8 +71,10 @@ node season-mcp-smoke.mjs /absolute/path/to/season-authority
 ```
 
 It starts its own loopback authority on an ephemeral port with temporary data,
-requires season economy and version history, and checks gathering, research,
-two revisions, seat isolation, preset fallback and rollback.
+requires economy, version history, timeline and report support, and checks
+gathering, research, two revisions, seat isolation, rollback, paging and live
+reports. Append `--archive` to wait for natural rotation (about 10–12 minutes)
+and check both archived reports with the same handles.
 
 ### Session scripts
 
