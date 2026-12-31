@@ -1,5 +1,5 @@
 //! Short presentation history, separate from the durable score and decision ledgers.
-use super::{Hex, World, lines};
+use super::{Hex, World};
 use crate::seasons::world::Actor;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, VecDeque};
@@ -21,11 +21,11 @@ pub(in crate::seasons) struct Volley {
 }
 
 impl Volley {
-    pub fn strike(&mut self, world: &World, room: &[&Actor], a: &Actor, b: &Actor, power: u32) {
-        let p = lines::feet(a, room);
-        let q = lines::feet(b, room);
+    pub fn strike(&mut self, world: &World, a: &Actor, b: &Actor, power: u32) {
+        let p = a.hall_position();
+        let q = b.hall_position();
         let close = (p.x - q.x).pow(2) + (p.y - q.y).pow(2) + (p.z - q.z).pow(2) <= 1800 * 1800;
-        let source = world.spotted(&b.owner, a).then(|| a.id.clone());
+        let source = world.spotter(&b.owner)(a).then(|| a.id.clone());
         self.add(
             &a.owner,
             source,
@@ -77,7 +77,8 @@ impl Impacts {
     }
 
     pub(super) fn view(&self, world: &World, room: Hex, owner: &str) -> Vec<Value> {
-        let visible = |a: &Actor| a.room_id == room && a.hp > 0 && world.spotted(owner, a);
+        let spotted = world.spotter(owner);
+        let visible = |a: &Actor| a.room_id == room && a.hp > 0 && spotted(a);
         let mut events = Vec::new();
         for (tick, hits) in &self.0 {
             for h in hits.iter().filter(|h| h.room == room) {
