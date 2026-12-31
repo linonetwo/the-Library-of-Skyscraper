@@ -140,6 +140,8 @@ export interface SeasonPages {
     readonly shelfId: EntityId;
     readonly action: 'scanShelf' | 'identifyShelf' | 'invokePage';
     readonly key: string | null;
+    readonly submittedKey: string | null;
+    readonly recipe: { readonly cargo: number; readonly compute: number; readonly supplies: number } | null;
     readonly expiresAtTick: number | null;
     readonly blockedReason: string | null;
     readonly spent: { readonly cargo: number; readonly compute: number };

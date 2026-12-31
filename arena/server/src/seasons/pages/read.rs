@@ -88,12 +88,13 @@ impl World {
         {
             book.receipts.clear();
         }
-        let action = match op {
-            Operation::ScanShelf => "scanShelf",
-            Operation::IdentifyShelf => "identifyShelf",
-            Operation::InvokePage { .. } => "invokePage",
+        let (action, submitted) = match op {
+            Operation::ScanShelf => ("scanShelf", None),
+            Operation::IdentifyShelf => ("identifyShelf", None),
+            Operation::InvokePage { key } => ("invokePage", Some(key)),
         };
         book.receipts.push(json!({"tick":self.tick,"actorId":id,"shelfId":shelf,"action":action,
+            "submittedKey":submitted,"recipe":entry.and_then(|e|e.recipe(self.tick)),
             "key":entry.map(|e| &e.key),"expiresAtTick":entry.map(|e|e.expires),
             "blockedReason":reason,"spent":{"cargo":before-actor.cargo,"compute":u32::from(supplies>0)},
             "supplies":supplies}));

@@ -33,7 +33,8 @@ export function decide(ctx: RuleContext): RuleDecisionResult<ActionIntentDraft |
   }
   // Legacy halls can have machinery on both landings. Remember exhausted
   // destinations even while crossing the base to the opposite side.
-  const nearby = ctx.world.rooms.filter(r => r.q === base.q && Math.abs(r.r - base.r) === 1);
+  const nearby = ctx.world.rooms.filter(r => r.q === base.q && Math.abs(r.r - base.r) === 1 &&
+    ['shelf','core'].includes(r.kind));
   const empty = nearby.find(r => r.id === reader.roomId);
   const next = nearby.filter(r => r.id !== empty?.id && !ctx.memory['empty:' + r.id])
     .sort((a, b) => b.r - a.r)[0];

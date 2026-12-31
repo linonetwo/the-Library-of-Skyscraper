@@ -72,7 +72,25 @@ fn one_page_two_notebooks_expired_copies_cannot_renew_or_spend() {
     assert!(w.pages_view("p1")["shelves"][0]["candidate"].is_null());
     assert_eq!(w.read_page(SECOND, room, ScanShelf), None);
     assert_eq!(w.read_page(SECOND, room, copy), Some("pageChanged"));
+    let failure = &w.pages_view("p2")["receipts"][1];
+    assert_eq!(failure["submittedKey"], first["key"]);
+    assert_ne!(failure["key"], first["key"]);
+    assert!(failure["recipe"].is_null());
     assert_eq!(w.actors[SECOND].cargo, 5);
+}
+
+#[test]
+fn the_experiment_receipt_retains_the_last_valid_recipe() {
+    let (mut w, room) = setup();
+    w.tick = 118;
+    w.read_page(FIRST, room, Operation::ScanShelf);
+    w.tick = 119;
+    w.read_page(FIRST, room, Operation::IdentifyShelf);
+    w.tick = 120;
+    let pages = w.pages_view("p1");
+    assert!(pages["shelves"][0]["candidate"].is_null());
+    assert_eq!(pages["receipts"][0]["recipe"]["supplies"], 1);
+    assert_eq!(pages["receipts"][0]["spent"]["cargo"], 3);
 }
 
 #[test]

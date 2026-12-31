@@ -93,7 +93,9 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
 时钟从本场第零拍起算，每 120 拍一版，前 60 拍产出较多，到 `expiresAtTick`
 换页；同场同室同版共享原文和时钟，鉴定进度跟队。复制、换稿和重启不会刷新效力。
 `pages.receipts` 保留最近一次操作拍的实际收支；在个人时间线 `pageReceipts` 可复盘
-当拍原文、消耗、产出和失败原因。以上数值用于 v0.8 平衡实验。
+当拍原文、消耗、产出和失败原因。`submittedKey` 保留提交时的精确文本，`key` 和
+`recipe` 则是该拍本队已知内容。到期后仍能复盘实验，但需重新扫描才可继续生产。
+以上数值用于 v0.8 平衡实验。
 
 `memoryPatch` 可省略。先按 `remove: ['key']` 删除，再用 `set: {key: value}`
 覆盖顶层键；合并后的 JSON 最多 65,536 字节。再次发布相同源码哈希保留记忆，换版本或

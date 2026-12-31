@@ -57,7 +57,12 @@ impl Entry {
     fn view(&self, tick: u64) -> Value {
         json!({"key":self.key,"effectId":"water-1","expiresAtTick":self.expires,
             "identifiedAtTick":self.identified,
-            "recipe":self.identified.map(|_| json!({"cargo":1,"compute":1,"supplies":self.output(tick)}))})
+            "recipe":self.recipe(tick)})
+    }
+
+    fn recipe(&self, tick: u64) -> Option<Value> {
+        self.identified
+            .map(|_| json!({"cargo":1,"compute":1,"supplies":self.output(tick)}))
     }
 }
 
