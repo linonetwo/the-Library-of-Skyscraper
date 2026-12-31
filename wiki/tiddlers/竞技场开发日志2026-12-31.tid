@@ -1,5 +1,5 @@
 created: 20261231084900000
-modified: 20261231113400000
+modified: 20261231120800000
 tags: 竞技场开发日志 竞技场目录：日报
 title: 竞技场开发日志2026-12-31
 type: text/vnd.tiddlywiki
@@ -7,6 +7,16 @@ type: text/vnd.tiddlywiki
 [[需求书|通天书苑：竞技场]] · [[里程碑|竞技场v0.8.0版本计划]] · [[官方服方案|竞技场服务器与赛季系统]]
 
 !! v0.8 · 多支队伍在同一片书库里继续行动
+
+!!! 20:08 · 从入场、交战到结算
+
+[img[竞技场1231跨层双端.jpg]]
+
+[[镜头跟随 #336|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/336]] 实机：同局桌面 p1 到了三层，390px 手机 p5 停在二层连桥。两组分别在 (3,0) 和 (-5,4)。手机上两名队员发型和轮廓过近，待分开。角色迈步仍是立绘分段形变。[[上下楼与挡射回放 #333|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/333]]；[[阶段目标 #335|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/335]] 可点开看凭据。
+
+* 双队短测：p1 程序按阶段改决策，p2 守据点。第 115、209、409 拍各记一笔奖励，第 600 拍冻结 1335＝控制 1290＋交付 15＋目标 30；中途重启保留原席位。[[计分账本 #325|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/325]] · [[目标 #330|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/330]]。
+* 预览服升级副本：旧场 5400→5400、进行中 5026→5030，四席和两份脚本延续。北京时间 20 点，后者封榜，另一场进入扩张期，新局准时开放。[[开局冻结 #334|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/334]] 保留首人加入前的赛历、容量和配方。
+* 独立 3 小时短赛 20:01 入场 72 队，36 份 TS、36 个预制，按六种策略均分；运行中。独立评审发现旧队形会因隐蔽的第三人入厅而改变守卫弹道，修正权威站位后再合并挡射规则。
 
 [[进入网页版持续赛季|https://p-01a1f0905fd57ba3b683403662df0d63.workspace.k3s.onetwo.website/?view=season]] · [[实机交互与采运示例 #294|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/294]]
 
