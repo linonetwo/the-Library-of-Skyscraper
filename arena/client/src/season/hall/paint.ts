@@ -30,6 +30,11 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
   const eye = project(focus);
   const active = Math.floor(focus.z / v.storey);
   const sizes = bodySizes(v.actors, following);
+  const contested = new Set(
+    v.actors
+      .filter((a) => a.hp > 0 && a.owner !== player)
+      .map((a) => Math.floor(a.z / v.storey)),
+  );
   const { reactions, cues } = combatFrame(
     v.actors,
     camera.hits,
@@ -72,6 +77,7 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
       a,
       a.owner === player,
       a.id === following,
+      contested.has(Math.floor(a.z / v.storey)),
       flight
         ? footing(a.z, v.storey, flight.y[1] - flight.y[0], size)
         : undefined,

@@ -80,6 +80,11 @@ test("boot supports share the tread rise and blend through each lip both ways", 
   const east = slope(7000);
   assert.ok(east.toe(16) > 7 && east.toe(-16) < -7);
   assert.ok(Math.abs(east.toe(16) + east.toe(-16)) < 1e-8);
+  // A projected 400 mm tread at normal scale is 25.6 local pixels deep.
+  // The two boots are on opposite sides of the riser, not one flat patch.
+  const step = footing(7000, 5000, 10000, 1);
+  assert.deepEqual(step.contact(16), { start: -17.6, depth: 25.6 });
+  assert.deepEqual(step.contact(-16), { start: -8, depth: 25.6 });
   for (const z of [0, 5000, 10000]) {
     assert.equal(slope(z).tilt, 0);
     assert.ok(Math.abs(slope(z).toe(16)) < 1e-8);
