@@ -23,9 +23,33 @@ pub(in crate::seasons) struct Bolts {
 
 #[derive(Debug, Serialize, Deserialize)]
 pub(super) struct Flight {
+    revision: Revision,
     cast: Pending,
     step: Point,
     layout: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+enum Revision {
+    #[serde(rename = "atrium-v1/folio-bolt-v1")]
+    ThroughWell,
+}
+
+impl Bolts {
+    // Only launch and first-segment checkpoints can carry a live arrow.
+    pub(in crate::seasons) fn resumes_in(&self, world: &World) -> bool {
+        self.active.iter().all(|f| {
+            let c = &f.cast;
+            (c.release_tick()..c.release_tick() + STEPS).contains(&world.tick)
+                && f.layout == world.bolt_layout(c.room)
+                && world.actors.get(&c.actor).is_some_and(|a| {
+                    world
+                        .teams
+                        .get(&a.owner)
+                        .is_some_and(|t| t.actors[2] == c.actor)
+                })
+        })
+    }
 }
 
 #[derive(Debug)]

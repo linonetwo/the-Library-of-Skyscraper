@@ -46,6 +46,8 @@ impl World {
     }
 
     pub(in crate::seasons) fn bolt_target(&self, actor: &Actor, id: &str) -> Option<&Actor> {
+        self.bolts.as_ref()?;
+        self.teams[&actor.owner].ink.blink.as_ref()?;
         self.guards()
             .find(|g| g.id == id && self.in_sight(actor, g))
     }
@@ -71,6 +73,7 @@ impl World {
         let actor = &self.actors[&cast.actor];
         let g = self.bolt_target(actor, &cast.target)?;
         (actor.room_id == cast.room && actor.hall_position() == cast.origin).then(|| Flight {
+            revision: Revision::ThroughWell,
             step: velocity(cast.origin, g.hall_position()),
             cast: cast.clone(),
             layout: self.bolt_layout(cast.room),

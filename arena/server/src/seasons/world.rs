@@ -196,6 +196,9 @@ impl<'de> Deserialize<'de> for World {
         for actor in world.actors.values_mut() {
             actor.bridge_columns = world.bridge_columns;
         }
+        if world.bolts.as_ref().is_some_and(|b| !b.resumes_in(&world)) {
+            return Err(serde::de::Error::custom("incompatible flight checkpoint"));
+        }
         Ok(world)
     }
 }
