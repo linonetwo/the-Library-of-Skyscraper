@@ -1,5 +1,5 @@
 created: 20261231084900000
-modified: 20261231120800000
+modified: 20261231125600000
 tags: 竞技场开发日志 竞技场目录：日报
 title: 竞技场开发日志2026-12-31
 type: text/vnd.tiddlywiki
@@ -7,6 +7,16 @@ type: text/vnd.tiddlywiki
 [[需求书|通天书苑：竞技场]] · [[里程碑|竞技场v0.8.0版本计划]] · [[官方服方案|竞技场服务器与赛季系统]]
 
 !! v0.8 · 多支队伍在同一片书库里继续行动
+
+!!! 20:56 · 同一局第 64 拍，两座连桥
+
+[img[竞技场1231桥头实战.jpg]]
+
+桌面 p1 和 390px 手机 p5 在不同厅，分别由 TS 选择队员上桥。[[三种职业 #341|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/341]]：上次手机端难辨的两人现可凭发色、外套与轮廓区分。近看仍有脚部贴得过紧、远处地面空的问题。[[职责分配示例 #338|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/338]]。
+
+* [[实机控制 #337|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/337]] 跑守卫对侦察：西侧书架后隐蔽，队友上桥后能看见目标，射线仍被书架挡住。第 91 拍离开掩体后交换攻击，生命 100→85、100→75；第 92 拍失去接触，仅知自己受击，第 94 拍反馈消退。[[受击 #339|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/339]] · [[书架和遮挡 #340|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/340]]。去掉家具的对照局另测了试跑与正式发布。
+* 20:14 测试终端退出，20:15 恢复三小时场（原第 428 拍）。20:52 存档读到第 1589 拍，72 队、36 份脚本仍在。新开独立场将全程留存会话用于核对个人结果。
+* [[托管咏唱 #344|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/344]] 进入联调；技能源码、读条凭据留给本人，战场传递可见效果。
 
 !!! 20:08 · 从入场、交战到结算
 
