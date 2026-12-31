@@ -4,6 +4,7 @@ use crate::seasons::{hall::walk::Landing, orders::Order, schedule::Schedule};
 use serde_json::json;
 
 mod phases;
+mod pursuit;
 
 fn game() -> World {
     let mut w = World::new(Schedule::new("test", 8).unwrap().current(0), 0);

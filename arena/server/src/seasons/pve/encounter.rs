@@ -33,6 +33,7 @@ impl Encounter {
                 role: "guard".into(),
                 room_id: room,
                 hall_step: None,
+                pve_position: None,
                 bridge_columns: false,
                 hp: 80,
                 max_hp: 80,
