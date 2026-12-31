@@ -77,6 +77,10 @@ fn paired_short_matches() {
                 }
             }
             println!("frontline={frontline} vs {preset:?} (bot, p1; 6 games) {totals:?}");
+            assert!(totals.delivered.iter().all(|n| *n > 0));
+            if frontline && preset == Preset::Expand {
+                assert!(totals.siege > 0 && totals.takeovers > 0 && totals.studied > 0);
+            }
         }
     }
 }

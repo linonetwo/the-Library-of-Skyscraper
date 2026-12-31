@@ -190,7 +190,7 @@ impl World {
             impacts: Default::default(),
             halls: Default::default(),
             casts: Default::default(),
-            frontline_bots: season.minimum_teams > 1,
+            frontline_bots: season.id.starts_with("short-") && season.minimum_teams > 1,
             season,
             teams: Default::default(),
             actors: Default::default(),

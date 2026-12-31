@@ -37,6 +37,26 @@ fn cargo_on_an_unseen_bridge_cannot_redirect_the_guard() {
 }
 
 #[test]
+fn explicit_fill_only_changes_strategy_on_short_shards() {
+    for profile in ["official", "test", "short"] {
+        let schedule = Schedule::new(profile, 16)
+            .unwrap()
+            .on_shard(2)
+            .with_minimum(4);
+        let mut w = World::new(schedule.current(0), 0);
+        w.join("player".into());
+        for _ in 0..6 {
+            w.advance(Default::default());
+        }
+        let defender = &w.teams["bot-3"].player;
+        assert_eq!(
+            defender.plan.target != Some(defender.home),
+            profile == "short"
+        );
+    }
+}
+
+#[test]
 fn pre_fill_checkpoint_freezes_policy_and_official_stays_human_only() {
     let mut w = World::new(Schedule::new("short", 16).unwrap().current(0), 0);
     w.join("first".into());
