@@ -51,12 +51,17 @@ impl Disk {
     }
 
     pub(super) fn snapshot(&self, id: &str) -> io::Result<Game> {
-        let game: Game = serde_json::from_slice(&fs::read(self.root.join(format!("{id}.json")))?)?;
+        let mut game: Game =
+            serde_json::from_slice(&fs::read(self.root.join(format!("{id}.json")))?)?;
         if game.world.season.id != id {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 "checkpoint ID mismatch",
             ));
+        }
+        // Both normal replay and read-only archive repair need the legacy baseline.
+        for team in game.world.teams.values_mut() {
+            team.resume_scoring(game.world.tick);
         }
         Ok(game)
     }
