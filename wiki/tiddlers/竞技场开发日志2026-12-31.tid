@@ -1,5 +1,5 @@
 created: 20261231084900000
-modified: 20261231150500000
+modified: 20261231154200000
 tags: 竞技场开发日志 竞技场目录：日报
 title: 竞技场开发日志2026-12-31
 type: text/vnd.tiddlywiki
@@ -7,6 +7,16 @@ type: text/vnd.tiddlywiki
 [[需求书|通天书苑：竞技场]] · [[里程碑|竞技场v0.8.0版本计划]] · [[官方服方案|竞技场服务器与赛季系统]]
 
 !! v0.8 · 多支队伍在同一片书库里继续行动
+
+!!! 23:42 · 向左上移 1.811 米；七队轮换；同时九场
+
+[img[竞技场1231步法.jpg]]
+
+手机实机连续取样，第 144、149、152 拍。看蓝衣队友和地面罗盘：镜头跟随红衣守卫，右侧书页合拢，左上方为落点。西架鉴定后第 147 拍起咏，149 拍从 (16800,15600,0) 到 (14989,15600,0)，耗能 1。桌面第 150 拍才收到 149 拍的释放，补画真实落点图集格 122；第二次故意漏写一步，158 拍原地回折。另场双重启跨过起咏和释放。[[咏唱 #369|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/369]]、[[特效 #370|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/370]]、[[服务端 #371|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/371]]、[[教学 #374|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/374]] 为组合候选。
+
+* [[协作队 #373|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/373]]：同图七队，正反两圈，每队每出生位两次。14 局 × 600 拍 × 4 个 TS 队，33,600 次脚本决策，零异常。协作队 14 胜、86,877 分，控制 81,491；扩张预制 16,214 分。这个样本固定六个对手，下一轮提高同类对手密度。
+* 正式节奏九窗，各 64 队，实际本机 HTTP 124 秒。15,729 请求全部 200；13,824 次 TS 决策和存档写入均零错误。状态/战报/轨迹 p95 15/14/14 ms，试跑/发布 923/901 ms（13/12 次），模拟 1,185 ms，最大落后 1 拍。原始九份均能重读。合成新队伍，每队每 5 秒查一次，采用书架单文件脚本。
+* 21:00 长局在构建期曾出现 15 拍落后，后半场脚本错误累计 22，分开安排构建与压力。[[执行池交接 #372|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/372]]、[[故障分片隔离 #367|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/367]] 已合入，长局仍跑原版。
 
 !!! 23:01 · 第一场三小时短赛封榜
 
