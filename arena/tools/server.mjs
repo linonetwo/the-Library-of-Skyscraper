@@ -97,6 +97,9 @@ tool('Season.join', 'Take a new seat. Reuse the returned handle after a connecti
   });
 tool('Season.state', 'Read this seat’s visible rooms, actors, standings, events and script status. Poll at season.tickSeconds.',
   seatSchema, ({ handle }) => seasonRequest(handle, 'state'), true);
+tool('Season.hall', 'Read a visible room’s full hall at one tick: floors, geometry, furniture and actors in millimetres. Refresh with Season.state; rooms outside squad sight return 404.',
+  { ...seatSchema, roomId: identifier.regex(/^pcg:-?\d+:-?\d+$/).describe('Visible rooms[].id from Season.state, e.g. pcg:4:0.') },
+  ({ handle, roomId }) => seasonRequest(handle, `rooms/${encodeURIComponent(roomId)}/hall`), true);
 tool('Season.timeline', 'Read recent decisions for this seat, oldest first within each page. Pass nextBeforeTick as beforeTick for older frames; gaps mark missing history. Unavailable after archival.',
   { ...seatSchema, beforeTick: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
     limit: z.number().int().min(1).max(24).optional() },

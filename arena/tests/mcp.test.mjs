@@ -33,10 +33,11 @@ test('official MCP initialize, tools/list, tools/call and private credentials', 
     'Page.open', 'Page.getState', 'Page.captureScreenshot', 'Page.close', 'Input.action',
     'Season.list', 'Season.join', 'Season.state', 'Season.plan', 'Season.publish', 'Season.source',
     'Season.versions', 'Season.version', 'Season.rollback', 'Season.timeline', 'Season.report', 'Season.preview',
+    'Season.hall',
   ].sort());
   for (const tool of tools.tools.filter(tool => tool.name.startsWith('Season.'))) {
     const readOnly = ['Season.list', 'Season.state', 'Season.source', 'Season.versions', 'Season.version',
-      'Season.timeline', 'Season.report', 'Season.preview'].includes(tool.name);
+      'Season.timeline', 'Season.report', 'Season.preview', 'Season.hall'].includes(tool.name);
     assert.equal(tool.annotations.readOnlyHint, readOnly, tool.name);
     assert.equal(tool.annotations.destructiveHint, !readOnly, tool.name);
   }
