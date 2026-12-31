@@ -1,4 +1,6 @@
 //! Private, bounded decision evidence. Never part of state, observations or the edit log.
+mod facilities;
+pub(super) use facilities::Settlement;
 mod record;
 #[cfg(test)]
 mod tests;

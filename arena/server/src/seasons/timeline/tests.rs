@@ -11,6 +11,8 @@ use super::*;
 use skyscraper_arena_server::{PublishedScript, SourceProject};
 use std::collections::BTreeMap;
 
+mod facilities;
+
 fn arena(tick: u64) -> World {
     let mut world = World::new(Schedule::new("test", 16).unwrap().current(0), tick);
     world.join("private-ticket".into());
