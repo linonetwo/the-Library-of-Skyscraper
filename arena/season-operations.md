@@ -1,0 +1,18 @@
+# 持续战区运行手册
+
+`ARENA_DATA_DIR` 放在可持久存储上，按 `seasons/<profile>` 隔离。保留该目录的整组文件。每组只有一个写入者。`ARENA_SEASON_PROFILE=short` 为 3 小时短赛、每小时开场；`official` 为 72 小时、每 8 小时开场；`test` 为独立开发用的 10 分钟压缩场。`ARENA_SEASON_CAPACITY` 默认 256，指定每场准入上限。这个数字是席位数，实际部署容量取决于同时运行的场次、每支队伍的计算量和存储延迟。
+
+`GET /api/seasons` 中每场提供 `locksAt`（Unix 秒）、`admission` 与 `reason`。短赛在冲突期开始时关闭报名。官方节奏在下一场开启时关闭本场报名。`full`、`locked`、`busy` 只影响新入场。`recovering` 暂停输入，玩家仍能查看上一帧。`settled` 保留结算结果。应优先向已有席位显示继续选项。
+
+在内部网络抓取 `GET /metrics/seasons`，每场按 `season` 标签区分。网关只代理游戏 API 和 WebSocket；抓取由部署网络单独处理。下面为值班观察项：
+
+| 现象 | 指标与处理 |
+|---|---|
+| 同时开场 | `arena_season_teams`、`arena_season_actors` 为当前数量；`arena_season_admitting` 区分是否还能接收新队 |
+| 推进放缓 | `arena_season_behind_ticks` 衡量与赛场时钟的差距，`turn_milliseconds` 已包含 `script_milliseconds`。连续三拍运行加存档达到预算的 90% 即暂缓新队 |
+| 规则报错 | `script_calls_total` 与 `script_errors_total` 为进程内累计值；同时看玩家私有回执，区分超时和规则错误 |
+| 存储拥塞 | `checkpoint_milliseconds` 是最近一次存档耗时，`checkpoint_errors_total` 每次失败递增。先处理持久卷和延迟；程序重试当前帧，恢复后追拍 |
+
+`season-alerts.yml` 可交给 Prometheus 规则加载器。每个数据目录的进程应使用不同 `instance` 标签。未结算的赛局须保留相同版本的规则执行器、工具链和模拟核心，冷迁移时先停止原进程再复制整个存档并启动新进程。验证 `arena_season_ready` 和现有席位重连后才把流量切回。模拟进程中途退出的恢复测试为 `cargo test --locked --test season_recovery`。
+
+当前为单写者本地持久卷部署。`official` 选择赛程参数。跨机器路由、正式账号验证、异地备份及高可用切换需分别验收。

@@ -3,10 +3,12 @@
 mod combat;
 mod compiler;
 mod disk;
+mod economy;
 mod hex;
 mod hub;
 mod logistics;
 mod opponents;
+mod ops;
 mod orders;
 mod routes;
 mod rules;

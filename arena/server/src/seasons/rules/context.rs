@@ -61,7 +61,8 @@ impl Job<'_> {
                 "tick": tick,
                 "player": player,
                 "squad": {"actors": squad},
-                "world": {"rooms": rooms, "actors": actors, "buildings": buildings, "enemies": []},
+                "world": {"rooms": rooms, "actors": actors, "buildings": buildings, "enemies": [],
+                    "economy": self.team.economy_view()},
                 "memory": self.program.memory,
                 "tasks": {"items": []},
                 "limits": {

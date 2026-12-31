@@ -62,6 +62,7 @@ impl World {
         };
         json!({
             "season":self.summary(), "player":team.player, "events":team.events,
+            "economy":team.economy_view(),
             "rooms":sight.rooms, "actors":sight.actors, "standings":standings,
             "script":script, "report":team.report, "result":result,
         })
