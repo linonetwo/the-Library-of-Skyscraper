@@ -43,7 +43,8 @@ impl Preview {
     async fn project(&self, script: Option<&Program>, workers: &ScriptWorkers) -> Value {
         let team = &self.frame.teams[&self.player];
         let Some(program) = script else {
-            return json!({"preset":team.player.plan.preset, "orders":self.frame.orders(&Default::default())});
+            return json!({"preset":team.player.plan.preset, "orders":self.frame.orders(&Default::default()),
+                "tasks":team.task_view(None)});
         };
         let job = Job {
             owner: &self.player,
@@ -54,6 +55,7 @@ impl Preview {
         let mut result = json!({
             "sourceHash":program.script.bundle["sourceHash"],
             "error":outcome.error,
+            "tasks":team.task_view(outcome.tasks.as_ref()),
             "memoryBytes":serde_json::to_vec(outcome.memory.as_ref().unwrap_or(&program.memory)).unwrap().len(),
         });
         if outcome.error.is_none() {

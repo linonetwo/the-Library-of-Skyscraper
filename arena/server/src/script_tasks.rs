@@ -1,5 +1,4 @@
 //! Task draft schema and authoritative provenance.
-use crate::Snapshot;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -64,18 +63,13 @@ pub(crate) struct TaskView {
 impl TaskDraft {
     pub(crate) fn into_view(
         self,
-        snapshot: &Snapshot,
-        owner: &str,
+        target: impl Fn(&str, &str) -> bool,
         hash: &str,
         tick: u64,
     ) -> Result<TaskView, String> {
         if self.id.is_empty()
             || !self.priority.is_finite()
-            || !snapshot
-                .actors
-                .iter()
-                .any(|a| a.id == self.actor_id && a.owner == owner)
-            || !snapshot.rooms.iter().any(|r| r.id == self.room_id)
+            || !target(&self.actor_id, &self.room_id)
         {
             return Err("invalid task target or priority".into());
         }

@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 
 mod context;
 mod decision;
+mod plans;
 pub(super) mod preview;
 #[cfg(test)]
 mod tests;
@@ -22,6 +23,7 @@ pub struct Outcome {
     pub study: Option<Study>,
     /// Full replacement after a valid patch; `None` leaves previous memory intact.
     pub memory: Option<Map<String, Value>>,
+    pub tasks: Option<skyscraper_arena_server::script_state::TaskQueue>,
     pub error: Option<String>,
 }
 

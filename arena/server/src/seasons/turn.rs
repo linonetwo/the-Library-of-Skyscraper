@@ -66,6 +66,9 @@ impl World {
             if let Some(memory) = result.memory {
                 program.memory = memory;
             }
+            if let Some(tasks) = result.tasks {
+                team.tasks = tasks;
+            }
             if program.last_error != result.error {
                 program.last_error = result.error.clone();
                 team.record(

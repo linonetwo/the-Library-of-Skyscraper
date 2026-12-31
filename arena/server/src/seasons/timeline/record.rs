@@ -40,6 +40,8 @@ pub(super) struct Frame {
     score_delta: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     spell: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    task_changes: Option<serde_json::Value>,
     actors: [Member; 3],
 }
 
@@ -213,6 +215,9 @@ impl Turn {
                     score_after: 0,
                     score_delta: 0,
                     spell: None,
+                    task_changes: script
+                        .and_then(|s| s.tasks.as_ref())
+                        .and_then(|next| team.task_changes(next)),
                     actors,
                 },
             ));

@@ -3,6 +3,7 @@ use super::*;
 use serde_json::json;
 use skyscraper_arena_server::{PublishedScript, SourceProject, script_state::MAX_MEMORY_BYTES};
 use std::time::Duration;
+mod plans;
 
 fn world() -> World {
     World::new(Schedule::new("test", 16).unwrap().current(0), 0)
