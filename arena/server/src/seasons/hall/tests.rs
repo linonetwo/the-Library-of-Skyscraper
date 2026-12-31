@@ -16,13 +16,16 @@ fn editor_layout_and_occupants_survive_checkpoint() {
         kind: "reading".into(),
         floor_half_size: 2,
     });
-    let view = world.hall(home);
+    let view = world.hall(home, &player);
     assert_eq!(view["floors"][1]["kind"], "reading");
     assert_eq!(view["floors"][1]["zone"], "fixed");
     assert_eq!(view["actors"].as_array().unwrap().len(), 3);
     let saved: World = serde_json::from_value(serde_json::to_value(&world).unwrap()).unwrap();
-    assert_ne!(saved.hall(Hex(-90, 80))["layoutId"], view["layoutId"]);
-    assert_eq!(saved.hall(home), view);
+    assert_ne!(
+        saved.hall(Hex(-90, 80), &player)["layoutId"],
+        view["layoutId"]
+    );
+    assert_eq!(saved.hall(home, &player), view);
     for item in view["furniture"].as_array().unwrap() {
         let p: Point3Milli = serde_json::from_value(item.clone()).unwrap();
         assert!(a::support_at(p).is_some());

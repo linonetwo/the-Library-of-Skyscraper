@@ -92,7 +92,10 @@ impl World {
         let actors = self
             .actors
             .values()
-            .filter(|a| a.owner == owner || (a.hp > 0 && area.contains(&a.room_id)))
+            .filter(|a| {
+                a.owner == owner
+                    || (a.hp > 0 && area.contains(&a.room_id) && self.spotted(owner, a))
+            })
             .collect();
         Sight {
             rooms: area.into_iter().map(|pos| self.room(pos)).collect(),

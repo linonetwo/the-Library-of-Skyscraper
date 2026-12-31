@@ -92,7 +92,7 @@ async fn hall(
     if !game.world.visible(player).contains(&room) {
         return Err(missing());
     }
-    Ok(Json(game.world.hall(room)))
+    Ok(Json(game.world.hall(room, player)))
 }
 
 async fn state(State(hub): State<Hub>, Path(id): Path<String>, headers: HeaderMap) -> Reply {

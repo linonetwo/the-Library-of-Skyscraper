@@ -110,7 +110,9 @@ impl World {
         if let Some(enemy) = index
             .at(here)
             .iter()
-            .filter(|a| a.owner != actor.owner)
+            .filter(|a| {
+                a.owner != actor.owner && super::hall::lines::clear_shot(index.at(here), actor, a)
+            })
             .min_by_key(|a| a.hp)
         {
             return Order::Attack(enemy.id.clone());
