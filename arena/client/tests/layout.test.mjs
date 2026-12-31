@@ -25,6 +25,22 @@ test("an omitted floor means F0; only editor recipes are editable",()=>{
   assert.throws(()=>readDraft(JSON.stringify(draft)));
   assert.throws(()=>readDraft("{"));
 });
+test("import accepts optional bridge density only as an integer percentage",()=>{
+  const load=extraLinksPct=>readDraft(JSON.stringify({...initial,recipe:{...initial.recipe,extraLinksPct}}));
+  for(const pct of [undefined,0,37,100])assert.equal(load(pct).recipe.extraLinksPct,pct);
+  for(const pct of [{},[],false,null,"10",-1,0.5,101])assert.throws(()=>load(pct));
+});
+test("reject malformed rooms, repeated F0 and out-of-range editor fields before replacing a draft",()=>{
+  const room=initial.recipe.fixed[0];
+  for(const fields of [
+    {fixed:null},{fixed:[null]},{fixed:[{...room,x:"0"}]},{fixed:[{...room,floor:null}]},
+    {fixed:[room,{...room,floor:undefined}]},{fixed:[{...room,floorHalfSize:4}]},
+    {fixed:[{...room,kind:"unknown"}]},{kinds:[["library"]]},{kinds:["library","library"]},
+    {startRadius:7},{unknown:true},
+  ])assert.throws(()=>readDraft(JSON.stringify({...initial,recipe:{...initial.recipe,...fields}})));
+  for(const fields of [{seed:2**32},{floor:6},{center:{x:-99999,y:0}},{radius:4},{fill:-1}])
+    assert.throws(()=>readDraft(JSON.stringify({...initial,...fields})));
+});
 test("all four room uses produce distinct small layouts and native metre coordinates",()=>{
   const rooms=Object.keys(themes).map((kind,x)=>({id:String(x),x,y:0,kind,center:{x:x*8,y:0},floorHalfSize:2}));
   const plan=scene({rooms,floor:1,links:[]},4);
