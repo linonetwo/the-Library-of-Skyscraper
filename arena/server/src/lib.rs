@@ -1,6 +1,7 @@
 mod action_runtime;
 mod actions;
 mod appearance;
+pub mod atrium;
 mod checkpoint;
 mod commands;
 mod economy;

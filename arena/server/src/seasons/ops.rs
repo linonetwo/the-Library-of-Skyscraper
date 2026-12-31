@@ -53,7 +53,7 @@ impl Operations {
         self.failures += failed as u64;
         self.turn_ms = elapsed.as_millis() as u64;
         self.script_ms = scripts.as_millis() as u64;
-        self.slow = if self.turn_ms + self.save_ms >= world.season.tick_seconds * 900 {
+        self.slow = if self.turn_ms >= world.season.tick_seconds * 900 {
             self.slow + 1
         } else {
             0

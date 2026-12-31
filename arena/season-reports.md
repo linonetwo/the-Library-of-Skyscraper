@@ -47,14 +47,14 @@
 |---|---|---|
 |`resource_efficiency`|`delivery`|交付到家，每份 1 分；实体是运送者|
 |`combat`|`defeat`|按原伤害归属击倒一次 5 分；实体是被击倒者|
-|`control`|`controlIncome`|每 10 拍原资源点、走廊等实际控制收入|
+|`control`|`controlIncome`|每 10 拍资源点收入；旧规则下还包括走廊|
 |`catalog`|`catalogIncome`|同批书架、核心书库的实际控制收入|
 |`objective`|`objectiveCompleted`|完成本阶段目标时唯一的一笔奖励|
 
 每队每次周期结算每个来源至多一笔；仅唯一房间贡献时带 `entityId`。控制与编目是
-原 `breakdown.control` 的拆分，不能重复相加。计分层不负责判定驻防与争夺；合入
-驻防/科技规则时，先按原门槛结算，再把书架和核心的编目加成也交给
-`SiteIncome::add(kind, hex, bonus)`，不要绕过账本直接改分。
+原 `breakdown.control` 的拆分，不能重复相加。沿用本局冻结的控制规则；驻防规则下，
+空置无塔或受到争夺的点不产分。书架和核心按实际结算的基础分及编目科技加成
+一起计入 `catalog`，不另发一笔科技分。
 
 - `byPhase` 是各阶段的独立分项，不是累计值。按来源相加得 `bySource`；
   `priorScore + sum(bySource) == score`。`closedPhases` 仍为累计快照。

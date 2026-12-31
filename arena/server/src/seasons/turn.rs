@@ -1,6 +1,7 @@
 use super::{
     rules::Outcome,
     schedule::Phase,
+    timeline::Turn,
     world::{Plan, Program, World},
 };
 use serde::{Deserialize, Serialize};
@@ -20,6 +21,8 @@ impl World {
             Change::Join(ticket) => self.join(ticket),
             Change::Strategy(id, plan) => {
                 let team = self.teams.get_mut(&id).unwrap();
+                // Even re-selecting the same preset cancels older compiles.
+                team.next_publication();
                 team.player.plan = plan;
                 team.program = None;
                 team.record(self.tick, "plan", "小队改用预制规则");
@@ -39,6 +42,8 @@ impl World {
                     last_error: None,
                     memory,
                 });
+                // Rollbacks also publish, but skip compile-time registration.
+                team.next_publication();
                 team.record(self.tick, "publish", "已部署新规则，下一拍生效");
                 id
             }
@@ -51,6 +56,7 @@ impl World {
             return;
         }
         let orders = self.orders(&scripts);
+        let mut trace = Turn::begin(self, &scripts, &orders);
         for (owner, result) in scripts {
             let team = self.teams.get_mut(&owner).unwrap();
             let program = team.program.as_mut().unwrap();
@@ -66,11 +72,13 @@ impl World {
                 );
             }
         }
-        self.fight(&orders);
-        self.act(orders);
+        let misses = self.fight(&orders);
+        trace.after_combat(self, misses);
+        let blocked = self.act(orders);
         self.tick += 1;
         self.recover();
         self.accrue();
+        trace.finish(self, blocked);
         let phase = self.phase();
         if phase != old_phase {
             let message = match phase {
