@@ -3,6 +3,8 @@ import { RefreshCw } from "lucide-react";
 import type { Seat, State } from "../api";
 import { DecisionFrame } from "./DecisionFrame";
 import { useTimeline } from "./useTimeline";
+import { FacilityLog } from "../facilities/FacilityLog";
+import { hasFacilities } from "../facilities/ledger";
 
 export function Timeline({
   seat,
@@ -34,6 +36,7 @@ export function Timeline({
           {page?.frames.map((f) => (
             <option key={f.tick} value={f.tick}>
               第 {f.tick} 拍
+              {hasFacilities(f) && " · 设施"}
               {f.failure
                 ? " · 失败"
                 : f.actors.some((a) => a.blockedReason)
@@ -72,7 +75,10 @@ export function Timeline({
       ) : !page ? (
         <p>读取轨迹中…</p>
       ) : frame ? (
-        <DecisionFrame frame={frame} actors={actors} />
+        <>
+          <FacilityLog frame={frame} actors={actors} playerId={seat.playerId} />
+          <DecisionFrame frame={frame} actors={actors} />
+        </>
       ) : (
         <p>暂无已完成的决策。</p>
       )}
