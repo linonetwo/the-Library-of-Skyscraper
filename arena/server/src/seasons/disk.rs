@@ -11,6 +11,7 @@ use std::{
 /// when the process exits between two simulation ticks.
 pub struct Disk {
     pub(super) root: PathBuf,
+    pub(super) repair: std::sync::Mutex<()>,
     _lock: File,
 }
 
@@ -31,7 +32,11 @@ impl Disk {
         fs::create_dir_all(&root)?;
         let lock = File::create(root.join("writer.lock"))?;
         lock.try_lock().map_err(io::Error::other)?;
-        Ok(Self { root, _lock: lock })
+        Ok(Self {
+            root,
+            repair: Default::default(),
+            _lock: lock,
+        })
     }
 
     pub fn ids(&self) -> io::Result<Vec<String>> {
@@ -45,9 +50,19 @@ impl Disk {
         Ok(ids)
     }
 
+    pub(super) fn snapshot(&self, id: &str) -> io::Result<Game> {
+        let game: Game = serde_json::from_slice(&fs::read(self.root.join(format!("{id}.json")))?)?;
+        if game.world.season.id != id {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "checkpoint ID mismatch",
+            ));
+        }
+        Ok(game)
+    }
+
     pub fn load(&self, id: &str) -> io::Result<Game> {
-        let mut game: Game =
-            serde_json::from_slice(&fs::read(self.root.join(format!("{id}.json")))?)?;
+        let mut game = self.snapshot(id)?;
         let log = self.root.join(format!("{id}.log"));
         if log.exists() {
             let data = fs::read(&log)?;
