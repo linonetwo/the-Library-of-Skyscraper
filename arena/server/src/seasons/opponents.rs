@@ -1,9 +1,16 @@
 use super::{
+    economy::Tech,
     hex::Hex,
     schedule::Phase,
-    sight::Kind,
-    world::{Plan, Preset, World},
+    sight::{Kind, Sight},
+    world::{Plan, Preset, Team, World},
 };
+
+#[cfg(test)]
+mod matches;
+
+#[cfg(test)]
+mod frontline;
 
 impl World {
     /// Reserve no extra seats at startup. Form the missing teams once, after
@@ -46,6 +53,10 @@ impl World {
         let mut plan = team.player.plan;
         let home = team.player.home;
         let sight = self.sight(owner);
+        if self.frontline_bots {
+            return frontline_plan(team, &sight, self.phase());
+        }
+        // Existing checkpoints keep their original choices, even before fill.
         let intruder = sight
             .actors
             .iter()
@@ -82,6 +93,87 @@ impl World {
         };
         plan
     }
+}
+
+/// No access to the map, other teams' plans or hidden actors. Like a player,
+/// commit to the last observed room, not a continuously tracked actor.
+fn frontline_plan(team: &Team, sight: &Sight<'_>, phase: Phase) -> Plan {
+    let player = &team.player;
+    let owner = player.id.as_str();
+    let home = player.home;
+    let mut plan = Plan {
+        preset: player.plan.preset,
+        ..Default::default()
+    };
+    let guard = sight
+        .actors
+        .iter()
+        .find(|a| a.owner == owner && a.role == "guard")
+        .unwrap();
+    let skip = (guard.state == "blocked").then_some(guard.room_id);
+    let enemies = sight.actors.iter().filter(|a| a.owner != owner);
+    let contact = enemies
+        .filter(|a| {
+            a.room_id.distance(home) <= 1
+                || (plan.preset != Preset::Defend
+                    && a.cargo > 0
+                    && a.room_id.distance(guard.room_id) <= 2
+                    && Some(a.room_id) != skip
+                    && sight
+                        .rooms
+                        .iter()
+                        .any(|r| r.id == a.room_id && r.kind != Kind::Base))
+        })
+        .min_by_key(|a| {
+            (
+                a.room_id.distance(home) > 1,
+                a.room_id.distance(guard.room_id),
+                std::cmp::Reverse(a.cargo),
+                a.room_id,
+                &a.id,
+            )
+        });
+    if let Some(enemy) = contact {
+        plan.target = Some(enemy.room_id);
+        return plan;
+    }
+
+    // Hold a useful site once it is fortified. Ignoring completed towers
+    // here makes every bot carpet its whole sight radius with new towers.
+    let radius = match plan.preset {
+        Preset::Defend => 1,
+        Preset::Expand if phase != Phase::Opening => 4,
+        _ => 2,
+    };
+    let front = sight
+        .rooms
+        .iter()
+        .filter(|r| matches!(r.kind, Kind::Resource | Kind::Shelf))
+        .filter(|r| r.id.distance(home) <= radius && Some(r.id) != skip)
+        .min_by_key(|r| {
+            let priority = match r.owner {
+                Some(id) if id == owner && (1..100).contains(&r.tower) && player.materials >= 2 => {
+                    0
+                }
+                Some(id) if id != owner => 1,
+                _ if r.kind == Kind::Shelf => 2,
+                _ => 3,
+            };
+            (
+                priority,
+                r.id.distance(Hex::default()),
+                r.id.distance(guard.room_id),
+                r.id,
+            )
+        });
+    plan.target = match plan.preset {
+        Preset::Expand if phase == Phase::Conflict => None,
+        _ => front.map(|r| r.id),
+    };
+    if phase == Phase::Expansion && team.economy.level(Tech::Combat) == 0 {
+        plan.study = Some(Tech::Combat);
+    }
+    plan
 }
 
 #[cfg(test)]
