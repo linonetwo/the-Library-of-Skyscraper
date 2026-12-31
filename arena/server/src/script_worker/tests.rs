@@ -10,6 +10,62 @@ fn echo_runner() -> io::Result<Command> {
 }
 
 #[tokio::test]
+async fn next_free_slot_goes_to_oldest_waiter_even_after_cancellation() {
+    let workers = ScriptWorkers::pool(2, echo_runner);
+    let held = workers.acquire().await;
+    let other = workers.acquire().await;
+    let mut cancelled = Box::pin(workers.acquire());
+    let mut first = Box::pin(workers.acquire());
+    let mut second = Box::pin(workers.acquire());
+    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+    assert!(cancelled.as_mut().poll(&mut cx).is_pending());
+    assert!(first.as_mut().poll(&mut cx).is_pending());
+    assert!(second.as_mut().poll(&mut cx).is_pending());
+    drop(cancelled);
+    drop(other);
+    assert!(second.as_mut().poll(&mut cx).is_pending());
+    let first_slot = first.as_mut().poll(&mut cx);
+    assert!(first_slot.is_ready());
+    drop(first_slot);
+    assert!(second.as_mut().poll(&mut cx).is_ready());
+    drop(held);
+    assert_eq!(workers.0.available.available_permits(), 2);
+}
+
+#[tokio::test]
+async fn season_queue_and_cold_start_do_not_consume_the_player_budget() {
+    fn slow_start() -> io::Result<Command> {
+        let mut command = Command::new("sh");
+        command.arg("-c").arg(
+            r#"IFS= read -r probe || exit 1
+               case "$probe" in *season-warmup*) sleep 0.4;; *) exit 1;; esac
+               echo '{"decision":{"intents":[]}}'
+               while IFS= read -r line; do
+                   case "$line" in *hang*) exec sleep 5;; esac
+                   printf '{"pid":%s,"request":%s}\n' "$$" "$line"
+               done"#,
+        );
+        Ok(command)
+    }
+    let workers = ScriptWorkers::pool(1, slow_start);
+    let held = workers.acquire().await;
+    let request = json!({"tick": 5});
+    let (first, ()) = tokio::join!(workers.execute_season(&request), async {
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        drop(held);
+    });
+    let first = first.unwrap();
+    assert_eq!(first["request"], request);
+    let second = workers.execute_season(&request).await.unwrap();
+    assert_eq!(first["pid"], second["pid"]);
+    let stuck = workers.execute_season(&json!({"hang": true})).await;
+    assert_eq!(stuck.unwrap_err(), "season script worker timeout");
+    let recovered = workers.execute_season(&request).await.unwrap();
+    assert_ne!(recovered["pid"], first["pid"]);
+    assert_eq!(recovered["request"], request);
+}
+
+#[tokio::test]
 async fn two_processes_are_reused_across_clones() {
     let pool = ScriptWorkers::with_launcher(echo_runner);
     let clone = pool.clone();
