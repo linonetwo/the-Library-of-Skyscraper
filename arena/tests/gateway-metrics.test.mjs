@@ -50,6 +50,56 @@ test("private scrapes coalesce, but readiness never uses cached health", async t
   assert.doesNotMatch(JSON.stringify(logs), /private|127\.0\.0/);
 });
 
+test("a malformed listing only takes its own shard out of a metrics-first scan", async t => {
+  const logs = [], writes = [];
+  t.mock.method(console, "error", line => logs.push(JSON.parse(line)));
+  const first = { id: "test-1-0", opensAt: 0, admission: "open", players: 1, capacity: 2 };
+  const second = { ...first, id: "test-2-0" };
+  const healthy = { seasons: [first], nextOpen: 120 };
+  // Same sort keys: an array previously passed the regexp and crashed localeCompare.
+  let peer = { seasons: [{ ...second, id: [second.id] }], nextOpen: 60 };
+  const nodes = new Map();
+  for (const shard of ["1", "2"]) {
+    nodes.set(shard, await listen(t, createServer((req, res) => {
+      if (req.method === "POST") {
+        writes.push([shard, req.url]);
+        return res.end("{}");
+      }
+      res.end(JSON.stringify(shard === "1" ? healthy : peer));
+    })));
+  }
+  const metrics = createServer();
+  const entry = await listen(t, gateway(nodes, undefined, metrics));
+  const url = `${await listen(t, metrics)}/metrics`;
+  const scrape = () => fetch(url).then(r => r.text());
+  const before = await scrape();
+  assert.match(before, /arena_gateway_shard_available\{shard="1"\} 1\n/);
+  assert.match(before, /arena_gateway_shard_available\{shard="2"\} 0\n/);
+  const ready = await fetch(`${entry}/readyz`);
+  assert.equal(ready.status, 200);
+  assert.deepEqual(await ready.json(), { available: 1, total: 2 });
+  const list = () => fetch(`${entry}/api/seasons`).then(r => r.json());
+  assert.deepEqual((await list()).seasons, [first]);
+  const join = `/api/seasons/${first.id}/join`;
+  assert.equal((await fetch(entry + join, { method: "POST" })).status, 200);
+  assert.deepEqual(writes, [["1", join]]);
+
+  for (const key of ["opensAt", "players", "capacity", "nextOpen"]) {
+    const invalid = { toString: null };
+    peer = key === "nextOpen" ? { seasons: [second], nextOpen: invalid }
+      : { seasons: [second, { ...second, id: "test-2-1", [key]: invalid }], nextOpen: 60 };
+    const report = await list();
+    assert.deepEqual(report.seasons, [first]);
+    assert.equal(report.nextOpen, 120);
+  }
+  peer = { seasons: [second] };
+  const recovered = await list();
+  assert.deepEqual(recovered.seasons, [first, second]);
+  assert.equal(recovered.nextOpen, 120);
+  assert.match(await scrape(), /arena_gateway_shard_available\{shard="2"\} 1\n/);
+  assert.deepEqual(logs.map(e => [e.shard, e.reason]), [["2", "format"], ["2", "recovered"]]);
+});
+
 test("wrong node, mode, invalid response and timeout are distinct from an empty directory", async t => {
   const logs = [];
   t.mock.method(console, "error", line => logs.push(JSON.parse(line)));
