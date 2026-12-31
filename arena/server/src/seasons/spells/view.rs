@@ -23,6 +23,14 @@ impl World {
                 return;
             }
             let a = &self.actors[&c.actor];
+            if c.bolt.is_some() {
+                if a.owner == owner {
+                    let (seq, tick, phase) =
+                        result.map_or((0, c.start, "started"), |r| (1, r.tick, r.phase));
+                    events.push(c.bolt_cue(seq, tick, phase));
+                }
+                return;
+            }
             let target = self.actors.get(&c.target);
             if c.landing.is_none() && a.owner != owner && !target.is_some_and(|b| b.owner == owner)
             {
@@ -57,6 +65,7 @@ impl World {
         for c in self.teams.values().filter_map(|t| t.ink.pending.as_ref()) {
             push(c, None)
         }
+        self.append_bolt_segments(room, owner, &mut events);
         events
     }
 }

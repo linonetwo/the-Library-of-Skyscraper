@@ -77,7 +77,7 @@ impl Job<'_> {
         }
 
         // Neither the project files nor the source map are runner inputs.
-        json!({
+        let mut request = json!({
             "bundle": {"sourceHash": bundle["sourceHash"], "code": bundle["code"]},
             "context": {
                 "tick": tick,
@@ -96,6 +96,10 @@ impl Job<'_> {
                     "remainingBudgetTokens": 10000,
                 },
             }
-        })
+        });
+        if let Some(bolt) = world.bolt_view(self.owner) {
+            request["context"]["world"]["folioBolt"] = bolt;
+        }
+        request
     }
 }

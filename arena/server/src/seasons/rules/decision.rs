@@ -4,10 +4,12 @@ use super::super::{
     pages::Invocation,
     sight::{Kind, Sight},
 };
-use super::{Job, Outcome};
+use super::{Job, Outcome, World};
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use skyscraper_arena_server::{ScriptAction, ScriptIntent, script_state::MAX_MEMORY_BYTES};
+use skyscraper_arena_server::{
+    ScriptAction, ScriptIntent, SkillId, script_state::MAX_MEMORY_BYTES,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,6 +21,32 @@ struct MemoryPatch {
 }
 
 impl Job<'_> {
+    pub(super) fn decode_in(
+        self,
+        world: &World,
+        sight: &Sight<'_>,
+        response: Value,
+    ) -> Result<Outcome, String> {
+        // Resolve only IDs already authorized by this immutable observation.
+        // Preview uses its own frame here, never the live world's roster.
+        let result = self.decode(sight, response)?;
+        for intent in &result.intents {
+            if let ScriptAction::Cast {
+                skill_id: SkillId::FolioBolt,
+                target_id,
+            } = &intent.action
+                && (world.bolts.is_none()
+                    || intent.actor_id != self.team.actors[2]
+                    || world
+                        .bolt_target(&world.actors[&intent.actor_id], target_id)
+                        .is_none())
+            {
+                return Err("unsupported season action or invisible target".into());
+            }
+        }
+        Ok(result)
+    }
+
     pub(super) fn decode(self, sight: &Sight<'_>, mut response: Value) -> Result<Outcome, String> {
         if let Some(failure) = response.get("failure") {
             return Err(failure["message"]
@@ -142,13 +170,20 @@ fn supported(action: &ScriptAction, sight: &Sight<'_>, owner: &str) -> bool {
         ScriptAction::Build { room_id, kind } => kind == "tower" && visible(room_id),
         ScriptAction::Repair { building_id } => visible(building_id),
         ScriptAction::Cast {
-            skill_id: skyscraper_arena_server::SkillId::Blink,
+            skill_id: SkillId::Blink,
             target_id,
         } => target_id.starts_with("hall-step:"),
         ScriptAction::Cast {
-            skill_id: skyscraper_arena_server::SkillId::SlowNet,
+            skill_id: SkillId::SlowNet,
             target_id,
         } => target_id.starts_with("net:"),
+        ScriptAction::Cast {
+            skill_id: SkillId::FolioBolt,
+            target_id,
+        } => sight
+            .actors
+            .iter()
+            .any(|a| a.owner == super::super::pve::OWNER && a.hp > 0 && &a.id == target_id),
         ScriptAction::Cast { target_id: id, .. } => sight
             .actors
             .iter()

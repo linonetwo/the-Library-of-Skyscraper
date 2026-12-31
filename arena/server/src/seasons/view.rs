@@ -61,7 +61,7 @@ impl World {
         } else {
             None
         };
-        json!({
+        let mut state = json!({
             "season":self.summary(), "player":team.player, "events":team.events,
             "economy":team.economy_view(),
             "ink":team.ink.status(),
@@ -72,6 +72,10 @@ impl World {
             "objectives":team.objective_views(&self.season, self.tick),
             "rooms":sight.rooms, "actors":sight.actors, "standings":standings,
             "script":script, "report":team.report, "result":result,
-        })
+        });
+        if let Some(bolt) = self.bolt_view(owner) {
+            state["folioBolt"] = bolt;
+        }
+        state
     }
 }
