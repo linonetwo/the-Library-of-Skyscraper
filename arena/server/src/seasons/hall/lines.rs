@@ -24,12 +24,19 @@ impl World {
     /// One room-local gate for static geometry and future room-specific cover.
     pub(in crate::seasons) fn clear_line(
         &self,
-        _id: Hex,
+        id: Hex,
         from: Point,
         to: Point,
         channel: Channel,
     ) -> bool {
         atrium::trace(from, to, channel).is_ok()
+            && (from.z.max(to.z) < atrium::STOREY
+                || from.z.min(to.z) >= 2 * atrium::STOREY
+                || !self
+                    .hall_plan(id)
+                    .screens
+                    .iter()
+                    .any(|s| s.blocks(from, to)))
     }
 
     pub(in crate::seasons) fn clear_shot(&self, a: &Actor, b: &Actor) -> bool {

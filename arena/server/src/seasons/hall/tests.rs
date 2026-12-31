@@ -81,7 +81,7 @@ fn route_resumes_on_stairs_and_returns_to_ground() {
     assert_eq!(walk::surface(actor.hall_position()), "stair");
     let json = serde_json::to_string(&actor).unwrap();
     actor = serde_json::from_str(&json).unwrap();
-    for goal in [Bridge, Upper, Ground] {
+    for goal in [West, Bridge, East, Upper, Ground] {
         for _ in 0..60 {
             if actor.walk_to(goal) == "idle" {
                 break;
@@ -89,9 +89,25 @@ fn route_resumes_on_stairs_and_returns_to_ground() {
         }
         let p = actor.hall_position();
         match goal {
+            West | East => assert_eq!(a::support_at(p), Some(a::Surface::Floor(1))),
             Bridge => assert_eq!(walk::surface(p), "bridge"),
             Upper => assert_eq!(p.z, 10_000),
             Ground => assert_eq!(actor.hall_step, None),
         }
     }
+}
+
+#[test]
+fn old_recipe_keeps_the_original_empty_landings() {
+    let mut game = World::new(Schedule::new("test", 8).unwrap().current(0), 0);
+    game.join("first".into());
+    let room = game.teams["p1"].player.home;
+    let mut data = serde_json::to_value(&game).unwrap();
+    data["layout"].as_object_mut().unwrap().remove("screens");
+    let old: World = serde_json::from_value(data.clone()).unwrap();
+    assert!(old.hall_plan(room).screens.is_empty());
+    data.as_object_mut().unwrap().remove("layout");
+    let earlier: World = serde_json::from_value(data).unwrap();
+    assert_eq!(earlier.hall(room, "p1"), old.hall(room, "p1"));
+    assert_eq!(game.hall_plan(room).screens.len(), 2);
 }

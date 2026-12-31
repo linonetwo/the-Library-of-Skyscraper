@@ -3,12 +3,18 @@ import { line, plane, type Art, type Brush } from "./art";
 import { floor } from "./floor";
 import { clamp, project, type HallView, type Point } from "./model";
 import { actor, furnishing } from "./sprites";
+import { cover } from "./bookcase";
+import { actorDepth, isCover, type Cover } from "./cover";
+import type { Impact } from "./combat";
+import { combatFrame } from "./effects";
 
 export type Camera = {
   focus: Point;
   scale: number;
   player: string;
   following?: string;
+  hits: Impact[];
+  now: number;
 };
 
 export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
@@ -16,6 +22,12 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
   const { width, height, clientWidth, clientHeight } = c.canvas;
   const eye = project(focus);
   const active = Math.floor(focus.z / v.storey);
+  const { reactions, cues } = combatFrame(
+    v.actors,
+    camera.hits,
+    camera.now,
+    v.storey,
+  );
   const progress = focus.z / v.storey - active;
   c.resetTransform();
   c.clearRect(0, 0, width, height);
@@ -33,10 +45,20 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
     if (level >= active) walls(c, v, level);
     const up = v.stairs[level];
     if (up) stairs(c, art, up, z, v.storey);
-    const queue: { p: Point; run: () => void; height: number }[] = [];
+    const covers: Cover[] = [];
+    const queue: {
+      p: Point;
+      run: () => void;
+      height: number;
+      depth?: number;
+    }[] = [];
     rails(v, level, (p, run) => queue.push({ p, run, height: 80 }), c);
     for (const f of v.furniture) {
-      if (f.z === z)
+      if (f.z !== z) continue;
+      if (isCover(f)) {
+        covers.push(f);
+        queue.push({ p: f, run: () => cover(c, art, f, v.actors), height: 0 });
+      } else
         queue.push({
           p: f,
           run: () => furnishing(c, art, f, v.depth),
@@ -50,11 +72,22 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
       )
         queue.push({
           p: a,
-          run: () => actor(c, art, a, a.owner === player, a.id === following),
+          depth: actorDepth(a, covers),
+          run: () =>
+            actor(
+              c,
+              art,
+              a,
+              a.owner === player,
+              a.id === following,
+              reactions.get(a.id),
+            ),
           height: 0,
         });
     }
-    queue.sort(({ p: a }, { p: b }) => a.x + a.y - b.x - b.y);
+    queue.sort(
+      (a, b) => (a.depth ?? a.p.x + a.p.y) - (b.depth ?? b.p.x + b.p.y),
+    );
     for (const item of queue) {
       const point = project(item.p);
       const dx = Math.abs(point.x - eye.x),
@@ -81,6 +114,12 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
       item.run();
       c.globalAlpha = 1;
     }
+    for (const cue of cues)
+      if (
+        Math.floor(cue.target.z / v.storey) === level &&
+        !(level === active && climbing && cue.target.surface === "stair")
+      )
+        cue.draw(c);
   }
   for (let level = 0; level <= active; level++) {
     layer(c, level);
@@ -129,7 +168,15 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
     );
     party.sort((a, b) => a.x + a.y - b.x - b.y);
     for (const a of party)
-      actor(c, art, a, a.owner === player, a.id === following);
+      actor(
+        c,
+        art,
+        a,
+        a.owner === player,
+        a.id === following,
+        reactions.get(a.id),
+      );
+    for (const cue of cues) if (party.includes(cue.target)) cue.draw(c);
   }
   c.resetTransform();
 }

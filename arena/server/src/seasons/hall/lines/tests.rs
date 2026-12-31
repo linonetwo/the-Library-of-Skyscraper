@@ -44,6 +44,31 @@ fn shared_contact_does_not_make_bridge_transparent() {
 }
 
 #[test]
+fn shelf_keeps_contact_and_fire_behind_the_corner() {
+    for stop in [Landing::West, Landing::East] {
+        let mut game = setup();
+        walk(&mut game, ENEMY, Landing::Bridge);
+        walk(&mut game, GUARD, stop);
+        assert!(!game.spotter("p1")(&game.actors[ENEMY]));
+        let shoot = BTreeMap::from([(GUARD.into(), Order::Attack(ENEMY.into()))]);
+        assert_eq!(game.fight(&shoot)[GUARD], "cover");
+        let saved = serde_json::to_value(&game).unwrap();
+        let mut resumed: World = serde_json::from_value(saved).unwrap();
+        assert_eq!(resumed.fight(&shoot)[GUARD], "cover");
+        for _ in 0..4 {
+            resumed
+                .actors
+                .get_mut(GUARD)
+                .unwrap()
+                .walk_to(Landing::Bridge);
+        }
+        assert!(resumed.spotter("p1")(&resumed.actors[ENEMY]));
+        assert!(resumed.fight(&shoot).is_empty());
+        assert_eq!(resumed.actors[ENEMY].hp, 75);
+    }
+}
+
+#[test]
 fn tower_owner_receives_the_actual_hit_without_an_actor_source() {
     let mut game = setup();
     game.join("witness".into());

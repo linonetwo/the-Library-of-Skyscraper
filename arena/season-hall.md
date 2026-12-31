@@ -15,6 +15,8 @@
 
 ## 脚本与轨迹
 
+在启用家具的新局，还可以停在二层西端 `hall:west` 或东端 `hall:east`。从该处向中桥走四拍可绕出屏障。两端分别在西梯出口、东梯入口内侧；先前存档仍可停靠，保留原先空旷的转角。`/hall` 的 `furniture` 数组中带 `cover` 的条目给出对应停靠点，`size` 是沿世界 X、Y、Z 三轴的毫米尺寸，锚点在底面中心。书架或蒸汽设备实体统一遮挡视线与射线。`fill: 0` 保持空场。
+
 脚本每拍用 `climb` 选择同厅目标：`hall:ground` 底层集合点、`hall:bridge` 一层高的中桥、`hall:upper` 两层高的井边回廊。可以随时反向，省略该成员的命令即可停留。沿途 `actor.hallPosition` 为毫米坐标，`hallSurface` 为 `stair`、`floor` 或 `bridge`；回到底层集合点后两者省略。普通地面操作会先沿路返回。逐拍轨迹保留起止位置和实际目标。
 
 个人 `/state.actors` 沿途只附带可选 `hallStep`，不要据此推断层高或射线。展示脚点用同一拍的 `/hall`。轨迹中采用的攀爬意图形如 `{"type":"climb","target":"bridge"}`。
