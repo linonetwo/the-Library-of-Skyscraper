@@ -98,7 +98,7 @@ impl Team {
     }
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Actor {
     pub id: String,
@@ -113,7 +113,7 @@ pub struct Actor {
     pub revive_at: Option<u64>,
 }
 
-#[derive(Default, Debug, Serialize, Deserialize)]
+#[derive(Clone, Default, Debug, Serialize, Deserialize)]
 pub struct Site {
     pub owner: Option<String>,
     pub tower: u32,
