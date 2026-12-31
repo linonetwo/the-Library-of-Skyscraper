@@ -21,7 +21,7 @@ in vec2 uv;
 in vec3 world;
 uniform sampler2D uCel;
 uniform float uAge,uPhase,uSeed,uStrength;
-uniform vec4 uSlice;
+uniform vec4 uSlice, uWindow;
 uniform float uRoof;
 out vec4 color;
 
@@ -57,6 +57,11 @@ void main() {
     if(p.x>uSlice.x && p.y<uSlice.y) discard;
   }
   if(uPhase<0.){
+    // Only the near gallery is cut. Keep the entire bridge and the lower floor.
+    if(uWindow.z>0. && world.z>=uWindow.z-200.){
+      vec2 p=world.xy+(uWindow.z-world.z)*uWindow.w;
+      if(p.x>uWindow.x && p.y>uWindow.y) discard;
+    }
     if(uPhase> -1.5 && texture(uCel,uv).a<.5) discard;
     color=vec4(0.);
     return;
