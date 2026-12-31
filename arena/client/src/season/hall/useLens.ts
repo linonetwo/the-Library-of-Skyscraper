@@ -17,6 +17,7 @@ import {
   type Point,
 } from "./model";
 import { paint } from "./paint";
+import { flightFrame } from "./bolt/framing";
 import { framing, bodySizes } from "./framing";
 import { advance, sample, type Motion, type Pose } from "./motion";
 import { duration } from "./combat";
@@ -58,7 +59,7 @@ export function useLens(
   const pin = useRef<HTMLButtonElement>(null);
   const motion = useRef<Motion | undefined>(undefined);
   const [staff, setStaff] = useState<Staff>();
-  const display = useRef<{ focus: Point; actors: Pose[] } | undefined>(
+  const display = useRef<{ focus: Point; actors: Pose[]; zoom: number } | undefined>(
     undefined,
   );
   const pointers = useRef(new Map<number, XY>()).current;
@@ -82,7 +83,7 @@ export function useLens(
       ((v.width + v.depth) * 0.032 + v.storey * rise * (floor + 1)),
   );
   const minZoom = Math.max(0.05, fit);
-  const zoom = near * lens.scale;
+  const nominal = near * lens.scale;
   useLayoutEffect(() => {
     const el = canvas.current!;
     const resize = new ResizeObserver(() => {
@@ -176,8 +177,12 @@ export function useLens(
       if (!c || !c.canvas.width || !c.canvas.height) return;
       const actors = sample(track, now);
       const tracked = following && actors.find((a) => a.id === following.id);
-      const eye = tracked ? framing(v, actors, tracked) : focus;
-      display.current = { focus: eye, actors };
+      const framed = tracked ? framing(v, actors, tracked) : focus;
+      const time = v.tick + clamp((now - track.start) / tickMs, 0, 1);
+      const shot = tracked && flightFrame(v, track.bolts, tracked, framed, nominal, size, time, reduced);
+      const eye = shot?.focus ?? framed;
+      const zoom = shot?.zoom ?? nominal;
+      display.current = { focus: eye, actors, zoom };
       if (rack && pin.current) {
         const anchor = pinAt(rack, eye, zoom, size.w, size.h);
         pin.current.hidden = !anchor;
@@ -207,7 +212,7 @@ export function useLens(
                   reduced,
                   casts: track.casts,
                   folds: track.folds,
-                  time: v.tick + clamp((now - track.start) / tickMs, 0, 1),
+                  time,
                 }
               : undefined,
           now,
@@ -252,7 +257,9 @@ export function useLens(
     });
   function adjust(factor: number, from?: XY, to = from) {
     setLens((prev) => {
-      const old = prev.scale * near;
+      const old = from && "id" in prev.target
+        ? (display.current?.zoom ?? prev.scale * near)
+        : prev.scale * near;
       const next = clamp(old * factor, minZoom, near * 2.2);
       const target =
         from && to
@@ -276,7 +283,8 @@ export function useLens(
     };
   }
   function pick(p: XY) {
-    const current = display.current ?? { focus, actors: v.actors };
+    const current = display.current ?? { focus, actors: v.actors, zoom: nominal };
+    const zoom = current.zoom;
     const eye = project(current.focus);
     const sizes = bodySizes(current.actors, following?.id);
     const hit = current.actors
