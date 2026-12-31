@@ -30,6 +30,7 @@ pub struct Room<'a> {
 
 pub struct Sight<'a> {
     pub tick: u64,
+    pub(super) mobile_guards: bool,
     pub rooms: Vec<Room<'a>>,
     pub actors: Vec<&'a Actor>,
 }
@@ -75,7 +76,7 @@ impl World {
                 0
             },
             tower: site.map_or(0, |s| s.tower),
-            pve: self.resource_pve.as_ref().and_then(|p| p.warning(id)),
+            pve: self.resource_pve.as_ref().and_then(|p| p.warning(id, kind)),
         }
     }
 
@@ -100,6 +101,7 @@ impl World {
             .collect();
         Sight {
             tick: self.tick,
+            mobile_guards: self.pve_mobile(),
             rooms: area.into_iter().map(|pos| self.room(pos)).collect(),
             actors,
         }
@@ -111,7 +113,7 @@ pub struct Index<'a>(BTreeMap<Hex, Vec<&'a Actor>>);
 impl<'a> Index<'a> {
     pub fn combat(world: &'a World) -> Self {
         let mut index = Self::new(world);
-        if let Some(guard) = world.guard() {
+        for guard in world.guards() {
             index.0.entry(guard.room_id).or_default().push(guard);
         }
         index

@@ -45,7 +45,7 @@ impl World {
                 volley.tower(owner, target);
             }
         }
-        self.guard_attack(&index, &mut volley);
+        let pursuits = self.guard_attack(&index, &mut volley);
         self.release_spells(&mut volley, &mut blocked);
         for (id, damage) in self.impacts.finish(self.tick + 1, volley) {
             let total = damage.values().sum();
@@ -74,6 +74,7 @@ impl World {
                 team.record(self.tick, "downed", format!("{id} 倒地，8 拍后从据点返回"));
             }
         }
+        self.pursue(pursuits);
         blocked
     }
 

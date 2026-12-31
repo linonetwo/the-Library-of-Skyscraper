@@ -12,7 +12,7 @@ fn weave(target: &str) -> Outcome {
 #[test]
 fn field_survives_restart_and_slows_only_visiting_pve_for_six_turns() {
     let mut w = folding::learned();
-    w.configure_resource_pve(true);
+    w.configure_pve(true, false);
     let room = Hex(5, 0);
     w.actors.get_mut(GUARD).unwrap().room_id = room;
     w.resource_pve.as_mut().unwrap().harvested(0, room, 10);
@@ -31,8 +31,13 @@ fn field_survives_restart_and_slows_only_visiting_pve_for_six_turns() {
     let field = &w.hall(room, "p1")["nets"][0];
     assert_eq!(field["startTick"], 3);
     assert_eq!(field["untilTick"], 9);
-    assert_eq!(field["affected"][0], w.guard().unwrap().id);
-    assert_eq!(w.pve_speed(w.guard().unwrap()), 650);
+    let npc = w.guards().next().unwrap();
+    assert_eq!(field["affected"][0], npc.id);
+    assert_eq!(w.pve_speed(npc), 650);
+    let next = w.pve_next_position(npc, &w.actors[GUARD]);
+    let from = npc.hall_position();
+    let distance = ((next.x - from.x).pow(2) + (next.y - from.y).pow(2)).isqrt();
+    assert!((648..=650).contains(&distance));
     assert_eq!(w.pve_speed(&w.actors[GUARD]), 1000);
     let mut w: World = serde_json::from_value(json!(w)).unwrap();
     assert_eq!(w.net_view("p1")["readyTick"], 13);

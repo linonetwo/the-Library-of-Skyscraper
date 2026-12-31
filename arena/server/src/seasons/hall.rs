@@ -165,7 +165,11 @@ impl World {
             "events":self.impacts.view(self, id, owner),
             "casts":self.spell_view(id,owner),"nets":self.visible_nets(id,owner)
         });
-        if let Some(warning) = self.resource_pve.as_ref().and_then(|p| p.warning(id)) {
+        if let Some(warning) = self
+            .resource_pve
+            .as_ref()
+            .and_then(|p| p.warning(id, self.kind(id)))
+        {
             view["pve"] = json!(warning);
         }
         view

@@ -121,6 +121,13 @@ pub struct Actor {
     pub room_id: Hex,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hall_step: Option<usize>,
+    // Only mobile guards have a free foot position. Players stay on their route.
+    #[serde(
+        default,
+        rename = "hallPosition",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub(super) pve_position: Option<skyscraper_arena_server::Point3Milli>,
     // Cached from the world on spawn/restore; not a public actor property.
     #[serde(skip)]
     pub(super) bridge_columns: bool,
@@ -240,6 +247,7 @@ impl World {
                     role: role.into(),
                     room_id: home,
                     hall_step: None,
+                    pve_position: None,
                     bridge_columns: self.bridge_columns,
                     hp: 100,
                     max_hp: 100,
