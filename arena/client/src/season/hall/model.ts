@@ -1,3 +1,4 @@
+import type { HitEvent } from "./combat";
 export type Rect = { x: [number, number]; y: [number, number] };
 export type Point = { x: number; y: number; z: number };
 export type Actor = Point & {
@@ -11,6 +12,8 @@ export type Actor = Point & {
 export type Furniture = Point & {
   kind: "Archive" | "WritingDesk" | "Settle" | "SteamWall" | "Lamp";
   lit: boolean;
+  cover?: string;
+  size?: [number, number, number];
 };
 export type HallView = {
   roomId: string;
@@ -32,6 +35,7 @@ export type HallView = {
   }[];
   furniture: Furniture[];
   actors: Actor[];
+  events?: HitEvent[];
 };
 
 // Wire and camera coordinates stay in mm. The library atlas uses a 128 × 64

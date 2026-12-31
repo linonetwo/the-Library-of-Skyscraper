@@ -1,6 +1,7 @@
 import { glow, line, path, type Art, type Brush } from "./art";
 import { project, rise, type Furniture } from "./model";
 import type { Pose } from "./motion";
+import type { Reaction } from "./effects";
 
 // Atlas furniture shares a 64,172 foot pivot. Keep detail inside each
 // furnishing rather than filling the server's empty slots or walkways.
@@ -122,9 +123,11 @@ export function actor(
   a: Pose,
   own: boolean,
   focus: boolean,
+  reaction?: Reaction,
 ) {
   const { x, y } = project(a);
   c.save();
+  c.imageSmoothingQuality = "high";
   c.translate(x, y);
   const walking = a.stride !== undefined;
   const phase =
@@ -134,7 +137,7 @@ export function actor(
     Math.PI;
   const slope = a.surface === "stair";
   const bob = walking ? 3 * Math.abs(Math.sin(phase)) : 0;
-  const turn = a.facing ?? (own ? 1 : -1);
+  const turn = reaction?.facing ?? a.facing ?? (own ? 1 : -1);
   c.save();
   if (slope) c.transform(1, 0.31, 0, 0.54, 0, 0);
   glow(c, 0, 0, 42, 14, "#100e1bcb");
@@ -147,11 +150,18 @@ export function actor(
   c.restore();
   const h =
     (a.role === "guard" ? 1850 : a.role === "scout" ? 1740 : 1800) * rise;
-  const figure = a.role === "guard" ? art.guard : art.scout;
+  const figure =
+    a.role === "guard"
+      ? art.guard
+      : a.role === "gatherer"
+        ? art.gatherer
+        : art.scout;
   const w = (h * figure.width) / figure.height;
   c.scale(turn, 1);
-  const lean = walking ? (slope ? 6 : 3) : a.role === "scout" ? 2 : 0;
-  const joint = h * 0.34;
+  const lean =
+    reaction?.lean ?? (walking ? (slope ? 6 : 3) : a.role === "scout" ? 2 : 0);
+  const cut = figure === art.scout ? 0.774 : 0.66;
+  const joint = h * (1 - cut);
   // The sheet includes the entire silhouette; keep its upper body and cape
   // together. Shear each leg about the same seam, lifting only the swing leg.
   for (const side of [-1, 1]) {
@@ -160,7 +170,8 @@ export function actor(
     const lift = walking
       ? Math.max(0, side * Math.sin(phase)) * (slope ? 11 : 6)
       : 0;
-    const center = figure === art.guard ? 0.55 : 0.54;
+    const center =
+      figure === art.guard ? 0.55 : figure === art.scout ? 0.49 : 0.54;
     const x = side < 0 ? 0 : center,
       fraction = side < 0 ? center : 1 - center;
     const toe = side * w * 0.224 + swing;
@@ -173,9 +184,9 @@ export function actor(
     c.drawImage(
       figure,
       x * figure.width,
-      figure.height * 0.66,
+      figure.height * cut,
       figure.width * fraction,
-      figure.height * 0.34,
+      figure.height * (1 - cut),
       (x - 0.5) * w,
       0,
       w * fraction,
@@ -185,18 +196,39 @@ export function actor(
   }
   c.translate(0, -joint - bob);
   c.transform(1, 0, -lean / (h - joint), 1, 0, 0);
+  if (figure !== art.scout) {
+    // A carrying loop sits under the near hand; the knuckles occlude it.
+    c.save();
+    const lamp = figure === art.guard;
+    c.translate((lamp ? -0.37 : 0.46) * w, -h * (cut - (lamp ? 0.58 : 0.56)));
+    c.rotate(walking ? Math.sin(phase) * 0.1 : 0);
+    c.beginPath();
+    c.arc(0, 8, lamp ? 6 : 8, Math.PI, 2 * Math.PI);
+    c.strokeStyle = "#35202a";
+    c.lineWidth = 3;
+    c.stroke();
+    c.strokeStyle = "#e4ae69";
+    c.lineWidth = 1.5;
+    c.stroke();
+    if (lamp) {
+      c.drawImage(art.atlas, 530, 2, 128, 200, -18, -7, 36, 56);
+      glow(c, 0, 23, 13, 17, "#ffcc6499");
+    } else {
+      c.drawImage(art.atlas, 266, 2, 128, 200, -25, -42, 50, 78);
+    }
+    c.restore();
+  }
   c.drawImage(
     figure,
     0,
     0,
     figure.width,
-    figure.height * 0.66,
+    figure.height * cut,
     -w / 2,
     -h + joint,
     w,
     h - joint + 0.75,
   );
-  if (a.role === "gatherer") c.drawImage(art.cape, -w / 2, -h + joint, w, h);
   c.translate(0, joint);
   if (focus) {
     path(c, -10, -h - 21, 0, -h - 9, 10, -h - 21);

@@ -17,6 +17,29 @@ function track(a, b, gap = 1) {
     1000,
   );
 }
+test("ground approach interpolates five diagonal steps out and back, not skipped corners", () => {
+  const lane = Array.from({ length: 6 }, (_, i) => ({
+    ...pose(16800 - Math.trunc((8768 * i) / 5), 16800 - 360 * i, 0),
+    surface: "floor",
+    state: "moving",
+  }));
+  for (let i = 1; i < lane.length; i++) {
+    const a = lane[i - 1],
+      b = lane[i];
+    for (const m of [track(a, b), track(b, a)]) {
+      const [p] = sample(m, 1500);
+      assert.equal(p.x, (a.x + b.x) / 2);
+      assert.equal(p.y, (a.y + b.y) / 2);
+      assert.ok(p.stride > 0);
+    }
+  }
+  const [a, b] = lane;
+  assert.equal(track(a, b, 2).duration, 0);
+  assert.equal(track(a, { ...b, state: "idle" }).duration, 0);
+  assert.equal(track(a, { ...b, x: 8000 }).duration, 0);
+  assert.equal(track({ ...a, z: 5000 }, { ...b, z: 5000 }).duration, 0);
+});
+
 test("both flights remain attached to the 1:2 plane up and down", () => {
   for (const [x, base] of [
     [3900, 0],
