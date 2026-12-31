@@ -50,12 +50,10 @@ pub(super) async fn preview_compare(
     // Both source versions receive the identical authoritative world and owner
     // task queue, and both begin with empty private memory. Never select memory
     // by either candidate's hash or by the live session's current publication.
-    let state = restored.rule_state(&owner, None);
-    let mut context = rule_context(restored.snapshot(), &owner);
-    context["tasks"] = state["tasks"].clone();
-    match request.initial_state {
-        InitialState::Empty => context["memory"] = json!({}),
-    }
+    let snapshot = restored.snapshot();
+    let context = match request.initial_state {
+        InitialState::Empty => player_rule_context(&restored, snapshot, &owner, None),
+    };
     let a = run_candidate(store, &request.a, &context).await;
     let b = run_candidate(store, &request.b, &context).await;
     Ok(json!({
