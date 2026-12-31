@@ -1,4 +1,5 @@
 import type { Actor, HallView } from "./model.ts";
+import type { Cast } from "./ink/cues.ts";
 
 export type HitEvent = {
   id: string;
@@ -25,6 +26,7 @@ export function impacts(
   view: HallView,
   now: number,
   player?: string,
+  casts: Cast[] = [],
 ): Impact[] {
   if (
     !before ||
@@ -63,6 +65,19 @@ export function impacts(
     if (source && source.id !== e.target && e.tick === view.tick)
       hit.strikes.push({ source: source.id, kind: e.kind });
     byTarget.set(e.target, hit);
+  }
+  for (const { cue, landing } of casts) {
+    if (!landing || !cue.target || !cue.damage || seen.has(cue.id)) continue;
+    const target = cue.target;
+    const hit = byTarget.get(target) ?? {
+      target,
+      damage: 0,
+      start: now,
+      strikes: [],
+    };
+    hit.damage += cue.damage;
+    byTarget.set(target, hit);
+    seen.add(cue.id);
   }
   // Aggregate once per target. A net HP change is a fallback, never another hit.
   for (const a of actors.values()) {

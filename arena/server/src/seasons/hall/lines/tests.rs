@@ -41,6 +41,7 @@ fn shared_contact_does_not_make_bridge_transparent() {
     walk(&mut game, GUARD, Landing::Bridge);
     assert!(game.fight(&shoot).is_empty());
     assert_eq!(game.actors[ENEMY].hp, 75);
+    assert_eq!(game.hall(ROOM, "p1")["events"][0]["kind"], "melee");
 }
 
 #[test]
@@ -65,6 +66,7 @@ fn shelf_keeps_contact_and_fire_behind_the_corner() {
         assert!(resumed.spotter("p1")(&resumed.actors[ENEMY]));
         assert!(resumed.fight(&shoot).is_empty());
         assert_eq!(resumed.actors[ENEMY].hp, 75);
+        assert_eq!(resumed.hall(ROOM, "p1")["events"][0]["kind"], "shot");
     }
 }
 

@@ -13,6 +13,10 @@ const names: Record<string, string> = {
   habitat: "起居",
   reading: "阅览",
 };
+const spellStates: Record<string, string> = {
+  casting: "咏唱",
+  recovering: "收势",
+};
 export default function Hall({
   view,
   player,
@@ -82,7 +86,9 @@ export default function Hall({
                   ? "楼梯"
                   : following.surface === "bridge"
                     ? "桥上"
-                    : (activity[following.state] ?? following.state)}{" "}
+                    : (spellStates[following.state] ??
+                      activity[following.state] ??
+                      following.state)}{" "}
                 · 生命 {following.hp}
               </small>
             </span>

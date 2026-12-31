@@ -42,3 +42,36 @@ ARENA_SEASON_NODES='{"1":"http://127.0.0.1:8811","2":"http://127.0.0.1:8812"}' n
 通过原 `/join` 恢复席位；后续仍用 Bearer。只在内网向节点发送签名三头，不记录凭据。
 用含 #312 与 #315 的 `ARENA_TEST_AUTHORITY` 运行 `node --test cluster.test.mjs identity.test.mjs`，
 身份测试只访问本机模拟会话端点。
+
+## 终局凭据（可选，需支持 #342 的正式节点）
+
+沿用上面的认证配置，不增加密钥。网关每次重新解析会话、校验原分片及 `joinMode`，
+按 `arena-season-settlement-v1`、实际方法和完整路径签名。`/join`、查、领三种签名不可互换。
+节点仅收到网关生成的身份头，不收到 Cookie、Bearer 或外部传入的身份头。归档后仍按
+原 `seasonId` 路由，不要求目录列出这场，也不用重新加入。匿名局仍使用原战报。
+
+**前端**：正式入口 `joinMode === "edge"` 下保存完整场次 ID。登录后同源调用，不传查询串、
+正文、玩家 ID 或票据。首次只查，用户明确点击领取再 POST：
+
+```js
+async function settlement(seasonId, claim = false) {
+  const r = await fetch(`/api/seasons/${encodeURIComponent(seasonId)}/settlement`, {
+    method: claim ? "POST" : "GET", credentials: "same-origin", redirect: "error",
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+```
+
+**MCP**：目前尚无结算工具。接入时仅传 `seasonId` 和显式领取意图；沿用
+[正式会话](../tools/README.md) 的 `ARENA_SEASON_AUTH_FILE`，在受信进程内确认
+`Season.list().joinMode === "edge"` 后，仅向配置的同源路径发送 `Origin` 和 `Cookie`，
+禁止重定向，不把凭据放入工具参数或输出。不要用席位 handle/Bearer 代替账户认证。
+浏览器缺少 Origin 时，只允许带 `Sec-Fetch-Site: same-origin` 的 GET；POST 必须匹配 Origin。
+
+- `pending` 可领；`claimed` 展示 `receiptId`、`claimedAt`（Unix 秒）、`score` 和 `rank`。
+  重试、换设备返回原凭据；`blocked` 显示待复核，保留 `evidenceId`、`currentEvidenceId`。
+  **领取只确认成绩，不发放资产。**
+- `401` 重新认证，`404` 无本人凭据，`409` 等终局封存，`503` 稍后重查同一场，不能换分片补领。
+- `ARENA_TEST_AUTHORITY=/绝对路径/skyscraper-arena-server node --test *.test.mjs`：
+  仅本机模拟身份。双节点用例将隔离测试存档移到末拍前，节点自行结算、封存后验证重启和跨设备领取。

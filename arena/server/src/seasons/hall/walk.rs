@@ -37,6 +37,21 @@ struct Route {
 }
 
 const APPROACH: usize = 5;
+const HALF_CROSSING: usize = 5;
+
+// Fixed pockets, never a rank among the room's occupants. Even at opposite
+// extremes the diagonal (1320 x 1200 mm) is still within melee range.
+fn bridge_offset(seat: i64, bot: bool) -> i64 {
+    let index = 2 * (seat / 3) + i64::from(bot);
+    // 86 seats × human/bot. Coprime stride spreads consecutive arrivals
+    // through [-111, 60] rather than placing them one millimetre apart.
+    let offset = (index * 37 + 111) % 172 - 111;
+    match seat % 3 {
+        0 => -600 - offset,
+        1 => 600 + offset,
+        _ => offset,
+    }
+}
 
 // Three lanes share the same turns. Subdivision keeps the slope exactly 1:2
 // and stops at every corner, so a walk never cuts a chord across the well.
@@ -60,8 +75,8 @@ fn route(lane: i64) -> Route {
         (west, 22_000, middle, 1),
         (8_000, 22_000, middle, 2),
         (8_000, across, middle, 4),
-        (18_000, across, middle, 5),
-        (28_000, across, middle, 5),
+        (18_000, across, middle, HALF_CROSSING as i64),
+        (28_000, across, middle, HALF_CROSSING as i64),
         (28_000, 8_000, middle, 4),
         (east, 8_000, middle, 2),
         (east, 10_000, middle, 1),
@@ -180,7 +195,14 @@ impl Actor {
         let mut p = route.steps[step.max(APPROACH)];
         // A constant lateral offset keeps each lane on the stair plane and
         // preserves the same turns and support on the return trip.
-        p.x += (seat * 73 % 256) * 2 - 256 + i64::from(bot);
+        let lane = (seat * 73 % 256) * 2 - 256 + i64::from(bot);
+        p.x += lane;
+        let distance = step.abs_diff(route.bridge);
+        if self.bridge_columns && distance < HALF_CROSSING {
+            // Interpolate only between the two corners. Same path in reverse.
+            p.x += (bridge_offset(seat, bot) - lane) * (HALF_CROSSING - distance) as i64
+                / HALF_CROSSING as i64;
+        }
         if step < APPROACH {
             let row = seat / 16;
             let x = 16_800 - (seat * 5 % 16) * 500 - i64::from(bot) * 250;

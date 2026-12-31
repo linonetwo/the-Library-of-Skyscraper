@@ -119,6 +119,9 @@ pub struct Actor {
     pub room_id: Hex,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hall_step: Option<usize>,
+    // Cached from the world on spawn/restore; not a public actor property.
+    #[serde(skip)]
+    pub(super) bridge_columns: bool,
     pub hp: u32,
     pub max_hp: u32,
     pub cargo: u32,
@@ -137,10 +140,13 @@ pub struct Site {
 
 /// Only settled changes to the procedurally generated floor occupy a checkpoint.
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(remote = "Self")]
 pub struct World {
     pub season: Season,
     #[serde(default = "super::hall::Layout::legacy")]
     pub(super) layout: super::hall::Layout,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(super) bridge_columns: bool,
     #[serde(skip)]
     pub(super) impacts: super::hall::impacts::Impacts,
     #[serde(skip)]
@@ -156,11 +162,30 @@ pub struct World {
     pub fill_at: Option<u64>,
 }
 
+// Let serde handle the normal wire format. Hydrate the actor-local cache
+// from a single frozen flag on *every* world restore, before any replay.
+impl Serialize for World {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for World {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut world = Self::deserialize(deserializer)?;
+        for actor in world.actors.values_mut() {
+            actor.bridge_columns = world.bridge_columns;
+        }
+        Ok(world)
+    }
+}
+
 impl World {
     pub fn new(season: Season, now: u64) -> Self {
         Self {
             tick: season.tick_at(now),
             layout: Default::default(),
+            bridge_columns: true,
             impacts: Default::default(),
             halls: Default::default(),
             casts: Default::default(),
@@ -200,6 +225,7 @@ impl World {
                     role: role.into(),
                     room_id: home,
                     hall_step: None,
+                    bridge_columns: self.bridge_columns,
                     hp: 100,
                     max_hp: 100,
                     cargo: 0,

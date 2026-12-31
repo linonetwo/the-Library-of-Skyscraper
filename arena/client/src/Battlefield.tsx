@@ -3,11 +3,10 @@ import {
   Compass,
   Plus,
   Minus,
-  ChevronRight,
-  ArrowUpRight,
   Layers3,
 } from "lucide-react";
 import MapCanvas from "./MapCanvas";
+import MainMenu from "./menu/MainMenu";
 
 import { useArena } from "./ArenaWorkspace";
 import RoomPopup from "./RoomPopup";
@@ -19,11 +18,6 @@ export default function Battlefield() {
     session,
     mobilityChoice,
     setMobilityChoice,
-    busy,
-    start,
-    openAiEditor,
-    resume,
-    expeditions,
     selected,
     selectedRoom,
     focusIntent,
@@ -34,7 +28,6 @@ export default function Battlefield() {
     setShowRoutes,
     view,
     setView,
-    setLobby,
     room,
     selectActor,
     tacticalMapPick,selectMapRoom,
@@ -121,54 +114,7 @@ export default function Battlefield() {
           <span>N</span>
           <Compass size={46} strokeWidth={0.8} />
         </div>
-        {!snapshot && (
-          <div className="entry-card">
-            <span className="eyebrow">A WORLD BETWEEN THE PAGES</span>
-            <h2>
-              万卷之中，
-              <br />
-              启程一场远征。
-            </h2>
-            <p>
-              编组你的巡书小队，探索层叠书库。
-              <br />
-              让规则引领行动，让知识成为力量。
-            </p>
-            <div className="entry-actions">
-              <button onClick={() => location.assign("/?view=season")}>持续多人赛季</button>
-              <button disabled={busy} onClick={() => void start("training", false, "map", "seal-contest")}>开启战术演练</button>
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={() => void start("training")}
-              >
-                {busy ? "正在准备书库…" : "开启训练远征"}
-                <ArrowUpRight size={17} />
-              </button>
-              <button
-                className="primary"
-                disabled={busy}
-                aria-describedby="ai-entry-description"
-                onClick={() => void openAiEditor()}
-              >
-                AI 模块编辑 <ArrowUpRight size={17} />
-              </button>
-            </div>
-            <p id="ai-entry-description">编排行为模块与状态图，试跑后发布 · <a href="?view=rules">编辑器直达链接</a></p>
-            <button className="text-button" onClick={() => setLobby(true)}>
-              或加入联机赛局 <ChevronRight size={13} />
-            </button>
-            {expeditions[0] && (
-              <button
-                className="text-button"
-                disabled={busy}
-                onClick={() => void resume(expeditions[0].session)}
-              >
-                继续上次远征 <ChevronRight size={13} />
-              </button>
-            )}
-          </div>
-        )}
+        {!snapshot && <MainMenu />}
         <ExpeditionResult />
         <div className="map-bottomline">
           <span>

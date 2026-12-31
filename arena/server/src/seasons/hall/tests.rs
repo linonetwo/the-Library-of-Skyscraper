@@ -4,6 +4,67 @@ use skyscraper_arena_server::Point3Milli;
 use std::collections::BTreeSet;
 
 #[test]
+fn bridge_pockets_are_fixed_from_one_to_seventy_two_teams() {
+    let room = Hex(4, -2);
+    let mut world = World::new(Schedule::new("test", 72).unwrap().current(0), 0);
+    let mut feet = BTreeSet::new();
+    for seat in 1..=72 {
+        let team = world.join(format!("seat-{seat}"));
+        for key in &world.teams[&team].actors {
+            let actor = world.actors.get_mut(key).unwrap();
+            actor.room_id = room;
+            while actor.walk_to(walk::Landing::Bridge) != "idle" {}
+            let p = actor.hall_position();
+            assert_eq!(a::support_at(p), Some(a::Surface::Bridge));
+            assert!(feet.insert((p.x, p.y)));
+        }
+        if [1, 2, 6, 72].contains(&seat) {
+            assert_eq!(feet.len(), seat * 3);
+            let view = world.hall(room, "p1");
+            assert_eq!(view["actors"].as_array().unwrap().len(), seat * 3);
+            assert_eq!(world.actors["p1-guard"].hall_position().x, 17_400);
+            for &(x, y) in &feet {
+                for &(u, v) in &feet {
+                    assert!((x - u).pow(2) + (y - v).pow(2) <= 1800 * 1800);
+                }
+            }
+        }
+    }
+    let a = world.actors["p1-guard"].hall_position();
+    let b = world.actors["p2-guard"].hall_position();
+    let c = world.actors["p2-scout"].hall_position();
+    assert_eq!((b.x - a.x, b.y - a.y), (1200, 0));
+    assert_eq!((c.x - a.x, c.y - a.y), (1200, -1200));
+    let restored: World = serde_json::from_value(json!(world)).unwrap();
+    assert_eq!(restored.hall(room, "p1"), world.hall(room, "p1"));
+}
+
+#[test]
+fn checkpoint_freezes_bridge_columns_for_existing_and_late_seats() {
+    use crate::seasons::disk::{Disk, Game};
+    let dir = std::env::temp_dir().join(format!("hall-{}", uuid::Uuid::new_v4()));
+    let disk = Disk::open(dir.clone()).unwrap();
+    for (columns, expected) in [(false, [17_744, 17_890]), (true, [17_400, 18_600])] {
+        let mut world = World::new(Schedule::new("test", 8).unwrap().current(0), 0);
+        world.bridge_columns = columns; // false omits the new field, like a pre-upgrade save.
+        world.join("original".into());
+        let guard = world.actors.get_mut("p1-guard").unwrap();
+        while guard.walk_to(walk::Landing::Bridge) != "idle" {}
+        disk.save(&Game::from_world(world)).unwrap();
+        let mut restored = disk.load("test-0").unwrap().world;
+        restored.join("late".into());
+        let late = restored.actors.get_mut("p2-guard").unwrap();
+        while late.walk_to(walk::Landing::Bridge) != "idle" {}
+        assert_eq!(
+            ["p1-guard", "p2-guard"].map(|id| restored.actors[id].hall_position().x),
+            expected
+        );
+    }
+    drop(disk);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn editor_layout_and_occupants_survive_checkpoint() {
     let mut world = World::new(Schedule::new("test", 256).unwrap().current(0), 0);
     let player = world.join("original".into());
