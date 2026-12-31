@@ -51,7 +51,8 @@ impl Volley {
         let p = a.hall_position();
         let q = b.hall_position();
         let close = (p.x - q.x).pow(2) + (p.y - q.y).pow(2) + (p.z - q.z).pow(2) <= 1800 * 1800;
-        let source = world.spotter(&b.owner)(a).then(|| a.id.clone());
+        let source = (b.owner == super::super::pve::OWNER || world.spotter(&b.owner)(a))
+            .then(|| a.id.clone());
         self.add(
             &a.owner,
             source,
@@ -95,6 +96,18 @@ impl Volley {
 pub(in crate::seasons) struct Impacts(VecDeque<(u64, Vec<Hit>)>);
 
 impl Impacts {
+    // At most one guard and one strike. Reuse the actual capped hit and
+    // its visibility at impact, even if either participant has since fallen.
+    pub(in crate::seasons) fn guard_hit(&self) -> Option<(&str, &str, u32)> {
+        let hit = self
+            .0
+            .back()?
+            .1
+            .iter()
+            .find(|h| h.owner == super::super::pve::OWNER)?;
+        Some((&hit.target, hit.source.as_deref()?, hit.damage))
+    }
+
     pub fn finish(&mut self, tick: u64, volley: Volley) -> BTreeMap<String, BTreeMap<String, u32>> {
         if self.0.len() == 3 {
             self.0.pop_front();
@@ -109,8 +122,10 @@ impl Impacts {
         let mut events = Vec::new();
         for (tick, hits) in &self.0 {
             for h in hits.iter().filter(|h| h.room == room) {
-                let target = &world.actors[&h.target];
-                let source = h.source.as_ref().map(|id| &world.actors[id]);
+                let Some(target) = world.combatant(&h.target) else {
+                    continue;
+                };
+                let source = h.source.as_ref().and_then(|id| world.combatant(id));
                 if target.owner != owner && h.owner != owner {
                     continue;
                 }

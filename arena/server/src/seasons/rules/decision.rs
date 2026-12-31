@@ -145,8 +145,11 @@ fn supported(action: &ScriptAction, sight: &Sight<'_>, owner: &str) -> bool {
             skill_id: skyscraper_arena_server::SkillId::Blink,
             target_id,
         } => target_id.starts_with("hall-step:"),
-        ScriptAction::Cast { target_id: id, .. }
-        | ScriptAction::Attack {
+        ScriptAction::Cast { target_id: id, .. } => sight
+            .actors
+            .iter()
+            .any(|a| a.owner != owner && a.owner != super::super::pve::OWNER && &a.id == id),
+        ScriptAction::Attack {
             target_id: Some(id),
         } => sight.actors.iter().any(|a| a.owner != owner && &a.id == id),
         _ => false,

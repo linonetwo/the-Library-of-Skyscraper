@@ -48,8 +48,12 @@ impl Job<'_> {
                 squad.push(view.clone());
             } else if actor.owner != self.owner {
                 let p = actor.hall_position();
-                enemies.push(json!({"id":actor.id,"roomId":actor.room_id,"hp":actor.hp,
-                    "maxHp":actor.max_hp,"worldPosition":{"x":p.x,"y":p.y},"state":actor.state}));
+                let mut enemy = json!({"id":actor.id,"roomId":actor.room_id,"hp":actor.hp,
+                    "maxHp":actor.max_hp,"worldPosition":{"x":p.x,"y":p.y},"state":actor.state});
+                if actor.owner == super::super::pve::OWNER {
+                    enemy["pve"] = json!(true);
+                }
+                enemies.push(enemy);
             }
             actors.push(view);
         }
@@ -59,7 +63,7 @@ impl Job<'_> {
         for room in &sight.rooms {
             let mut view = json!(room);
             view["name"] = json!(room.id);
-            view["enemyHp"] = json!(0); // No training NPCs in season rooms.
+            view["enemyHp"] = json!(0); // No aggregate room intel. Use visible enemies.
             rooms.push(view);
             if room.tower > 0
                 && let Some(owner) = room.owner

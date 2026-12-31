@@ -82,6 +82,7 @@ export interface SquadScriptView {
 
 export interface RoomScriptView {
   readonly id: EntityId;
+  readonly pve?: { readonly trigger: 'resource_pressure'; readonly threshold: number; readonly spawnAtTick?: number };
   readonly q: number;
   readonly r: number;
   readonly name: string;
@@ -157,7 +158,7 @@ export interface AuthorizedWorldView {
   readonly rooms: readonly RoomScriptView[];
   readonly actors: readonly ActorScriptView[];
   readonly buildings: readonly BuildingScriptView[];
-  readonly enemies?: readonly { readonly id: string; readonly roomId: string; readonly hp: number; readonly maxHp: number; readonly worldPosition: { readonly x: number; readonly y: number }; readonly state: string }[];
+  readonly enemies?: readonly { readonly id: string; readonly roomId: string; readonly hp: number; readonly maxHp: number; readonly worldPosition: { readonly x: number; readonly y: number }; readonly state: string; readonly pve?: true }[];
   readonly worldMap?: { readonly version: string; readonly links: readonly { readonly from: string; readonly to: string }[]; readonly mobilityEdges?: readonly ReadonlyView<MobilityEdge>[] };
   readonly scenario?: { readonly catalogProgress: number; readonly remainingTicks: number; readonly blockedReason: string | null; readonly counterattackTick: number | null };
   readonly scenarioConfig?: unknown;

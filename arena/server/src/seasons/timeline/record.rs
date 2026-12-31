@@ -85,6 +85,8 @@ struct Member {
     blocked_reason: Option<String>,
     before: Snapshot,
     hp_after_combat: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pve_hit: Option<serde_json::Value>,
     after: Snapshot,
 }
 
@@ -186,6 +188,7 @@ impl Member {
             priority: order.and(choice).map(|i| i.priority),
             blocked_reason,
             before: actor.into(),
+            pve_hit: None,
             hp_after_combat: actor.hp,
             after: Snapshot::default(),
         }
@@ -244,8 +247,17 @@ impl Turn {
     }
 
     pub fn after_combat(&mut self, world: &World, blocked: BTreeMap<String, &'static str>) {
+        let hit = world
+            .resource_pve
+            .as_ref()
+            .and_then(|_| world.impacts.guard_hit());
         for (_, frame) in &mut self.0 {
             for a in &mut frame.actors {
+                if let Some((target, source, damage)) = hit
+                    && target == a.actor_id
+                {
+                    a.pve_hit = Some(serde_json::json!({"source":source,"damage":damage}));
+                }
                 a.hp_after_combat = world.actors[&a.actor_id].hp;
                 if matches!(
                     a.intent,

@@ -19,6 +19,7 @@ impl Preview {
         let mut frame = World::new(world.season.clone(), world.season.opens_at);
         frame.tick = world.tick;
         frame.layout = world.layout.clone();
+        frame.resource_pve = super::super::pve::ResourcePoint::preview(&sight);
         // Reuse the save projection for this one team (excluding transient worker state).
         frame.teams.insert(
             owner.into(),
@@ -27,6 +28,7 @@ impl Preview {
         frame.actors = sight
             .actors
             .into_iter()
+            .filter(|a| a.owner != super::super::pve::OWNER)
             .map(|a| (a.id.clone(), a.clone()))
             .collect();
         frame.sites = sight
