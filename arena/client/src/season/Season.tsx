@@ -26,7 +26,6 @@ import {
   RequestError,
   saved,
   seasonDate as date,
-  seats,
   techNames,
   type Directory,
   type Seat,
@@ -35,13 +34,14 @@ import {
   type Project,
   type Rollback,
 } from "./api";
+import { seatText } from "./seatLabels";
 import { Board } from "./Map";
 import { Assignments } from "./duties/Assignments";
 import { TaskQueue } from "./tasks/TaskQueue";
 import { Editor } from "./Editor";
 import { CopyInvite } from "./Invite";
 import { ReportScroll } from "./reports/ReportScroll";
-import { english } from "./reports/language";
+import { english } from "./language";
 import { JoinList } from "./JoinList";
 import { ArchiveList, ArchiveReport } from "./reports/Archive";
 import { ReceiptSearch } from "./reports/Receipt";
@@ -166,14 +166,7 @@ function Battle({
   const squad = actors.filter((a) => a.owner === player.id);
   const study = player.plan.study;
   const bots = new Map(state.standings.map((s) => [s.id, s.bot]));
-  const teamLabel = (id: string) => {
-    const bot = bots.get(id);
-    return bot == null
-      ? id
-      : bot
-        ? `AI ${id.replace(/^bot-/, "")}`
-        : `${english ? "Player" : "真人"} ${id}`;
-  };
+  const teamLabel = (id: string) => seatText.team(id, bots.get(id));
   function show(next: Panel, id = player.plan.target) {
     setPanel(next);
     setTarget(id);
@@ -232,7 +225,9 @@ function Battle({
         )}
         <button onClick={() => show("rank")} disabled={busy}>
           {season.bots != null && (
-            <small className="sc-players">{seats(season)}</small>
+            <small className="sc-players" title={seatText.note}>
+              {seatText.counts(season)}
+            </small>
           )}
           <Trophy />#
           {state.standings.find((s) => s.id === player.id)?.rank ?? "—"}
@@ -343,18 +338,19 @@ function Battle({
           )}
           {panel === "rank" && (
             <ReportScroll label={english ? "Standings" : "赛季排行"}>
-              <strong>
-                {english && season.bots != null
-                  ? `Players ${season.players - season.bots} · AI ${season.bots}`
-                  : seats(season)}
-              </strong>
+              {season.bots != null && (
+                <>
+                  <strong>{seatText.counts(season)}</strong>
+                  <p>{seatText.note}</p>
+                </>
+              )}
               {!settled && <CopyInvite id={seat.seasonId} />}
               {admission && <p>{admission}</p>}
               {state.standings.map((s) => (
                 <p className="sc-row" key={s.id}>
                   <span>
                     #{s.rank}　{teamLabel(s.id)}
-                    {s.id === player.id && (english ? " (you)" : "（我）")}
+                    {s.id === player.id && seatText.self}
                   </span>
                   <b>{s.score}</b>
                 </p>
@@ -435,7 +431,7 @@ function Battle({
                           <Package />
                         )}
                         <b>
-                          {a.owner === player.id ? "己方" : teamLabel(a.owner)}{" "}
+                          {a.owner === player.id ? seatText.own : teamLabel(a.owner)}{" "}
                           · {actorName(a)}
                         </b>
                         <span>{activity[a.state] ?? a.state}</span>
@@ -557,6 +553,7 @@ export default function Season() {
           <BookOpen size={44} />
           <small>通天书苑：竞技场</small>
           <h1>持续多人赛季</h1>
+          {list?.seasons.some((s) => s.bots != null) && <small>{seatText.note}</small>}
           <p>
             {invite === null
               ? "离线后小队仍按规则行动。席位保存在此浏览器。"

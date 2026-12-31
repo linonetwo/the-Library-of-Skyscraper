@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, Link2 } from "lucide-react";
-import { english } from "./reports/language";
+import { english } from "./language";
 
 export function invitation(id: string) {
   const url = new URL("/?view=season", location.origin);

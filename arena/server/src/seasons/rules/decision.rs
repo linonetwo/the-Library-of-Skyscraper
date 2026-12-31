@@ -141,6 +141,10 @@ fn supported(action: &ScriptAction, sight: &Sight<'_>, owner: &str) -> bool {
         ScriptAction::Move { room_id } | ScriptAction::Claim { room_id } => visible(room_id),
         ScriptAction::Build { room_id, kind } => kind == "tower" && visible(room_id),
         ScriptAction::Repair { building_id } => visible(building_id),
+        ScriptAction::Cast {
+            skill_id: skyscraper_arena_server::SkillId::Blink,
+            target_id,
+        } => target_id.starts_with("hall-step:"),
         ScriptAction::Cast { target_id: id, .. } => sight
             .actors
             .iter()

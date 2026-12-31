@@ -2,7 +2,7 @@ import type {
   AuthorizedWorldView, EntityId, PlayerScriptView, RuleMemory,
   SquadScriptView, TaskQueueView, TaskDraft,
 } from './views.ts';
-import type { ChantBlink, ChantInkStrike } from './chant.ts';
+import type { ChantBlink, ChantFolioBolt, ChantInkStrike, ChantSlowNet } from './chant.ts';
 
 export interface RuleExecutionLimits {
   readonly maxIntents: number;
@@ -47,6 +47,8 @@ export interface ClaimIntentDraft extends BaseIntentDraft { readonly type: 'clai
 /** Keep the training skill literal stable for published rules with exhaustive cost tables. */
 export interface CastIntentDraft extends BaseIntentDraft { readonly type: 'cast'; readonly skillId: 'ink-strike'; readonly targetId: EntityId }
 export interface BlinkIntentDraft extends BaseIntentDraft { readonly type: 'cast'; readonly skillId: 'blink'; readonly targetId: EntityId }
+export interface SlowNetIntentDraft extends BaseIntentDraft { readonly type: 'cast'; readonly skillId: 'slow-net'; readonly targetId: EntityId }
+export interface FolioBoltIntentDraft extends BaseIntentDraft { readonly type: 'cast'; readonly skillId: 'folio-bolt'; readonly targetId: EntityId }
 export interface CaptureIntentDraft extends BaseIntentDraft { readonly type: 'capture' }
 
 export interface BuildIntentDraft extends BaseIntentDraft {
@@ -72,7 +74,9 @@ export type TaskPatchDraft =
 /** Shelf actions are not task labels. Keep the default union compatible with
  * archived rules that copy every intent.type into a task.kind. */
 export type ShelfIntentDraft = ScanShelfIntentDraft | IdentifyShelfIntentDraft;
-export interface RuleDecisionResult<Intent extends ActionIntentDraft | ShelfIntentDraft | BlinkIntentDraft = ActionIntentDraft> {
+type BlinkRuleIntents = ActionIntentDraft | ShelfIntentDraft | BlinkIntentDraft;
+type SlowNetRuleIntents = BlinkRuleIntents | SlowNetIntentDraft;
+export interface RuleDecisionResult<Intent extends SlowNetRuleIntents | FolioBoltIntentDraft = ActionIntentDraft> {
   /** Season production at a scanned and identified shelf, in lieu of another action. */
   readonly invokePage?: { readonly actorId: EntityId; readonly shelfId: EntityId; readonly key: string };
   readonly intents: readonly Intent[];
@@ -82,10 +86,15 @@ export interface RuleDecisionResult<Intent extends ActionIntentDraft | ShelfInte
 
 export type ShelfRuleDecisionResult = RuleDecisionResult<ActionIntentDraft | ShelfIntentDraft>;
 /** Opt in to blink without widening the cast branch of archived action rules. */
-export type BlinkRuleDecisionResult = RuleDecisionResult<ActionIntentDraft | ShelfIntentDraft | BlinkIntentDraft>;
+export type BlinkRuleDecisionResult = RuleDecisionResult<BlinkRuleIntents>;
+export type SlowNetRuleDecisionResult = RuleDecisionResult<SlowNetRuleIntents>;
+export type FolioBoltRuleDecisionResult = RuleDecisionResult<SlowNetRuleIntents | FolioBoltIntentDraft>;
 
-export interface ActionRuleModule {
-  decide(ctx: RuleContext): BlinkRuleDecisionResult;
+/** The compiler opts into new skills; existing module consumers keep their cast union. */
+export interface ActionRuleModule<Result extends FolioBoltRuleDecisionResult = SlowNetRuleDecisionResult> {
+  decide(ctx: RuleContext): Result;
   chantInkStrike?: ChantInkStrike;
   chantBlink?: ChantBlink;
+  chantSlowNet?: ChantSlowNet;
+  chantFolioBolt?: ChantFolioBolt;
 }

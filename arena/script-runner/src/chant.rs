@@ -7,7 +7,7 @@ use std::{cell::RefCell, rc::Rc};
 
 const STEP_LIMIT: usize = 8;
 
-// Both synchronous recipes consume the previous product in a single linear chain.
+// Each synchronous recipe consumes the previous product in a single linear chain.
 struct Recipe {
     export: &'static str,
     official: &'static str,
@@ -29,27 +29,41 @@ const INK: Recipe = Recipe {
         }))
     },
 };
+const POINT_OPS: [&str; 3] = ["observe", "pipeline", "decorator"];
 const BLINK: Recipe = Recipe {
     export: "chantBlink",
     official: include_str!("../../script-sdk/skills/blink.js"),
-    ops: ["observe", "pipeline", "decorator"],
-    observe: |world, actor, target| {
-        let blink = &world["blink"];
-        if actor.is_empty() || blink["actorId"] != actor || target.is_empty() {
-            return None;
-        }
-        let point = blink["landings"]
-            .as_array()?
-            .iter()
-            .find(|p| p["id"] == target)?;
-        Some(json!({
-            "id": target,
-            "x": point["x"].as_i64()?,
-            "y": point["y"].as_i64()?,
-            "z": point["z"].as_i64()?,
-        }))
-    },
+    ops: POINT_OPS,
+    observe: |world, actor, target| observe_point(&world["blink"], "landings", actor, target),
 };
+const SLOW_NET: Recipe = Recipe {
+    export: "chantSlowNet",
+    official: include_str!("../../script-sdk/skills/slow-net.js"),
+    ops: POINT_OPS,
+    observe: |world, actor, target| observe_point(&world["slowNet"], "anchors", actor, target),
+};
+const FOLIO_BOLT: Recipe = Recipe {
+    export: "chantFolioBolt",
+    official: include_str!("../../script-sdk/skills/folio-bolt.js"),
+    ops: POINT_OPS,
+    observe: |world, actor, target| observe_point(&world["folioBolt"], "targets", actor, target),
+};
+
+fn observe_point(view: &Value, points: &str, actor: &str, target: &str) -> Option<Value> {
+    if actor.is_empty() || view["actorId"] != actor || target.is_empty() {
+        return None;
+    }
+    let point = view[points]
+        .as_array()?
+        .iter()
+        .find(|p| p["id"] == target)?;
+    Some(json!({
+        "id": target,
+        "x": point["x"].as_i64()?,
+        "y": point["y"].as_i64()?,
+        "z": point["z"].as_i64()?,
+    }))
+}
 
 struct Invocation {
     recipe: &'static Recipe,
@@ -152,12 +166,14 @@ pub fn collect(
         .flatten()
         .enumerate()
         .filter(|(_, intent)| intent["type"] == "cast");
-    let (mut ink, mut blink) = (None, None);
+    let (mut ink, mut blink, mut slow_net, mut bolt) = (None, None, None, None);
     let mut records = Vec::new();
     for (intent_index, intent) in casts {
         let (recipe, cached) = match intent["skillId"].as_str() {
             Some("ink-strike") => (&INK, &mut ink),
             Some("blink") => (&BLINK, &mut blink),
+            Some("slow-net") => (&SLOW_NET, &mut slow_net),
+            Some("folio-bolt") => (&FOLIO_BOLT, &mut bolt),
             _ => continue,
         };
         let skill = match cached {

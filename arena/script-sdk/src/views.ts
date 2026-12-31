@@ -82,7 +82,11 @@ export interface SquadScriptView {
 
 export interface RoomScriptView {
   readonly id: EntityId;
-  readonly pve?: { readonly trigger: 'resource_pressure'; readonly threshold: number; readonly spawnAtTick?: number };
+  readonly pve?: {
+    readonly trigger: 'resource_pressure' | 'research_started' | 'time';
+    readonly threshold: number;
+    readonly spawnAtTick?: number;
+  };
   readonly q: number;
   readonly r: number;
   readonly name: string;
@@ -151,16 +155,30 @@ export interface SeasonPages {
 }
 
 /** Team-visible candidates in millimeters. Cast with the id, never coordinates. */
-export type BlinkLanding = Readonly<Point3Milli> & { readonly id: EntityId };
-export interface BlinkView {
+type SpellPoint = Readonly<Point3Milli> & { readonly id: EntityId };
+export type BlinkLanding = SpellPoint;
+export type SlowNetAnchor = SpellPoint;
+/** Visible PvE instance and observed aim point in mm, not a predicted impact. */
+export type BoltTarget = SpellPoint;
+interface PointSpellView {
   readonly known: boolean;
   readonly readyTick: number;
   readonly actorId: EntityId;
+}
+export interface BlinkView extends PointSpellView {
   readonly landings: readonly BlinkLanding[];
+}
+export interface SlowNetView extends PointSpellView {
+  readonly anchors: readonly SlowNetAnchor[];
+}
+export interface FolioBoltView extends PointSpellView {
+  readonly targets: readonly BoltTarget[];
 }
 
 export interface AuthorizedWorldView {
   readonly blink?: BlinkView;
+  readonly slowNet?: SlowNetView;
+  readonly folioBolt?: FolioBoltView;
   readonly pages?: SeasonPages;
   readonly shelf?: ShelfView;
   readonly tactics?: TacticalSnapshot;

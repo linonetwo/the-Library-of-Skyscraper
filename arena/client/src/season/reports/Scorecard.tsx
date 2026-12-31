@@ -1,6 +1,6 @@
 import { RefreshCw } from "lucide-react";
 import { ScriptHistory } from "./ScriptHistory";
-import { english } from "./language";
+import { english } from "../language";
 import { phases, RequestError, type Seat, type State } from "../api";
 import { useSeasonRead } from "../useSeasonRead";
 import { phaseScores, ruleName, type Report } from "./score";

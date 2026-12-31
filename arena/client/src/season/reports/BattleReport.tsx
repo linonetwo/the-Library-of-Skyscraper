@@ -3,7 +3,7 @@ import { Scorecard, Stats } from "./Scorecard";
 import { Timeline } from "./Timeline";
 import { eventGroups } from "./eventGroups";
 import { ReportScroll } from "./ReportScroll";
-import { english } from "./language";
+import { english } from "../language";
 import "./reports.css";
 
 const tabs = ["事件", "阶段分项", "决策轨迹"] as const;

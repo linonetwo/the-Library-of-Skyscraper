@@ -9,6 +9,7 @@ use std::{io, sync::Arc};
 
 mod cache;
 pub(super) use cache::Cache;
+mod contact;
 mod cover;
 mod furnishing;
 pub(super) mod impacts;
@@ -165,7 +166,11 @@ impl World {
             "events":self.impacts.view(self, id, owner),
             "casts":self.spell_view(id,owner)
         });
-        if let Some(warning) = self.resource_pve.as_ref().and_then(|p| p.warning(id)) {
+        if let Some(warning) = self
+            .resource_pve
+            .as_ref()
+            .and_then(|p| p.warning(id, self.kind(id)))
+        {
             view["pve"] = json!(warning);
         }
         view

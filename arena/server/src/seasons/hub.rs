@@ -138,8 +138,9 @@ impl Hub {
             let mut world = World::new(season, time);
             world.layout = (*self.layout).clone();
             // Only brand new test tables. A restored game keeps its original rule and clock.
-            world.configure_resource_pve(
+            world.configure_pve(
                 std::env::var("ARENA_SEASON_RESOURCE_PVE").as_deref() == Ok("1"),
+                std::env::var("ARENA_SEASON_PVE").as_deref() == Ok("1"),
             );
             // An invitation may outlive the process, even before the first seat.
             let disk = self.disk.clone();

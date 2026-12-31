@@ -4,6 +4,7 @@ import { floor } from "./floor";
 import { clamp, project, type Actor, type HallView, type Point } from "./model";
 import { held, seals, type Ink } from "./ink/marks";
 import { departure, turning } from "./blink/leaves";
+import { castingNet } from "./net/rod";
 import { actor, furnishing } from "./sprites";
 import { cover } from "./bookcase";
 import { actorDepth, isCover, type Cover } from "./cover";
@@ -68,8 +69,8 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
     const foot = project(a);
     c.save();
     c.transform(size, 0, 0, size, foot.x * (1 - size), foot.y * (1 - size));
-    const blink = ink && turning(ink, art, a);
-    const cast = blink ?? (ink && held(ink, art, a, v, size));
+    const ground = ink && (turning(ink, art, a) ?? castingNet(ink, art, a));
+    const cast = ground ?? (ink && held(ink, art, a, v, size));
     const flight =
       a.surface === "stair" && v.stairs[Math.floor(a.z / v.storey)];
     cast?.underneath(c);
@@ -83,8 +84,8 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
       flight
         ? footing(a.z, v.storey, flight.y[1] - flight.y[0], size)
         : undefined,
-      blink
-        ? (reactions.get(a.id) ?? blink.reaction)
+      ground
+        ? (reactions.get(a.id) ?? ground.reaction)
         : (cast?.reaction ?? reactions.get(a.id)),
     );
     cast?.above(c);

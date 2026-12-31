@@ -33,31 +33,49 @@ impl World {
             } else {
                 None
             };
-            if interruption.is_some() || tick >= current.start + INK.release_delay_ticks {
+            if interruption.is_some() || tick >= current.release_tick() {
                 due.push_back((ink.pending.take().unwrap(), interruption));
             }
         }
+        // Every simultaneous shot sees the pre-blink positions.
+        let mut moves = Vec::new();
         while let Some((c, stop)) = due.pop_front() {
             let caster = &self.actors[&c.actor];
-            let target = &self.actors[&c.target];
-            let mut reason = stop
-                .or(match c.failure.as_deref() {
-                    Some("chant-error") => Some("chantError"),
-                    Some(_) => Some("chantMismatch"),
-                    None => None,
-                })
-                .or_else(|| self.reach(caster, target).err());
+            let mut reason = stop.or(match c.failure.as_deref() {
+                Some("chant-error") => Some("chantError"),
+                Some(_) => Some("chantMismatch"),
+                None => None,
+            });
             let mut damage = 0;
-            if reason.is_none() {
-                damage = volley.spell(caster, target, INK.damage);
-                if damage == 0 {
-                    reason = Some("targetGone");
-                } else if volley.remaining(target) == 0 && target.role == "guard" {
-                    // This tick's simultaneous releases are already in `due`.
-                    // Only an unfinished wind-up can still be interrupted.
-                    let focus = &mut self.teams.get_mut(&target.owner).unwrap().ink;
-                    if let Some(pending) = focus.pending.take() {
-                        due.push_back((pending, Some("actorDowned")));
+            let mut impact = None;
+            if let Some(landing) = c.landing {
+                if reason.is_none() {
+                    if caster.room_id == c.room
+                        && caster.hall_position() == c.origin
+                        && self.landings(caster).any(|candidate| candidate == landing)
+                    {
+                        moves.push((c.actor.clone(), landing.step));
+                        impact = Some(landing.point);
+                    } else {
+                        reason = Some("surfaceBlocked");
+                    }
+                }
+            } else if reason.is_none() {
+                let target = &self.actors[&c.target];
+                if let Err(why) = self.reach(caster, target) {
+                    reason = Some(why);
+                } else {
+                    damage = volley.spell(caster, target, INK.damage);
+                    impact = (damage > 0).then(|| target.hall_position());
+                    if damage == 0 {
+                        reason = Some("targetGone");
+                    } else if volley.remaining(target) == 0 && target.role == "guard" {
+                        // This tick's simultaneous releases are already in `due`.
+                        // Only an unfinished wind-up can still be interrupted.
+                        let focus = &mut self.teams.get_mut(&target.owner).unwrap().ink;
+                        if let Some(pending) = focus.pending.take() {
+                            due.push_back((pending, Some("actorDowned")));
+                        }
                     }
                 }
             }
@@ -69,10 +87,9 @@ impl World {
             if let Some(reason) = reason {
                 blocked.insert(c.actor.clone(), reason);
             }
-            let impact = (damage > 0).then(|| target.hall_position());
             let team = self.teams.get_mut(&caster.owner).unwrap();
             team.ink.last = Some(
-                json!({"skillId":"ink-strike","tick":tick,"startedTick":c.start,
+                json!({"skillId":c.skill(),"tick":tick,"startedTick":c.start,
                 "actorId":c.actor,"targetId":c.target,"skillSourceHash":c.source,
                 "phase":phase,"reason":reason,"damage":damage,"origin":c.origin,"impact":impact}),
             );
@@ -83,6 +100,9 @@ impl World {
                 impact,
                 damage,
             });
+        }
+        for (id, step) in moves {
+            self.actors.get_mut(&id).unwrap().hall_step = (step > 0).then_some(step);
         }
     }
 }

@@ -3,11 +3,11 @@ import {
   phases,
   saved,
   seasonDate,
-  seats,
   type Directory,
   type Seat,
 } from "./api";
 import { CopyInvite } from "./Invite";
+import { seatText } from "./seatLabels";
 
 export function JoinList({
   list,
@@ -39,11 +39,12 @@ export function JoinList({
   return choices.map((s) => {
     const resume = saved(s.id);
     const restriction = joinRestriction(s, list.now);
+    const recover = list.joinMode === "edge" && s.admissionPaused;
     return (
       <div className="sc-entry" key={s.id}>
         <button
           className="sc-join"
-          disabled={joining || (!resume && !!restriction)}
+          disabled={joining || (!resume && !recover && !!restriction)}
           onClick={() => join(s.id, resume)}
         >
           <span>
@@ -51,12 +52,12 @@ export function JoinList({
               {seasonDate(s.opensAt)} · {phases[s.phase]}
             </strong>
             <br />
-            {s.players}/{s.capacity} 席　{seasonDate(s.endsAt)} 结算
+            {s.players}/{s.capacity} {seatText.seats}　{seasonDate(s.endsAt)} 结算
             {s.bots != null && <br />}
-            {seats(s)}
+            {seatText.counts(s)}
             {s.reason && <small>{s.reason}</small>}
           </span>
-          <b>{resume ? "继续" : (restriction ?? "加入战区")}</b>
+          <b>{resume ? "继续" : recover ? "恢复席位" : (restriction ?? "加入战区")}</b>
         </button>
         {!restriction && <CopyInvite id={s.id} compact />}
       </div>
