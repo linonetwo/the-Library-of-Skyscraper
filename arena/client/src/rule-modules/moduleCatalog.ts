@@ -1,11 +1,12 @@
 import { createDefaultBehaviorPlan } from "../../../behavior-modules";
-import { createCompositionGraph, createTacticalModule, TACTICAL_MODULE_KINDS, type GraphModule, type CustomModuleDefinition, type CustomModuleBinding } from "../../../behavior-modules/graph";
+import { createCompositionGraph, createTacticalModule, TACTICAL_MODULE_KINDS, type guardRepairModule, type GraphModule, type CustomModuleDefinition, type CustomModuleBinding } from "../../../behavior-modules/graph";
 export type ModuleKind = Exclude<GraphModule["kind"], "custom">;
 export const moduleKinds: ModuleKind[] = [...TACTICAL_MODULE_KINDS, "scout", "patrol", "escort", "gather", "haul", "build", "defend", "retreat"];
-export type ModuleRequest = { type: "new"; module: GraphModule } | { type: "existing"; moduleId: string } | { type: "custom"; definition: CustomModuleDefinition; module: CustomModuleBinding };
+export type ModuleRequest = { type: "new"; module: GraphModule } | { type: "existing"; moduleId: string } | { type: "custom"; definition: CustomModuleDefinition; module: CustomModuleBinding }
+  | { type: "guardRepair"; module: ReturnType<typeof guardRepairModule> };
 export const moduleCatalog: Record<ModuleKind, { name: string; description: string }> = {
   attack: { name: "定点攻击", description: "对指定敌人执行一次接敌或攻击；目标不可用时回退。" },
-  repair: { name: "维修建筑", description: "接近或维修受损己方建筑；条件不足时回退。" },
+  repair: { name: "维修建筑", description: "接近或维修受损己方建筑。另可选「清场后维修」片段，守卷人保留最后一份建材。" },
   claim: { name: "争夺据点", description: "前往控制点并争夺；目标不可用时回退。" },
   cast: { name: "施放墨印", description: "对指定敌人施放墨印；能量或冷却条件不足时回退。" },
   gather: { name: "采集藏材", description: "采集岗位前往资源房；资源不可用时回退。" },

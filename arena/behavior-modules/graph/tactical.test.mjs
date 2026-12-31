@@ -32,6 +32,75 @@ test('actual V8 repairs own completed damaged buildings by missing HP then stabl
  const g=graph(api.createTacticalModule('repair','fix')),context=ctx();context.world.buildings=[building('other','enemy',1),building('full','p',100),{...building('unfinished','p',1),constructionTicks:1},building('b','p',20),building('a','p',20),building('percent','p',1,2)];
  const out=await execute(g,context);assert.equal(out.decision.intents[0].buildingId,'a');assert.deepEqual(visit(out).observed,{hp:20,maxHp:100,materials:3});assert.equal(visit(out).reasonCode,'repair-requested');
 });
+test('guard repair is an opt-in, collision-safe fragment with the original tree as fallback',async()=>{
+ const original=graph(api.createTacticalModule('claim','guard-repair'));
+ const {patch,rootId,moduleId}=api.addGuardRepairFragment(original,original.states[0],api.guardRepairModule('room-2'));
+ assert.equal(original.states[0].treeId,'request');
+ assert.equal(original.modules.length,1);
+ const inserted=api.applyGraphPatch(original,patch);
+ assert.equal(inserted.revision,1);
+ assert.equal(inserted.states[0].treeId,rootId);
+ assert.notEqual(moduleId,'guard-repair');
+ const condition=inserted.nodes.find(node=>node.id===rootId);
+ const repair=inserted.nodes.find(node=>node.id===condition.yes);
+ assert.equal(condition.no,'request');
+ assert.equal(repair.fallback,'request');
+ assert.equal(repair.moduleId,moduleId);
+ assert.deepEqual(inserted.modules[1].roleFilter,['guard']);
+ assert.deepEqual(api.diagnoseGraph(inserted),[]);
+ const {project}=await compile(inserted);
+ assert.deepEqual(api.recoverRuleGraph(project),inserted);
+});
+test('actual V8 repairs only in the cleared room with spare materials, otherwise resumes the old rule',{skip:!runner},async()=>{
+ const original=graph(api.createTacticalModule('claim','prior'));
+ const {patch}=api.addGuardRepairFragment(original,original.states[0],api.guardRepairModule('room-2'));
+ const added=api.applyGraphPatch(original,patch);
+ const context=ctx();
+ context.player.materials=2;
+ context.squad.actors[0].roomId='room-2';
+ context.world.buildings[0].roomId='room-2';
+ const prior=(await execute(original,context)).decision.intents;
+ assert.equal(prior[0].type,'claim');
+ assert.deepEqual((await execute(added,context)).decision.intents,[{type:'repair',actorId:'guard',buildingId:'facility',priority:20}]);
+ for(const change of [
+  c=>{c.player.materials=1;}, c=>{c.player.materials=0;},
+  c=>{c.world.rooms[2].enemyHp=8;}, c=>{delete c.world.rooms[2].enemyHp;},
+  c=>{c.world.buildings[0].hp=100;}, c=>{c.world.buildings[0].owner='other';},
+ ]){
+  const blocked=structuredClone(context);change(blocked);
+  assert.deepEqual((await execute(added,blocked)).decision.intents,prior);
+ }
+ context.squad.actors[0].roomId='room-0';
+ assert.equal(visit(await execute(added,context)).moduleId,'prior');
+});
+test('guard repair keeps the first-expedition retreat ahead of repairs, including later threshold edits',{skip:!runner},async()=>{
+ const defaults=await build({entryPoints:[new URL('../defaults.ts',import.meta.url).pathname],bundle:true,write:false,format:'esm',platform:'node'});
+ const {createFirstExpeditionPlan}=await import('data:text/javascript;base64,'+Buffer.from(defaults.outputFiles[0].text).toString('base64'));
+ const original=api.fromBehaviorPlan(createFirstExpeditionPlan());
+ const guard=original.roles.find(r=>r.role==='guard');
+ const state=original.states.find(s=>s.id===guard.initialStateId);
+ const {patch}=api.addGuardRepairFragment(original,state,api.guardRepairModule());
+ const added=api.applyGraphPatch(original,patch);
+ assert.deepEqual(added.nodes.slice(0,original.nodes.length),original.nodes);
+ assert.deepEqual(added.states.filter(s=>s.id!==state.id),original.states.filter(s=>s.id!==state.id));
+ assert.equal(added.modules.filter(m=>m.kind==='retreat').length,1);
+ const context=ctx();
+ context.world.enemies=[];
+ context.world.rooms[1].enemyHp=0;
+ context.squad.actors[0].hp=5;
+ const retreat=(await execute(original,context)).decision.intents;
+ assert.deepEqual(retreat,[{type:'move',actorId:'guard',roomId:'room-0',priority:100}]);
+ assert.deepEqual((await execute(added,context)).decision.intents,retreat);
+ context.squad.actors[0].hp=21;
+ assert.equal((await execute(added,context)).decision.intents[0].type,'repair');
+ added.modules.find(m=>m.kind==='retreat').config.hpThreshold=21;
+ assert.deepEqual((await execute(added,context)).decision.intents,retreat);
+ assert.deepEqual(api.diagnoseGraph(added),[]);
+ const next=api.addGuardRepairFragment(added,added.states.find(s=>s.id===state.id),api.guardRepairModule('room-0'));
+ const twice=api.applyGraphPatch(added,next.patch);
+ assert.deepEqual(api.diagnoseGraph(twice),[]);
+ assert.deepEqual((await execute(twice,context)).decision.intents,retreat);
+});
 test('actual V8 follows room travel and holds active authority tasks without fabricating effects', {skip:!runner},async()=>{
  const g=graph(api.createTacticalModule('claim','point')),context=ctx();
  let out=await execute(g,context);assert.equal(out.decision.intents[0].type,'move');assert.equal(visit(out).reasonCode,'moving');
