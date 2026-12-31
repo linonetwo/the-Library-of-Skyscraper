@@ -35,18 +35,3 @@ pub(super) fn place(out: &mut Vec<Value>, room: &pcg::Room, floor: u8, fill: u8,
         }
     }
 }
-
-/// Ground-floor rally positions, centre first. Dense battles use closer ranks.
-pub(super) fn formation(count: usize) -> impl Iterator<Item = (i64, i64)> {
-    let stride = ((count as f64).sqrt().ceil() as i64).max(3);
-    let step = (16_000 / stride).min(1_600);
-    (0..count as i64).map(move |i| {
-        let depth = (i / stride + 1) / 2;
-        let row = if i / stride % 2 == 0 { depth } else { -depth };
-        let rank = (count as i64 - i / stride * stride).min(stride);
-        (
-            a::WIDTH / 2 + (2 * (i % stride) + 1 - rank) * step / 2,
-            a::DEPTH / 2 + row * step,
-        )
-    })
-}

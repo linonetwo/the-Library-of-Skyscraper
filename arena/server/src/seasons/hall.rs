@@ -8,7 +8,7 @@ use skyscraper_arena_server::{atrium as a, pcg};
 use std::io;
 
 mod furnishing;
-pub(super) mod lines;
+mod lines;
 #[cfg(test)]
 mod tests;
 pub(super) mod walk;
@@ -83,10 +83,13 @@ impl World {
                 "floorHalfSize": room.floor_half_size}));
         }
         let rect = |r: a::Rect| json!({"x":r.x,"y":r.y});
-        let present = self.present(id);
-        let actors: Vec<_> = lines::occupants(&present)
-            .filter(|(actor, _)| self.spotted(owner, actor))
-            .map(|(actor, p)| {
+        let spotted = self.spotter(owner);
+        let actors: Vec<_> = self
+            .actors
+            .values()
+            .filter(|actor| actor.hp > 0 && actor.room_id == id && spotted(actor))
+            .map(|actor| {
+                let p = actor.hall_position();
                 json!({
                     "id":actor.id, "owner":actor.owner, "role":actor.role,
                     "hp":actor.hp, "state":actor.state, "x":p.x, "y":p.y, "z":p.z,
