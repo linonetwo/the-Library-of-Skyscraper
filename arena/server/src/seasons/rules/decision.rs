@@ -111,6 +111,9 @@ fn supported(action: &ScriptAction, sight: &Sight<'_>, owner: &str) -> bool {
         Hex::try_from(id.to_owned()).is_ok_and(|pos| sight.rooms.iter().any(|room| room.id == pos))
     };
     match action {
+        ScriptAction::Climb { edge_id } => {
+            super::super::hall::walk::Landing::from_edge(edge_id).is_some()
+        }
         ScriptAction::Gather | ScriptAction::Deliver => true,
         ScriptAction::Move { room_id } | ScriptAction::Claim { room_id } => visible(room_id),
         ScriptAction::Build { room_id, kind } => kind == "tower" && visible(room_id),

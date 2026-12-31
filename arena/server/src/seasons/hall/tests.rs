@@ -40,3 +40,31 @@ fn dense_formation_stays_on_the_ground() {
         );
     }
 }
+
+#[test]
+fn route_resumes_on_stairs_and_returns_to_ground() {
+    use walk::Landing::*;
+    let mut world = World::new(Schedule::new("test", 256).unwrap().current(0), 0);
+    world.join("original".into());
+    let key = "p1-scout";
+    for _ in 0..15 {
+        world.actors.get_mut(key).unwrap().walk_to(Upper);
+    }
+    let mut actor = world.actors.remove(key).unwrap();
+    assert_eq!(walk::surface(actor.hall_position(0, 0)), "stair");
+    let json = serde_json::to_string(&actor).unwrap();
+    actor = serde_json::from_str(&json).unwrap();
+    for goal in [Bridge, Upper, Ground] {
+        for _ in 0..60 {
+            if actor.walk_to(goal) == "idle" {
+                break;
+            }
+        }
+        let p = actor.hall_position(18_000, 15_000);
+        match goal {
+            Bridge => assert_eq!(walk::surface(p), "bridge"),
+            Upper => assert_eq!(p.z, 10_000),
+            Ground => assert_eq!(actor.hall_step, None),
+        }
+    }
+}
