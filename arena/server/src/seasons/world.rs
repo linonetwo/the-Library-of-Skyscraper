@@ -50,7 +50,7 @@ pub struct Program {
     pub memory: serde_json::Map<String, serde_json::Value>,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
     pub delivered: u32,
@@ -63,7 +63,7 @@ pub struct Report {
 pub struct Team {
     pub player: Player,
     #[serde(default)]
-    pub timeline: Timeline,
+    pub(super) timeline: Timeline,
     #[serde(default)]
     pub economy: Economy,
     pub actors: [String; 3],
@@ -72,6 +72,8 @@ pub struct Team {
     #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
     pub versions: VecDeque<ScriptVersionMetadata>,
     pub report: Report,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub splits: Vec<super::archive::Split>,
     // Only protects in-flight compiles. No request survives a restart.
     #[serde(skip)]
     publication: AtomicU64,
@@ -211,6 +213,7 @@ impl World {
             program: None,
             versions: VecDeque::new(),
             report: Report::default(),
+            splits: Vec::new(),
             publication: AtomicU64::new(0),
         };
         team.record(

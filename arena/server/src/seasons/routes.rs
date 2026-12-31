@@ -31,6 +31,7 @@ pub fn router(hub: Hub) -> Router<crate::store::Store> {
         .route("/metrics/seasons", get(metrics))
         .route("/api/seasons/{id}/join", post(join))
         .route("/api/seasons/{id}/state", get(state))
+        .route("/api/seasons/{id}/report", get(report))
         .route("/api/seasons/{id}/rooms/{room}/hall", get(hall))
         .route("/api/seasons/{id}/timeline", get(timeline))
         .route("/api/seasons/{id}/plan", post(strategy))
@@ -111,6 +112,35 @@ async fn state(State(hub): State<Hub>, Path(id): Path<String>, headers: HeaderMa
     let table = hub.table(&id).await?;
     let game = table.game.read().await;
     Ok(Json(game.world.state(owner(&game.world, &headers)?)))
+}
+
+async fn report(State(hub): State<Hub>, Path(id): Path<String>, headers: HeaderMap) -> Reply {
+    if let Some(table) = hub.live(&id).await {
+        let game = table.game.read().await;
+        return Ok(Json(game.world.report_for(owner(&game.world, &headers)?)));
+    }
+    let missing = || error(StatusCode::NOT_FOUND, "战报尚未归档");
+    let opens = hub.schedule.opened(&id).ok_or_else(missing)?;
+    let archive_id = hub.schedule.current(opens).id;
+    if id != archive_id {
+        return Err(missing());
+    }
+    let seat = ticket(crate::store::bearer(&headers));
+    tokio::task::spawn_blocking(move || {
+        let results = hub.disk.results(&archive_id).map_err(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                missing()
+            } else {
+                save_error(e)
+            }
+        })?;
+        results
+            .personal(&seat)
+            .map(Json)
+            .ok_or_else(|| error(StatusCode::UNAUTHORIZED, "请恢复本赛季席位"))
+    })
+    .await
+    .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "战报读取中断"))?
 }
 
 async fn timeline(
@@ -257,7 +287,8 @@ async fn mutate(
     let writer = table.writer.clone().lock_owned().await;
     let time = now();
     hub.before_edit(&table, time).await.map_err(save_error)?;
-    let mut game = table.game.write_owned().await;
+    let mut durable = table.checkpoint.clone().lock_owned().await;
+    let mut game = table.game.clone().write_owned().await;
     tokio::task::spawn_blocking(move || {
         let _writer = writer;
         if time >= game.world.season.ends_at || game.world.phase() == Phase::Settled {
@@ -281,8 +312,10 @@ async fn mutate(
         }
         if game.world.teams.is_empty() {
             game.world.tick = game.world.season.tick_at(time);
-            hub.disk.save(&game).map_err(save_error)?;
         }
+        table
+            .save_before_edit(&hub.disk, &game, &mut durable)
+            .map_err(save_error)?;
         let player = hub.disk.edit(&mut game, update).map_err(|e| {
             table
                 .ops

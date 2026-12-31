@@ -1,5 +1,7 @@
 //! Long-running strategic seasons. A table owns the whole shared floor, not a
 //! collection of independent four-seat expeditions.
+mod archive;
+mod checkpoint;
 mod combat;
 mod compiler;
 mod disk;
@@ -27,7 +29,7 @@ use crate::store::Store;
 use axum::Router;
 use std::path::PathBuf;
 
-pub async fn router(directory: PathBuf, store: &Store) -> Router<Store> {
+pub async fn router(directory: PathBuf, store: &Store) -> (Router<Store>, hub::Hub) {
     let profile = std::env::var("ARENA_SEASON_PROFILE").unwrap_or_else(|_| "short".into());
     let capacity: usize = std::env::var("ARENA_SEASON_CAPACITY")
         .unwrap_or_else(|_| "256".into())
@@ -44,5 +46,5 @@ pub async fn router(directory: PathBuf, store: &Store) -> Router<Store> {
     let hub = hub::Hub::open(directory, schedule, store.shutdown.subscribe())
         .await
         .expect("restore seasons");
-    routes::router(hub)
+    (routes::router(hub.clone()), hub)
 }

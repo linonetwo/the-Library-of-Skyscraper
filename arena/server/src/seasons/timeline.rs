@@ -70,7 +70,7 @@ pub(super) struct Page {
 }
 
 impl World {
-    pub fn timeline(&self, owner: &str, page: Page) -> Value {
+    pub(super) fn timeline(&self, owner: &str, page: Page) -> Value {
         let timeline = &self.teams[owner].timeline;
         let limit = page.limit.unwrap_or(12).clamp(1, MAX_PAGE);
         let end = timeline
