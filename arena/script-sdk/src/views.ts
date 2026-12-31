@@ -82,7 +82,11 @@ export interface SquadScriptView {
 
 export interface RoomScriptView {
   readonly id: EntityId;
-  readonly pve?: { readonly trigger: 'resource_pressure'; readonly threshold: number; readonly spawnAtTick?: number };
+  readonly pve?: {
+    readonly trigger: 'resource_pressure' | 'research_started' | 'time';
+    readonly threshold: number;
+    readonly spawnAtTick?: number;
+  };
   readonly q: number;
   readonly r: number;
   readonly name: string;

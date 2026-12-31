@@ -43,11 +43,44 @@ async fn compile(source: &str) -> PublishedScript {
     }
 }
 
+#[test]
+fn preview_matches_each_visible_warning_and_guard_to_its_room() {
+    use crate::seasons::hex::Hex;
+    let mut w = World::new(Schedule::new("test", 4).unwrap().current(0), 399);
+    w.configure_pve(false, true);
+    let owner = w.join("seat".into());
+    w.actors.get_mut("p1-scout").unwrap().room_id = Hex(4, 1);
+    w.actors.get_mut("p1-guard").unwrap().room_id = Hex(0, 0);
+    for room in [Hex(4, 1), Hex(-4, 1)] {
+        w.resource_pve
+            .as_mut()
+            .unwrap()
+            .studied(399, room, &w.season);
+    }
+    for tick in 400..=402 {
+        w.tick = tick;
+        w.resource_pve.as_mut().unwrap().advance(tick, &w.season);
+        let preview = Preview::capture(&w, &owner);
+        let view = |w: &World| {
+            let sight = w.sight(&owner);
+            json!([sight.rooms, sight.actors])
+        };
+        assert_eq!(view(&preview.frame), view(&w));
+        let ids: Vec<_> = preview.frame.guards().map(|a| a.id.as_str()).collect();
+        if tick == 402 {
+            assert_eq!(ids, ["pve:0:0:402", "pve:4:1:402"]);
+            assert_eq!(w.guards().count(), 3);
+        } else {
+            assert!(ids.is_empty());
+        }
+    }
+}
+
 #[tokio::test]
 #[ignore = "requires ARENA_SCRIPT_TOOLCHAIN and ARENA_SCRIPT_RUNNER"]
 async fn resource_warning_and_visible_target_match_preview_and_live_v8() {
     let mut w = World::new(Schedule::new("test", 4).unwrap().current(0), 0);
-    w.configure_resource_pve(true);
+    w.configure_pve(true, false);
     let owner = w.join("seat".into());
     let script = compile(include_str!(
         "../../../../../script-sdk/examples/season-resource.ts"
@@ -70,7 +103,7 @@ async fn resource_warning_and_visible_target_match_preview_and_live_v8() {
             } else {
                 assert_eq!(
                     preview["draft"]["orders"]["p1-guard"]["target"],
-                    w.guard().unwrap().id
+                    w.guards().next().unwrap().id
                 );
             }
             assert_eq!(json!(w), before);
@@ -82,7 +115,7 @@ async fn resource_warning_and_visible_target_match_preview_and_live_v8() {
     }
     assert_eq!(w.actors["p1-guard"].hp, 20);
     assert_eq!(w.teams[&owner].report.delivered, 10);
-    assert!(w.guard().is_none());
+    assert!(w.guards().next().is_none());
 }
 
 #[tokio::test]

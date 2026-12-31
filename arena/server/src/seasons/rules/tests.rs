@@ -40,14 +40,14 @@ fn job(world: &World) -> Job<'_> {
 fn resource_guard_is_not_a_team_or_a_guessable_hidden_target() {
     use crate::seasons::{hall::walk::Landing, hex::Hex};
     let mut w = world();
-    w.configure_resource_pve(true);
+    w.configure_pve(true, false);
     publish(&mut w, json!({}));
     let room = Hex(5, 0);
     w.teams.get_mut("p1").unwrap().player.plan.target = Some(room);
     for _ in 0..4 {
         w.advance(Default::default());
     }
-    let id = w.guard().unwrap().id.clone();
+    let id = w.guards().next().unwrap().id.clone();
     let submit = |w: &World, action: &str| {
         let intent = json!({"type":action,"actorId":"p1-guard","targetId":id,
             "skillId":"ink-strike","priority":10});
