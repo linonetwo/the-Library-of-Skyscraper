@@ -72,8 +72,8 @@ fn needs_two_real_trips_and_control_before_atomic_payment() {
     assert_eq!(done["compute"], 1);
     assert_eq!(done["memeFlow"], 0);
     assert_eq!(done["supplies"], 0);
-    assert_eq!(done["catalogScore"], 20);
-    assert_eq!(w.teams["p1"].player.score, 25);
+    assert_eq!(done["catalogScore"], 10);
+    assert_eq!(w.teams["p1"].player.score, 15);
     assert_eq!(w.actors[READER].cargo, 0);
     for id in &w.teams["p1"].actors {
         assert_eq!(w.actors[id].cargo_capacity, 15);
@@ -231,6 +231,7 @@ fn frontline_support_costs_supplies_and_only_boosts_when_funded() {
 #[test]
 fn core_and_shelf_bonus_count_once_and_do_not_leak_into_standings() {
     let mut w = trained(Tech::Catalog);
+    w.actors.get_mut(CARRIER).unwrap().room_id = SHELF;
     w.tick = 400;
     w.actors.get_mut(READER).unwrap().room_id = Hex::default();
     act(&mut w, READER, Order::Claim);
@@ -260,4 +261,31 @@ fn split_deliveries_never_round_up_and_reserves_are_bounded() {
         (economy.supplies, economy.compute, economy.meme_flow),
         (CAP, CAP, CAP)
     );
+}
+
+#[test]
+fn income_needs_a_garrison_or_tower_and_an_enemy_can_cut_it_off() {
+    let mut w = arena();
+    load_and_claim(&mut w);
+    act(&mut w, READER, Order::Move(HOME));
+    let step = |w: &mut World| {
+        w.tick += 10;
+        w.accrue();
+        let team = &w.teams["p1"];
+        (team.report.control_score, team.economy.meme_flow)
+    };
+    assert_eq!(step(&mut w), (0, 0));
+    assert_eq!(w.room(SHELF).owner, Some("p1"));
+    w.sites.get_mut(&SHELF).unwrap().tower = 25;
+    assert_eq!(step(&mut w), (10, 1));
+    w.actors.get_mut("p2-guard").unwrap().room_id = SHELF;
+    assert_eq!(step(&mut w), (10, 1));
+    w.actors.get_mut("p2-guard").unwrap().hp = 0;
+    assert_eq!(step(&mut w), (20, 2));
+    w.sites.get_mut(&SHELF).unwrap().tower = 0;
+    assert_eq!(step(&mut w), (20, 2));
+    let mut old = json!(w);
+    old["season"].as_object_mut().unwrap().remove("control");
+    let mut previous: World = serde_json::from_value(old).unwrap();
+    assert_eq!(step(&mut previous), (30, 3));
 }

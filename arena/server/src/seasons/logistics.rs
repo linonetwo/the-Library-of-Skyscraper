@@ -149,18 +149,25 @@ impl World {
         for (&hex, site) in &self.sites {
             let Some(owner) = &site.owner else { continue };
             let kind = self.kind(hex);
+            let present = index.at(hex);
+            let contested = present.iter().any(|a| a.owner != *owner);
+            let guarded = self.season.control == super::schedule::Control::Guarded;
+            if guarded
+                && (contested || (kind != Kind::Base && site.tower == 0 && present.is_empty()))
+            {
+                continue;
+            }
             let points = match kind {
                 Kind::Base => 0,
                 Kind::Core => 50,
                 Kind::Shelf => 10,
                 Kind::Resource => 5,
+                Kind::Hall if guarded => 0,
                 Kind::Hall => 2,
             };
             let (score, compute, flow) = income.entry(owner.clone()).or_default();
             *score += points;
-            // Preserve legacy control points, but hostile presence interrupts
-            // production and the catalog bonus even before ownership changes.
-            if index.at(hex).iter().any(|a| a.owner != *owner) {
+            if contested {
                 continue;
             }
             *compute += u32::from(kind == Kind::Base) + u32::from(site.tower > 0);
