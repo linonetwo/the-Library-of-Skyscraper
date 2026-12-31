@@ -4,7 +4,10 @@ use std::{
     io,
     path::PathBuf,
     process::Stdio,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering::Relaxed},
+    },
     time::Duration,
 };
 use tokio::{
@@ -21,6 +24,8 @@ struct Pool {
     capacity: usize,
     available: Semaphore,
     idle: Mutex<VecDeque<Option<Worker>>>,
+    stalls: AtomicU64,
+    handoffs: AtomicU64,
     launch: fn() -> io::Result<Command>,
 }
 
@@ -72,6 +77,8 @@ impl ScriptWorkers {
             capacity: count,
             available: Semaphore::new(count),
             idle: Mutex::new((0..count).map(|_| None).collect()),
+            stalls: AtomicU64::new(0),
+            handoffs: AtomicU64::new(0),
             launch,
         }))
     }
@@ -94,9 +101,37 @@ impl ScriptWorkers {
                     .map_err(|_| "season script worker startup timeout")??
             }
         };
-        timeout(Duration::from_millis(350), slot.exchange(worker, request))
+        // A V8 budget failure is a complete response. Only a stalled pipe
+        // can hand the still-uncommitted request to another warm process.
+        if let Ok(result) =
+            timeout(Duration::from_millis(350), slot.exchange(worker, request)).await
+        {
+            return result;
+        }
+        self.0.stalls.fetch_add(1, Relaxed);
+        let stalled = "season script worker timeout";
+        let mut next = self.warm_spare().ok_or(stalled)?;
+        let worker = next.take_live()?.ok_or(stalled)?;
+        let reply = timeout(Duration::from_millis(150), next.exchange(worker, request))
             .await
-            .map_err(|_| "season script worker timeout".to_owned())?
+            .map_err(|_| stalled)??;
+        self.0.handoffs.fetch_add(1, Relaxed);
+        Ok(reply)
+    }
+
+    fn warm_spare(&self) -> Option<Slot<'_>> {
+        let permit = self.0.available.try_acquire().ok()?;
+        let mut idle = self.0.idle.lock().unwrap();
+        let index = idle.iter().position(Option::is_some)?;
+        Some(Slot {
+            pool: &self.0,
+            _permit: permit,
+            worker: idle.remove(index)?,
+        })
+    }
+
+    pub fn transport_counts(&self) -> (u64, u64) {
+        (self.0.stalls.load(Relaxed), self.0.handoffs.load(Relaxed))
     }
 
     fn launch(&self) -> Result<Worker, String> {

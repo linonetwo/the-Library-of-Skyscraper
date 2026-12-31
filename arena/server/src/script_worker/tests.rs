@@ -60,9 +60,44 @@ async fn season_queue_and_cold_start_do_not_consume_the_player_budget() {
     assert_eq!(first["pid"], second["pid"]);
     let stuck = workers.execute_season(&json!({"hang": true})).await;
     assert_eq!(stuck.unwrap_err(), "season script worker timeout");
+    assert_eq!(workers.transport_counts(), (1, 0));
     let recovered = workers.execute_season(&request).await.unwrap();
     assert_ne!(recovered["pid"], first["pid"]);
     assert_eq!(recovered["request"], request);
+}
+
+#[tokio::test]
+async fn a_pipe_stall_uses_one_warm_spare_but_a_script_timeout_is_final() {
+    fn runner() -> io::Result<Command> {
+        let mut command = Command::new("sh");
+        command.arg("-c").arg(
+            r#"IFS= read -r probe || exit 1
+               echo '{"decision":{"intents":[]}}'
+               while IFS= read -r line; do
+                 case "$line" in
+                   *"stall\":$$,"*) exec sleep 5;;
+                   *overBudget*) echo '{"failure":{"kind":"timeout"}}';;
+                   *) printf '{"pid":%s,"request":%s}\n' "$$" "$line";;
+                 esac
+               done"#,
+        );
+        Ok(command)
+    }
+    let pool = ScriptWorkers::pool(2, runner);
+    let a = pool.execute_season(&json!({})).await.unwrap();
+    let b = pool.execute_season(&json!({})).await.unwrap();
+    let request = json!({"stall":a["pid"], "tick":17});
+    let response = pool.execute_season(&request).await.unwrap();
+    assert_eq!(response["pid"], b["pid"]);
+    assert_eq!(response["request"], request);
+    assert_eq!(pool.transport_counts(), (1, 1));
+    let over = pool
+        .execute_season(&json!({"overBudget":true}))
+        .await
+        .unwrap();
+    assert_eq!(over["failure"]["kind"], "timeout");
+    assert_eq!(pool.transport_counts(), (1, 1));
+    assert_eq!(pool.0.available.available_permits(), 2);
 }
 
 #[tokio::test]
