@@ -3,6 +3,7 @@
 mod combat;
 mod compiler;
 mod disk;
+mod economy;
 mod hall;
 mod hex;
 mod hub;
@@ -15,6 +16,7 @@ mod schedule;
 mod sight;
 #[cfg(test)]
 mod tests;
+mod timeline;
 mod turn;
 mod view;
 mod world;

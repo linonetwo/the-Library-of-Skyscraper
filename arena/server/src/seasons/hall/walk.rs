@@ -1,12 +1,12 @@
 use super::super::world::Actor;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use skyscraper_arena_server::{
     Point3Milli as Point,
     atrium::{self, Surface},
 };
 use std::sync::LazyLock;
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Landing {
     Ground,

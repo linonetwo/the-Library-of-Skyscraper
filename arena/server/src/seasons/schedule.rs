@@ -9,6 +9,14 @@ pub enum Phase {
     Settled,
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Control {
+    #[default]
+    Ownership,
+    Guarded,
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Season {
@@ -17,6 +25,8 @@ pub struct Season {
     pub ends_at: u64,
     pub tick_seconds: u64,
     pub capacity: usize,
+    #[serde(default)]
+    pub control: Control,
 }
 
 #[derive(Clone, Copy)]
@@ -63,6 +73,7 @@ impl Schedule {
             ends_at: opens_at + self.duration,
             tick_seconds: self.tick_seconds,
             capacity: self.capacity,
+            control: Control::Guarded,
         }
     }
 }

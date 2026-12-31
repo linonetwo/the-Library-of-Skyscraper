@@ -1,6 +1,8 @@
 use super::{
+    economy::{Economy, Tech},
     hex::Hex,
     schedule::{Phase, Season},
+    timeline::Timeline,
 };
 use serde::{Deserialize, Serialize};
 use skyscraper_arena_server::PublishedScript;
@@ -20,6 +22,8 @@ pub enum Preset {
 pub struct Plan {
     pub preset: Preset,
     pub target: Option<Hex>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub study: Option<Tech>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -58,6 +62,10 @@ pub struct Report {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Team {
     pub player: Player,
+    #[serde(default)]
+    pub timeline: Timeline,
+    #[serde(default)]
+    pub economy: Economy,
     pub actors: [String; 3],
     pub events: VecDeque<Event>,
     pub program: Option<Program>,
@@ -175,6 +183,8 @@ impl World {
             },
         );
         let mut team = Team {
+            timeline: Timeline::new(self.tick),
+            economy: Economy::default(),
             player: Player {
                 id: id.clone(),
                 home,
