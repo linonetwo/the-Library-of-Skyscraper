@@ -25,6 +25,11 @@ impl Job<'_> {
         let mut actors = Vec::new();
         for actor in &sight.actors {
             let mut view = json!(actor);
+            if actor.hall_step.is_some() {
+                let point = actor.hall_position(0, 0);
+                view["hallPosition"] = json!(point);
+                view["hallSurface"] = json!(super::super::hall::walk::surface(point));
+            }
             let guard = actor.role == "guard";
             view["appearance"] = json!({
                 "outfit": if guard { "warden" } else { "scholar" },
@@ -61,7 +66,8 @@ impl Job<'_> {
                 "tick": tick,
                 "player": player,
                 "squad": {"actors": squad},
-                "world": {"rooms": rooms, "actors": actors, "buildings": buildings, "enemies": []},
+                "world": {"rooms": rooms, "actors": actors, "buildings": buildings, "enemies": [],
+                    "economy": self.team.economy_view()},
                 "memory": self.program.memory,
                 "tasks": {"items": []},
                 "limits": {

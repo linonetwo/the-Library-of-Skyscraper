@@ -2,13 +2,14 @@ use super::{
     hub::{Hub, now},
     ops::Admission,
     schedule::Phase,
+    timeline::Page,
     turn::Change,
     world::{Plan, World},
 };
 use crate::store::{Error, error};
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
     routing::{get, post},
 };
@@ -17,7 +18,12 @@ use sha2::{Digest, Sha256};
 use skyscraper_arena_server::{PublishedScript, SourceProject};
 use uuid::Uuid;
 
+mod versions;
+
 type Reply = Result<Json<Value>, Error>;
+
+#[cfg(test)]
+mod publication_tests;
 
 pub fn router(hub: Hub) -> Router<crate::store::Store> {
     Router::new()
@@ -26,8 +32,20 @@ pub fn router(hub: Hub) -> Router<crate::store::Store> {
         .route("/api/seasons/{id}/join", post(join))
         .route("/api/seasons/{id}/state", get(state))
         .route("/api/seasons/{id}/report", get(report))
+        .route("/api/seasons/{id}/rooms/{room}/hall", get(hall))
+        .route("/api/seasons/{id}/timeline", get(timeline))
         .route("/api/seasons/{id}/plan", post(strategy))
         .route("/api/seasons/{id}/scripts", get(project).post(publish))
+        .route("/api/seasons/{id}/scripts/preview", post(preview))
+        .route("/api/seasons/{id}/scripts/versions", get(versions::list))
+        .route(
+            "/api/seasons/{id}/scripts/versions/{hash}",
+            get(versions::source),
+        )
+        .route(
+            "/api/seasons/{id}/scripts/rollback",
+            post(versions::rollback),
+        )
         .with_state(hub)
 }
 
@@ -74,6 +92,22 @@ async fn metrics(State(hub): State<Hub>) -> String {
     body
 }
 
+async fn hall(
+    State(hub): State<Hub>,
+    Path((id, room)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Reply {
+    let table = hub.table(&id).await?;
+    let game = table.game.read().await;
+    let player = owner(&game.world, &headers)?;
+    let missing = || error(StatusCode::NOT_FOUND, "当前视野中没有这间书厅");
+    let room = room.try_into().map_err(|_| missing())?;
+    if !game.world.visible(player).contains(&room) {
+        return Err(missing());
+    }
+    Ok(Json(game.world.hall(room)))
+}
+
 async fn state(State(hub): State<Hub>, Path(id): Path<String>, headers: HeaderMap) -> Reply {
     let table = hub.table(&id).await?;
     let game = table.game.read().await;
@@ -107,6 +141,19 @@ async fn report(State(hub): State<Hub>, Path(id): Path<String>, headers: HeaderM
     })
     .await
     .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "战报读取中断"))?
+}
+
+async fn timeline(
+    State(hub): State<Hub>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Query(page): Query<Page>,
+) -> Reply {
+    let table = hub.table(&id).await?;
+    let game = table.game.read().await;
+    Ok(Json(
+        game.world.timeline(owner(&game.world, &headers)?, page),
+    ))
 }
 
 async fn project(State(hub): State<Hub>, Path(id): Path<String>, headers: HeaderMap) -> Reply {
@@ -160,12 +207,62 @@ async fn publish(
     headers: HeaderMap,
     Json(project): Json<SourceProject>,
 ) -> Reply {
+    let compiler = hub.compiler.clone();
+    publish_with(hub, id, headers, project, async |source| {
+        compiler.compile(source).await
+    })
+    .await
+}
+
+async fn publish_with(
+    hub: Hub,
+    id: String,
+    headers: HeaderMap,
+    project: SourceProject,
+    compile: impl AsyncFnOnce(&SourceProject) -> Result<Value, Error>,
+) -> Reply {
     let table = hub.table(&id).await?;
-    {
+    // Order by authenticated submission, not compiler completion. No game
+    // lock is held while waiting for the compiler (including cache hits).
+    let revision = {
         let game = table.game.read().await;
-        owner(&game.world, &headers)?;
-    }
-    let mut compilation = hub.compiler.compile(&project).await?;
+        let player = owner(&game.world, &headers)?;
+        game.world.teams[player].next_publication()
+    };
+    let compilation = compile(&project).await?;
+    let script = Box::new(program(project, compilation)?);
+    mutate(
+        hub,
+        id,
+        move |world| {
+            let player = owner(world, &headers)?;
+            if !world.teams[player].is_current(revision) {
+                return Err(error(StatusCode::CONFLICT, "已有更新的计划或脚本请求"));
+            }
+            Ok(Change::Publish(player.to_owned(), script))
+        },
+        World::state,
+    )
+    .await
+}
+
+async fn preview(
+    State(hub): State<Hub>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Json(project): Json<SourceProject>,
+) -> Reply {
+    let table = hub.table(&id).await?;
+    let preview = {
+        let game = table.game.read().await;
+        super::rules::preview::Preview::capture(&game.world, owner(&game.world, &headers)?)
+    };
+    let compilation = hub.compiler.compile(&project).await?;
+    let candidate = program(project, compilation)?;
+    Ok(Json(preview.compare(candidate, &hub.previews).await))
+}
+
+fn program(project: SourceProject, mut compilation: Value) -> Result<PublishedScript, Error> {
     let Some(bundle) = compilation.as_object_mut().unwrap().remove("bundle") else {
         let message = compilation["diagnostics"][0]["message"]
             .as_str()
@@ -177,14 +274,7 @@ async fn publish(
             })),
         ));
     };
-    let script = Box::new(PublishedScript { project, bundle });
-    mutate(
-        hub,
-        id,
-        move |world| Ok(Change::Publish(owner(world, &headers)?.to_owned(), script)),
-        World::state,
-    )
-    .await
+    Ok(PublishedScript { project, bundle })
 }
 
 async fn mutate(
@@ -197,7 +287,8 @@ async fn mutate(
     let writer = table.writer.clone().lock_owned().await;
     let time = now();
     hub.before_edit(&table, time).await.map_err(save_error)?;
-    let mut game = table.game.write_owned().await;
+    let mut durable = table.checkpoint.clone().lock_owned().await;
+    let mut game = table.game.clone().write_owned().await;
     tokio::task::spawn_blocking(move || {
         let _writer = writer;
         if time >= game.world.season.ends_at || game.world.phase() == Phase::Settled {
@@ -221,8 +312,10 @@ async fn mutate(
         }
         if game.world.teams.is_empty() {
             game.world.tick = game.world.season.tick_at(time);
-            hub.disk.save(&game).map_err(save_error)?;
         }
+        table
+            .save_before_edit(&hub.disk, &game, &mut durable)
+            .map_err(save_error)?;
         let player = hub.disk.edit(&mut game, update).map_err(|e| {
             table
                 .ops
