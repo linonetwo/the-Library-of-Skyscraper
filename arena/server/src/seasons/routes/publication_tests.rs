@@ -105,3 +105,29 @@ async fn later_publication_wins_even_if_the_older_compiler_finishes_last() {
     assert_eq!(saved["files"]["main.ts"], "new");
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[tokio::test]
+async fn direct_rollback_invalidates_an_in_flight_compile() {
+    let (hub, id, root) = table().await;
+    let headers = seat(&hub, &id).await;
+    let (resume, old) = pending(&hub, &id, &headers).await;
+
+    // Rollback applies an archived bundle without registering a new compile.
+    let archived = PublishedScript {
+        project: source("archived"),
+        bundle: json!({"sourceHash":"archived", "code":""}),
+    };
+    let table = hub.table(&id).await.unwrap();
+    {
+        let _writer = table.writer.lock().await;
+        let mut game = table.game.write().await;
+        game.world
+            .apply(Change::Publish("p1".into(), Box::new(archived)));
+    }
+    resume.send(()).unwrap();
+    let status = old.await.unwrap().err().map(|(status, _)| status);
+    let Json(saved) = project(State(hub), Path(id), headers).await.unwrap();
+    std::fs::remove_dir_all(root).unwrap();
+    assert_eq!(status, Some(StatusCode::CONFLICT));
+    assert_eq!(saved["files"]["main.ts"], "archived");
+}

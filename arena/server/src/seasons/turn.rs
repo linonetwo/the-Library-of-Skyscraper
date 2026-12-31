@@ -41,6 +41,8 @@ impl World {
                     last_error: None,
                     memory,
                 });
+                // Rollbacks also publish, but skip compile-time registration.
+                team.next_publication();
                 team.record(self.tick, "publish", "已部署新规则，下一拍生效");
                 id
             }
