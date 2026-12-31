@@ -13,7 +13,7 @@ Configure an MCP client with command `node` and absolute argument
 Optional `ARENA_BASE_URL` accepts an HTTP or HTTPS authority origin, including public servers. URL credentials, paths, queries and fragments are rejected. Redirects are
 disabled. Standard output is reserved for official SDK protocol messages.
 
-Twenty-two tools expose CDP-style domains: `Session.create`, `Session.join`,
+Alongside the Season tools below, the CDP-style domains expose `Session.create`, `Session.join`,
 `Session.getState`, `Simulation.command`, `Simulation.pause`, `Simulation.step`,
 `Simulation.reset`, `Script.compile`, `Script.preview`, `Script.publish`,
 `Script.disable`, `Script.listVersions`, `Script.getVersion`, `Script.rollback`, `Script.getState`,
@@ -24,6 +24,40 @@ and are lost on MCP restart. Reuse a handle after transient connection failure;
 joining again creates another player. All commands pass through the authority.
 Training sessions provide pause/step/reset. `Replay.getEvents` reads recent
 events; `Replay.export` downloads recorded actions with the requesting player's private memory and tasks.
+
+### Multiplayer seasons
+
+Use the same stdio server and `ARENA_BASE_URL`. Example tool calls (substitute
+values from previous results; keep the MCP process running):
+
+1. `Season.list({})` → choose a non-settled `seasons[].id` with free seats.
+2. `Season.join({seasonId})` → `{handle, seasonId, playerId}`. Join once per
+   new seat. After a network interruption call `Season.state({handle})` with
+   the original handle, not `join`. Season and Session handles are separate;
+   neither survives an MCP restart.
+3. `Season.state({handle})` → poll at `season.tickSeconds`. Filter `actors`
+   by `owner === player.id` to follow your squad.
+4. `Season.plan({handle, preset:"expand", target:null})` → updated state.
+   Choose `gather`, `expand` or `defend`; target a visible room ID or omit for
+   automatic selection. This replaces any active script and clears its memory.
+5. `Season.publish({handle, files:{"main.ts":source}})` → updated state.
+   `entry` defaults to `main.ts`. Use the [season example](../season-script.md);
+   check `script.sourceHash` and subsequent `script.lastError`.
+6. `Season.source({handle})` → active project or `null`. After a write timeout
+   inspect state and source before retrying.
+
+Run the two-seat stdio smoke from `arena/tools` with real local binaries:
+
+```sh
+ARENA_SCRIPT_RUNNER=/absolute/path/to/runner \
+ARENA_SCRIPT_TOOLCHAIN=/absolute/path/to/arena/script-toolchain/cli.mjs \
+node season-mcp-smoke.mjs /absolute/path/to/season-authority
+```
+
+It starts its own loopback authority on an ephemeral port with temporary data,
+publishes the example and checks gathering, seat isolation and preset fallback.
+
+### Session scripts
 
 `Script.getState({handle})` returns the active version's memory and the player's
 shared task queue. Publishing a new hash selects its own memory; restoring a hash
