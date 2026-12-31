@@ -296,6 +296,7 @@
 @media (orientation: landscape) and (max-height: 370px) {
   .title-wrap h1 {
     font-size: 30px;
+    white-space: nowrap;
   }
   .title-wrap h1 span {
     display: inline;
