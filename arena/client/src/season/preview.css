@@ -33,3 +33,32 @@
 .sp-orders small {
   font-size: 12px;
 }
+
+/* In short landscape viewports the two rows of map controls leave no room
+   for the editor. Keep the close control and use the whole stage until exit. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .sc:has(.sc-sheet.code) :is(header, footer, .sc-squad, .sc-tools) {
+    display: none;
+  }
+  .sc .sc-sheet.code {
+    grid-area: 1 / 1 / -1 / -1;
+    place-self: center;
+    margin: 0;
+    padding: 6px 14px;
+    gap: 4px;
+    max-height: 100%;
+    width: min(720px, 100%);
+  }
+  .sc-sheet.code:has(textarea) {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .sc-sheet.code:has(textarea) > :not(textarea) {
+    flex-shrink: 0;
+  }
+  .sc-sheet.code textarea {
+    flex: 1 1 auto;
+    min-height: 85px;
+  }
+}

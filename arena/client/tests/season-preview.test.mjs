@@ -4,21 +4,10 @@ import { fileURLToPath } from "node:url";
 import {build} from "../node_modules/esbuild/lib/main.js";
 
 const {outputFiles} = await build({
-  stdin: {
-    contents: `export {compareOrders} from "./src/season/compareOrders";
-               export {withEntry} from "./src/season/api";`,
-    resolveDir: fileURLToPath(new URL("../", import.meta.url)),
-  },
+  entryPoints: [fileURLToPath(new URL("../src/season/compareOrders.ts", import.meta.url))],
   bundle: true, write: false, format: "esm",
 });
-const {compareOrders,withEntry} = await import(`data:text/javascript,${encodeURIComponent(outputFiles[0].text)}`);
-
-test("preview supplies default entry and keeps a multi-file custom entry", () => {
-  const files = {"main.ts":"", "custom.ts":""};
-  for (const entry of [null, undefined, ""])
-    assert.deepEqual(withEntry({entry,files}), {entry:"main.ts",files});
-  assert.deepEqual(withEntry({entry:"custom.ts",files}), {entry:"custom.ts",files});
-});
+const {compareOrders} = await import(`data:text/javascript,${encodeURIComponent(outputFiles[0].text)}`);
 
 test("match by actor, comparing movement targets and study technology", () => {
   const active = {orders:{

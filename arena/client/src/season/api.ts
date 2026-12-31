@@ -107,10 +107,6 @@ export type Economy = Omit<Cost, "cargo"> & {
   } | null;
 };
 export type Project = { entry: string; files: Record<string, string> };
-export type SourceProject = { entry?: string | null; files: Project["files"] };
-export function withEntry({ entry, files }: SourceProject): Project {
-  return { entry: entry || "main.ts", files };
-}
 export type Rollback = { sourceHash: string };
 export type State = {
   season: Season;
