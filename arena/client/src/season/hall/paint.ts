@@ -14,6 +14,8 @@ import { cover } from "./bookcase";
 import { actorDepth, isCover, type Cover } from "./cover";
 import type { Impact } from "./combat";
 import { combatFrame } from "./effects";
+import { drawLabels } from "./drawLabels";
+import type { Box } from "./labels";
 import { bodySizes, railLayer, type Silhouette } from "./framing";
 import { footing } from "./footing";
 import { turnPage } from "./pages/turn";
@@ -25,6 +27,8 @@ export type Camera = {
   player: string;
   following?: string;
   hits: Impact[];
+  reduced?: boolean;
+  hud?: Box[];
   now: number;
   ink?: Ink;
   reading?: Reading & { rack: Cover };
@@ -41,13 +45,17 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
       .filter((a) => a.hp > 0 && a.owner !== player)
       .map((a) => Math.floor(a.z / v.storey)),
   );
-  const { reactions, cues } = combatFrame(
+  const { reactions, cues, damage } = combatFrame(
     v.actors,
     camera.hits,
     camera.now,
     v.storey,
     sizes,
+    camera.reduced ?? ink?.reduced ?? false,
   );
+  function labels(actors: Actor[]) {
+    drawLabels(c, actors, camera, sizes, damage, v.tick);
+  }
   const progress = focus.z / v.storey - active;
   c.resetTransform();
   c.clearRect(0, 0, width, height);
@@ -238,6 +246,15 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
         !(level === active && climbing && cue.target.surface === "stair")
       )
         cue.draw(c);
+    if (contested.has(level) || damage.size)
+      labels(
+        v.actors.filter(
+          (a) =>
+            Math.floor(a.z / v.storey) === level &&
+            !(level === active && climbing && a.surface === "stair") &&
+            (contested.has(level) || damage.has(a.id)),
+        ),
+      );
   }
   for (let level = 0; level <= active; level++) {
     layer(c, level);
@@ -288,6 +305,7 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
     party.sort((a, b) => a.x + a.y - b.x - b.y);
     for (const a of party) person(a);
     for (const cue of cues) if (party.includes(cue.target)) cue.draw(c);
+    labels(party.filter((a) => contested.has(active) || damage.has(a.id)));
   }
   if (render && bodies)
     for (const f of flights)

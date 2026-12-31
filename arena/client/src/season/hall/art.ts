@@ -76,6 +76,30 @@ function scoutPose(sheet: HTMLImageElement) {
   return cel;
 }
 
+// Shift only the red cloth of peer.png to amethyst, once at load time.
+// Keep its registered size, alpha, gold piping, hands and lantern pose.
+function sentry(guard: HTMLCanvasElement) {
+  const copy = document.createElement("canvas");
+  copy.width = guard.width;
+  copy.height = guard.height;
+  const c = copy.getContext("2d")!;
+  c.drawImage(guard, 0, 0);
+  const cloth = c.getImageData(0, 104, copy.width, 90);
+  const p = cloth.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const r = p[i],
+      g = p[i + 1],
+      b = p[i + 2];
+    if (r > 1.7 * g && g < 1.65 * b) {
+      p[i] = 0.72 * r;
+      p[i + 1] = g * 1.1;
+      p[i + 2] = r * 1.12;
+    }
+  }
+  c.putImageData(cloth, 0, 104);
+  return copy;
+}
+
 export async function loadArt(canvas: HTMLCanvasElement) {
   const [atlas, gatherer, guard, cape, sheet] = await Promise.all([
     image("/assets/iso-v080-library/library-atlas.webp"),
@@ -165,11 +189,13 @@ export async function loadArt(canvas: HTMLCanvasElement) {
     if (accessory) ink.drawImage(accessory, 0, 0, fig.width, fig.height);
     return fig;
   }
+  const defender = outlined(guard);
   return {
     atlas,
     scout: outlined(scoutPose(sheet)),
     gatherer: outlined(gatherer, cape),
-    guard: outlined(guard),
+    guard: defender,
+    sentry: sentry(defender),
     stone,
   };
 }

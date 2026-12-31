@@ -1,5 +1,5 @@
 import { glow, line, path, type Art, type Brush } from "./art";
-import { project, rise, type Furniture } from "./model";
+import { bodyHeight, project, type Furniture } from "./model";
 import type { Pose } from "./motion";
 import type { Reaction } from "./effects";
 import type { footing } from "./footing";
@@ -119,33 +119,6 @@ export function furnishing(c: Brush, art: Art, f: Furniture, depth: number) {
   c.restore();
 }
 
-// On a crowded bridge the nearer character can hide both boots of the
-// opposite lane. Keep a small readable badge above the whole silhouette.
-function badge(c: Brush, y: number, own: boolean) {
-  c.save();
-  c.translate(0, y);
-  c.lineJoin = "round";
-  if (own) {
-    c.beginPath();
-    c.arc(0, 0, 6, 0, Math.PI * 2);
-  } else {
-    path(c, 0, -8, 8, 0, 0, 8, -8, 0);
-    c.closePath();
-  }
-  c.strokeStyle = "#151222";
-  c.lineWidth = 4;
-  c.stroke();
-  c.fillStyle = own ? "#86f4dd" : "#ff9467";
-  c.fill();
-  if (own) {
-    c.beginPath();
-    c.arc(0, 0, 3, 0, Math.PI * 2);
-    c.fillStyle = "#113332";
-    c.fill();
-  } else line(c, "#571f21", 2.5, -3.5, 0, 3.5, 0);
-  c.restore();
-}
-
 export function actor(
   c: Brush,
   art: Art,
@@ -176,20 +149,27 @@ export function actor(
   // narrower contact shadows below follow the planted and swinging boots.
   glow(c, -5, 1, 51, 23, "#2415218c");
   glow(c, 0, 0, 37, 15, "#180e209e");
-  if (focus) {
+  if (focus || contested) {
     c.beginPath();
-    c.ellipse(0, 0, 34, 17, 0, 0, 2 * Math.PI);
+    c.ellipse(
+      0,
+      0,
+      34,
+      17,
+      0,
+      focus ? 0 : 0.25,
+      focus ? 2 * Math.PI : Math.PI - 0.25,
+    );
     c.strokeStyle = own ? "#90ead2ab" : "#ffac89cb";
     c.lineWidth = 1.35;
     c.stroke();
   }
   c.restore();
-  const h =
-    (a.role === "guard" ? 1850 : a.role === "scout" ? 1740 : 1800) * rise;
-  if (contested) badge(c, -h - (focus ? 33 : 14), own);
+  const h = bodyHeight(a.role);
+  const guard = a.owner === "pve" ? art.sentry : art.guard;
   const figure =
     a.role === "guard"
-      ? art.guard
+      ? guard
       : a.role === "gatherer"
         ? art.gatherer
         : art.scout;
@@ -208,7 +188,7 @@ export function actor(
   // Boot centres measured from each existing full-height cel, relative to
   // its centre pivot. The carrying and lantern poses aren't symmetric.
   const heel =
-    figure === art.guard
+    figure === guard
       ? [-0.2, 0.25]
       : figure === art.scout
         ? [-0.275, 0.225]
@@ -221,8 +201,7 @@ export function actor(
     const lift = walking
       ? Math.max(0, side * Math.sin(phase)) * (slope ? 11 : 6)
       : 0;
-    const center =
-      figure === art.guard ? 0.55 : figure === art.scout ? 0.49 : 0.54;
+    const center = figure === guard ? 0.55 : figure === art.scout ? 0.49 : 0.54;
     const x = side < 0 ? 0 : center,
       fraction = side < 0 ? center : 1 - center;
     const toe = w * heel[side < 0 ? 0 : 1] + swing;
@@ -262,7 +241,7 @@ export function actor(
   if (figure !== art.scout) {
     // A carrying loop sits under the near hand; the knuckles occlude it.
     c.save();
-    const lamp = figure === art.guard;
+    const lamp = figure === guard;
     c.translate((lamp ? -0.37 : 0.46) * w, -h * (cut - (lamp ? 0.58 : 0.56)));
     c.rotate(walking ? Math.sin(phase) * 0.1 : 0);
     c.beginPath();
@@ -292,7 +271,7 @@ export function actor(
     h - joint + 0.75,
   );
   c.translate(0, joint);
-  if (focus) {
+  if (focus && !contested) {
     path(c, -10, -h - 21, 0, -h - 9, 10, -h - 21);
     c.fillStyle = "#ffe098";
     c.fill();
