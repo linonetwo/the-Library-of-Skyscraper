@@ -66,6 +66,10 @@ export type Room = {
   owner: string | null;
   tower: number;
 };
+// Keep wire IDs intact for orders, including targets outside the current view.
+export function coordinates(text: string) {
+  return text.replace(/pcg:(-?\d+):(-?\d+)/g, "($1, $2)");
+}
 export type Plan = { preset: keyof typeof presets; target: string | null };
 export type Project = { entry: string; files: Record<string, string> };
 export type State = {

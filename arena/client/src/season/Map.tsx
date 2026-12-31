@@ -1,12 +1,56 @@
-import { useEffect, useRef, useState } from "react";
-import { Crosshair, Minus, Plus } from "lucide-react";
+import { Crosshair, Maximize, Minus, Plus } from "lucide-react";
 import { kinds, type Room, type State } from "./api";
+import { position, useCamera } from "./camera";
+import "./rooms.css";
 
-const position = ({ q, r }: Pick<Room, "q" | "r">) => ({
-  x: (q + r / 2) * 164,
-  y: r * 106,
-});
-const assets = "/assets/";
+const halls = [
+  ["desk", "chair"],
+  ["lantern", "plant"],
+  ["lectern", "books"],
+  ["chest", "plant"],
+  ["chair", "books"],
+  ["plant", "lantern"],
+];
+function Furnishings({ room, crowded }: { room: Room; crowded: boolean }) {
+  // Neighbouring hexes differ by ±1, ±2 or ±3 in this ordering.
+  const variant =
+    (((room.q + 3 * room.r) % halls.length) + halls.length) % halls.length;
+  const [main, detail] = halls[variant];
+  const tower = room.tower > 0;
+  return (
+    <span
+      aria-hidden
+      className={`sc-art ${crowded ? "occupied" : ""} ${tower ? "fortified" : ""}`}
+    >
+      {tower && (
+        <img
+          alt=""
+          className="sc-tower"
+          src="/assets/p3-buildings/tower-upper.png"
+        />
+      )}
+      {!(tower && crowded) && (
+        <span className="sc-prop">
+          {room.kind === "base" ? (
+            <img alt="" src="/assets/p3-buildings/warehouse-upper.png" />
+          ) : room.kind === "resource" ? (
+            <img alt="" src="/assets/iso-v030-world/resource-cache.png" />
+          ) : (
+            <i
+              className={`sc-sprite ${room.kind === "hall" ? main : room.kind}`}
+            />
+          )}
+        </span>
+      )}
+      {room.kind === "hall" && !tower && !crowded && (
+        <span className="sc-detail">
+          <i className={`sc-sprite ${detail}`} />
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function Board({
   state,
   selected,
@@ -17,156 +61,93 @@ export function Board({
   onSelect: (room: Room) => void;
 }) {
   const { rooms, actors, player } = state;
-  const home = rooms.find((r) => r.id === player.home) ?? rooms[0];
-  const [center, setCenter] = useState(() =>
-    home ? position(home) : { x: 0, y: 0 },
+  const home = rooms.find((r) => r.id === player.home);
+  const { viewport, events, moved, current, focus, adjust, fitAll } = useCamera(
+    rooms,
+    selected,
   );
-  const [scale, setScale] = useState(() => (innerWidth < 600 ? 0.76 : 1));
-  const q = selected?.q,
-    r = selected?.r;
-  useEffect(() => {
-    if (q !== undefined && r !== undefined) setCenter(position({ q, r }));
-  }, [q, r]);
-  const drag = useRef<{
-    id: number;
-    x: number;
-    y: number;
-    start: typeof center;
-    moved: boolean;
-  } | null>(null);
-  const zoom = (delta: number) =>
-    setScale((s) => Math.min(2, Math.max(0.32, s + delta)));
+  const { x, y, scale } = current;
   return (
     <>
       <div
-        className="sc-map"
-        onWheel={(e) => zoom(-Math.sign(e.deltaY) * 0.1)}
-        onPointerDown={(e) => {
-          if (!e.isPrimary) return;
-          drag.current = {
-            id: e.pointerId,
-            x: e.clientX,
-            y: e.clientY,
-            start: center,
-            moved: false,
-          };
-        }}
-        onPointerCancel={() => (drag.current = null)}
-        onPointerMove={(e) => {
-          const d = drag.current;
-          if (!d || d.id !== e.pointerId || !e.buttons) return;
-          const x = d.x - e.clientX,
-            y = d.y - e.clientY;
-          if (!d.moved && Math.hypot(x, y) < 6) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          d.moved = true;
-          setCenter({ x: d.start.x + x / scale, y: d.start.y + y / scale });
-        }}
+        ref={viewport}
+        {...events}
+        className={`sc-map ${scale < 0.63 ? "overview" : scale < 0.9 ? "compact" : ""}`}
       >
         <div
           className="sc-plane"
-          style={{
-            transform: `scale(${scale}) translate(${-center.x}px,${-center.y}px)`,
-          }}
+          style={{ transform: `scale(${scale}) translate(${-x}px,${-y}px)` }}
         >
-          {[...rooms]
-            .sort((a, b) => a.r - b.r)
-            .map((room) => {
-              const { x, y } = position(room);
-              const units = actors.filter((a) => a.roomId === room.id);
-              const mine = room.owner === player.id;
-              const focus = selected?.id === room.id;
-              const target = player.plan.target === room.id;
-              const label =
-                room.id === player.home ? "我方据点" : kinds[room.kind];
-              return (
-                <button
-                  key={room.id}
-                  aria-label={`${label} ${room.id}`}
-                  aria-pressed={focus}
-                  className={`sc-room ${room.kind} ${mine ? "own" : room.owner ? "enemy" : ""}`}
-                  style={{ left: x, top: y }}
-                  onClick={(e) => {
-                    if (e.detail && drag.current?.moved) return;
-                    setCenter({ x, y });
-                    onSelect(room);
-                  }}
-                >
-                  <span className="sc-tile" />
-                  <span className="sc-art">
-                    {room.kind === "base" ? (
-                      <img src={assets + "p3-buildings/warehouse-upper.png"} />
-                    ) : room.kind === "resource" ? (
-                      <img src={assets + "iso-v030-world/resource-cache.png"} />
-                    ) : (
-                      <i className={`sc-sprite ${room.kind}`} />
+          {rooms.map((room) => {
+            const p = position(room);
+            const units = actors.filter(
+              (a) => a.roomId === room.id && a.hp > 0,
+            );
+            const team = units.filter((a) => a.owner === player.id);
+            const allies = team.length;
+            const portrait = allies === 1 ? team[0].role : "";
+            const others = units.length - allies;
+            const label = room === home ? "我方据点" : kinds[room.kind];
+            const faction =
+              room.owner === player.id ? "own" : room.owner ? "enemy" : "";
+            const target = room.id === player.plan.target;
+            return (
+              <button
+                key={room.id}
+                aria-label={`${label} (${room.q}, ${room.r})${allies ? ` 己方 ${allies} 人` : ""}${others ? ` 敌方 ${others} 人` : ""}`}
+                aria-pressed={room.id === selected?.id}
+                className={`sc-room ${room.kind} ${faction} ${target ? "marked" : ""}`}
+                style={{ left: p.x, top: p.y }}
+                onPointerUp={(e) => {
+                  // Touch browsers may omit click after a pinch. Only accept a clean tap.
+                  if (e.isPrimary && e.button === 0 && !moved.current) onSelect(room);
+                }}
+                onClick={(e) => {
+                  if (!e.detail) onSelect(room);
+                }}
+              >
+                <span className="sc-tile" />
+                <Furnishings room={room} crowded={!!units.length} />
+                {units.length > 0 && (
+                  <span className="sc-force" aria-hidden>
+                    {!!allies && (
+                      <span>
+                        <i className={`sc-portrait ${portrait ?? ""}`} />
+                        <b>{allies}</b>
+                      </span>
                     )}
-                    {room.kind === "hall" && (
-                      <i
-                        className={`sc-sprite detail ${Math.abs(room.q + room.r) % 2 ? "plant" : "books"}`}
-                      />
+                    {!!others && (
+                      <span>
+                        <i className="sc-portrait peer" />
+                        <b>{others}</b>
+                      </span>
                     )}
-                    {room.tower > 0 && (
-                      <img
-                        className="sc-tower"
-                        src={assets + "p3-buildings/tower-upper.png"}
-                      />
-                    )}
-                    {units.slice(0, 3).map((a, i) => (
-                      <img
-                        key={a.id}
-                        style={{ left: 54 + i * 18 }}
-                        className={`sc-unit ${a.owner === player.id ? "ally" : ""}`}
-                        src={assets + "iso-v030-world/inkguard-SW.png"}
-                      />
-                    ))}
                   </span>
-                  <span className="sc-caption">
-                    {target && "◎ "}
-                    {label}
-                    {room.resources > 0 && ` · ${room.resources}`}
-                  </span>
-                  {units.length > 0 && (
-                    <span className="sc-force">
-                      {[
-                        player.id,
-                        ...new Set(
-                          units
-                            .map((a) => a.owner)
-                            .filter((id) => id !== player.id),
-                        ),
-                      ].map((id) => {
-                        const count = units.filter(
-                          (a) => a.owner === id,
-                        ).length;
-                        return (
-                          count > 0 && (
-                            <b
-                              key={id}
-                              className={id === player.id ? "ally" : ""}
-                            >
-                              {count}
-                            </b>
-                          )
-                        );
-                      })}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+                )}
+                <span className="sc-caption">
+                  {target ? "◎ " : ""}
+                  {label}
+                  {room.kind === "resource" && ` · ${room.resources}`}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
       <div className="sc-tools">
-        <button aria-label="放大" onClick={() => zoom(0.16)}>
-          <Plus />
-        </button>
-        <button aria-label="缩小" onClick={() => zoom(-0.16)}>
+        <button title="缩小" aria-label="缩小" onClick={() => adjust(0.8)}>
           <Minus />
         </button>
+        <button title="全图" aria-label="全图" onClick={fitAll}>
+          <Maximize />
+        </button>
+        <button title="放大" aria-label="放大" onClick={() => adjust(1.25)}>
+          <Plus />
+        </button>
         <button
+          title="定位据点"
           aria-label="定位据点"
-          onClick={() => home && setCenter(position(home))}
+          onClick={() => home && focus(position(home))}
         >
           <Crosshair />
         </button>

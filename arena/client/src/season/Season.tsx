@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import {
   BookOpen,
+  Compass,
   ChevronLeft,
   Code2,
+  Gem,
+  Package,
+  Shield,
   ScrollText,
   Swords,
   Trophy,
@@ -11,6 +15,7 @@ import {
 import {
   activity,
   actorName,
+  coordinates,
   endpoint,
   expire,
   joinRestriction,
@@ -94,7 +99,7 @@ function Battle({
       setReceipt(
         code
           ? `发布成功 · 第 ${next.script?.publishedAtTick} 刻 · ${next.script?.sourceHash}`
-          : `第 ${next.season.tick} 刻 · 已启用${presets[next.player.plan.preset]} · ${next.player.plan.target ?? "自动选点"}`,
+          : `第 ${next.season.tick} 刻 · 已启用${presets[next.player.plan.preset]} · ${coordinates(next.player.plan.target ?? "自动选点")}`,
       );
       return true;
     } catch (e) {
@@ -144,16 +149,18 @@ function Battle({
         {back}
         <div>
           <strong>
-            {season.id} · {phases[season.phase]}
+            {date(season.opensAt)} · {phases[season.phase]}
           </strong>
           <small>
             第 {season.tick} 刻　{date(season.endsAt)} 结算
           </small>
         </div>
         <span>
+          <Package aria-hidden />
           材料 <b>{player.materials}</b>
         </span>
         <span>
+          <Gem aria-hidden />
           积分 <b>{player.score}</b>
         </span>
         <button onClick={() => show("rank")} disabled={busy}>
@@ -167,18 +174,21 @@ function Battle({
         </div>
       )}
       <div className="sc-squad">
-        <strong>我的小队 · {player.id}</strong>
+        <strong>
+          <i className="sc-portrait" aria-hidden />
+          我的小队 · {player.id}
+        </strong>
         {squad.map((a) => (
           <button
             key={a.id}
             disabled={busy}
             onClick={() => show("plan", a.roomId)}
           >
-            <span title={a.id}>
-              {actorName(a)} · {activity[a.state] ?? a.state}
+            <span>
+              <b>{actorName(a)}</b> {activity[a.state] ?? a.state}
               <meter aria-label="生命" min="0" max="100" value={a.hp} />
             </span>
-            {a.cargo}/10
+            <small>携带 {a.cargo}/10</small>
           </button>
         ))}
       </div>
@@ -191,7 +201,7 @@ function Battle({
           <Swords />
           {script
             ? "脚本运行中"
-            : `${presets[player.plan.preset]} · ${player.plan.target ?? "自动"}`}
+            : `${presets[player.plan.preset]} · ${coordinates(player.plan.target ?? "自动")}`}
         </button>
         <button disabled={busy} onClick={() => show("code")}>
           <Code2 />
@@ -204,7 +214,9 @@ function Battle({
             <h2>
               {
                 {
-                  plan: room ? kinds[room.kind] + " · " + room.id : "小队策略",
+                  plan: room
+                    ? `${kinds[room.kind]} (${room.q}, ${room.r})`
+                    : "小队策略",
                   events: "战报",
                   rank: "赛季排行",
                   code: "规则编辑",
@@ -229,7 +241,7 @@ function Battle({
             (state.events.length
               ? [...state.events].reverse().map((e, i) => (
                   <p key={i}>
-                    <b>#{e.tick}</b> {e.message}
+                    <b>#{e.tick}</b> {coordinates(e.message)}
                   </p>
                 ))
               : "暂无战报")}
@@ -255,23 +267,38 @@ function Battle({
             <>
               {room && (
                 <>
-                  <p>
-                    {room.owner === player.id ? "己方" : (room.owner ?? "无主")}
-                    　材料 {room.resources}　防御塔 {room.tower}/100
+                  <p className="sc-row">
+                    <span>
+                      {room.owner === player.id
+                        ? "己方"
+                        : (room.owner ?? "无主")}
+                    </span>
+                    <span>材料 {room.resources}</span>
+                    <span>防御塔 {room.tower}/100</span>
                   </p>
                   {actors
                     .filter((a) => a.roomId === room.id)
                     .map((a) => (
-                      <p key={a.id} title={a.id}>
-                        {a.owner} · {actorName(a)} ·{" "}
-                        {activity[a.state] ?? a.state}　生命 {a.hp}　携带{" "}
-                        {a.cargo}
+                      <p key={a.id} className="sc-member">
+                        {a.role === "guard" ? (
+                          <Shield />
+                        ) : a.role === "scout" ? (
+                          <Compass />
+                        ) : (
+                          <Package />
+                        )}
+                        <b>
+                          {a.owner} · {actorName(a)}
+                        </b>
+                        <span>{activity[a.state] ?? a.state}</span>
+                        <span>生命 {a.hp}</span>
+                        <span>携带 {a.cargo}</span>
                       </p>
                     ))}
                 </>
               )}
               <div className="sc-row">
-                目标 · {target ?? "自动"}
+                目标 · {coordinates(target ?? "自动")}
                 <button
                   disabled={busy || !target}
                   onClick={() => setTarget(null)}
@@ -380,7 +407,7 @@ export default function Season() {
               >
                 <span>
                   <strong>
-                    {s.id} · {phases[s.phase]}
+                    {date(s.opensAt)} · {phases[s.phase]}
                   </strong>
                   <br />
                   {s.players}/{s.capacity} 席　{date(s.endsAt)} 结算
