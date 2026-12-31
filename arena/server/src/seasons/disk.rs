@@ -90,8 +90,12 @@ impl Disk {
         let mut file = OpenOptions::new().create(true).append(true).open(log)?;
         let mut row = serde_json::to_vec(&(game.seq + 1, &change))?;
         row.push(b'\n');
-        file.write_all(&row)?;
-        file.sync_data()?;
+        let start = file.metadata()?.len();
+        if let Err(e) = file.write_all(&row).and_then(|_| file.sync_data()) {
+            file.set_len(start)?;
+            file.sync_all()?;
+            return Err(e);
+        }
         game.seq += 1;
         Ok(game.world.apply(change))
     }
@@ -132,7 +136,7 @@ impl Disk {
         File::open(&self.root)?.sync_all()?;
         let log = self.root.join(format!("{id}.log"));
         if log.exists() {
-            File::create(log)?;
+            File::create(log)?.sync_all()?;
         }
         Ok(())
     }

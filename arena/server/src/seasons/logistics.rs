@@ -1,4 +1,10 @@
-use super::{hex::Hex, orders::Order, sight::Kind, world::World};
+use super::{
+    economy::{LOAD, Tech},
+    hex::Hex,
+    orders::Order,
+    sight::{Index, Kind},
+    world::World,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 impl World {
@@ -25,6 +31,10 @@ impl World {
                 continue;
             }
             let pos = a.room_id;
+            if let Order::Study(room, tech) = order {
+                self.study(&id, room, tech, contested.contains(&pos));
+                continue;
+            }
             let can_claim = self.can_claim(pos) && !contested.contains(&pos);
             let stock = self.room(pos).resources;
             let a = self.actors.get_mut(&id).unwrap();
@@ -35,8 +45,19 @@ impl World {
                     a.room_id = pos.step(to);
                     "moving"
                 }
-                Order::Gather if stock > 0 && a.cargo < a.cargo_capacity => {
-                    let amount = stock.min(5).min(a.cargo_capacity - a.cargo);
+                Order::Gather | Order::LoadForStudy(..)
+                    if stock > 0 && a.cargo < a.cargo_capacity =>
+                {
+                    let limit = if let Order::LoadForStudy(shelf, tech) = order {
+                        team.economy.trip = Some((shelf, tech));
+                        LOAD.saturating_sub(a.cargo)
+                    } else {
+                        if a.role == "scout" {
+                            team.economy.trip = None;
+                        }
+                        5
+                    };
+                    let amount = stock.min(limit).min(a.cargo_capacity - a.cargo);
                     a.cargo += amount;
                     let site = self.sites.entry(pos).or_default();
                     site.depleted = 40 - stock + amount;
@@ -44,7 +65,11 @@ impl World {
                     "gathering"
                 }
                 Order::Deliver if at_home && a.cargo > 0 => {
+                    if a.role == "scout" {
+                        team.economy.trip = None;
+                    }
                     team.player.materials += a.cargo;
+                    team.economy.deposit(a.cargo);
                     team.report.delivered += a.cargo;
                     team.player.score += a.cargo;
                     team.record(
@@ -101,7 +126,8 @@ impl World {
                             if (1..100).contains(&site.tower) && team.player.materials >= 2 =>
                         {
                             team.player.materials -= 2;
-                            site.tower = (site.tower + 25).min(100);
+                            let repair = 25 + 10 * team.economy.level(Tech::Construction);
+                            site.tower = (site.tower + repair).min(100);
                             "repairing"
                         }
                         _ => "blocked",
@@ -118,20 +144,34 @@ impl World {
         if !self.tick.is_multiple_of(10) {
             return;
         }
-        let mut income = BTreeMap::<String, u32>::new();
+        let index = Index::new(self);
+        let mut income = BTreeMap::<String, (u32, u32, u32)>::new();
         for (&hex, site) in &self.sites {
             let Some(owner) = &site.owner else { continue };
-            let points = match self.kind(hex) {
+            let kind = self.kind(hex);
+            let points = match kind {
                 Kind::Base => 0,
                 Kind::Core => 50,
                 Kind::Shelf => 10,
                 Kind::Resource => 5,
                 Kind::Hall => 2,
             };
-            *income.entry(owner.clone()).or_default() += points;
+            let (score, compute, flow) = income.entry(owner.clone()).or_default();
+            *score += points;
+            // Preserve legacy control points, but hostile presence interrupts
+            // production and the catalog bonus even before ownership changes.
+            if index.at(hex).iter().any(|a| a.owner != *owner) {
+                continue;
+            }
+            *compute += u32::from(kind == Kind::Base) + u32::from(site.tower > 0);
+            if matches!(kind, Kind::Shelf | Kind::Core) {
+                *flow += if kind == Kind::Core { 3 } else { 1 };
+                *score += 2 * self.teams[owner].economy.level(Tech::Catalog);
+            }
         }
-        for (owner, points) in income {
+        for (owner, (points, compute, flow)) in income {
             let team = self.teams.get_mut(&owner).unwrap();
+            team.economy.income(compute, flow);
             team.player.score += points;
             team.report.control_score += points;
         }

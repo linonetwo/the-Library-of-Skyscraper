@@ -1,4 +1,4 @@
-use super::{orders::Order, sight::Index, world::World};
+use super::{economy::Tech, orders::Order, sight::Index, world::World};
 use std::collections::BTreeMap;
 
 impl World {
@@ -20,6 +20,7 @@ impl World {
                 && b.room_id != self.teams[&b.owner].player.home
             {
                 let power = if a.role == "guard" { 25 } else { 15 };
+                let power = power + 2 * self.teams[&a.owner].economy.level(Tech::Combat);
                 *hits
                     .entry(target.clone())
                     .or_default()
@@ -59,11 +60,11 @@ impl World {
                 winner.report.defeats += 1;
                 winner.player.score += 5;
                 winner.record(self.tick, "defeat", format!("击倒 {id}，得 5 分"));
-                self.teams.get_mut(&a.owner).unwrap().record(
-                    self.tick,
-                    "downed",
-                    format!("{id} 倒地，8 拍后从据点返回"),
-                );
+                let team = self.teams.get_mut(&a.owner).unwrap();
+                if a.role == "scout" {
+                    team.economy.trip = None;
+                }
+                team.record(self.tick, "downed", format!("{id} 倒地，8 拍后从据点返回"));
             }
         }
     }
@@ -78,6 +79,13 @@ impl World {
                 a.state = "idle".into();
             } else if a.room_id == home && a.hp > 0 {
                 a.hp = (a.hp + 10).min(a.max_hp);
+            } else if self.tick.is_multiple_of(10)
+                && a.hp > 0
+                && a.hp < a.max_hp
+                && self.sites.get(&a.room_id).and_then(|s| s.owner.as_ref()) == Some(&a.owner)
+            {
+                let team = self.teams.get_mut(&a.owner).unwrap();
+                a.hp += team.economy.support(a.max_hp - a.hp);
             }
         }
     }
