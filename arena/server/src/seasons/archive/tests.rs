@@ -7,6 +7,7 @@ fn fixture() -> (Disk, World) {
     let mut world = World::new(Schedule::new("test", 4).unwrap().current(0), 0);
     world.join("first".into());
     world.join("second".into());
+    world.spawn_team("bot-1".into());
     world.tick = 599;
     world.advance(Default::default());
     (disk, world)
@@ -17,6 +18,8 @@ fn concurrent_readers_repair_once_without_replaying_the_journal() {
     let (disk, world) = fixture();
     let dir = disk.root.clone();
     let expected = world.report_for("p1");
+    assert_eq!(expected["season"]["bots"], 1);
+    assert_eq!(expected["standings"].as_array().unwrap().len(), 3);
     disk.save(&Game::from_world(world)).unwrap();
     let archive = dir.join("test-0.results");
     let journal = dir.join("test-0.log");
@@ -40,6 +43,7 @@ fn concurrent_readers_repair_once_without_replaying_the_journal() {
         .collect();
     assert_eq!(copies.len(), 1);
     assert_eq!(fs::read(&copies[0]).unwrap(), b"{");
+    assert_eq!(disk.results("test-0").unwrap().cards.len(), 2);
     fs::remove_file(dir.join("test-0.json")).unwrap();
     assert_eq!(
         disk.results("test-0").unwrap().personal("first").unwrap(),

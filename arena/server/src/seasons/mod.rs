@@ -10,6 +10,7 @@ mod hex;
 mod history;
 mod hub;
 mod logistics;
+mod opponents;
 mod ops;
 mod orders;
 mod routes;
@@ -33,7 +34,14 @@ pub async fn router(directory: PathBuf, store: &Store) -> (Router<Store>, hub::H
         .unwrap_or_else(|_| "256".into())
         .parse()
         .expect("ARENA_SEASON_CAPACITY must be a positive seat count");
-    let schedule = schedule::Schedule::new(&profile, capacity).expect("season schedule");
+    let mut schedule = schedule::Schedule::new(&profile, capacity).expect("season schedule");
+    if let Ok(value) = std::env::var("ARENA_SEASON_MIN_TEAMS") {
+        schedule = schedule.with_minimum(
+            value
+                .parse()
+                .expect("ARENA_SEASON_MIN_TEAMS must be a team count"),
+        );
+    }
     let hub = hub::Hub::open(directory, schedule, store.shutdown.subscribe())
         .await
         .expect("restore seasons");

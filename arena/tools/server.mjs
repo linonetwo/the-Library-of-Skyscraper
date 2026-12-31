@@ -97,6 +97,9 @@ tool('Season.join', 'Take a new seat. Reuse the returned handle after a connecti
   });
 tool('Season.state', 'Read this seat’s visible rooms, actors, standings, events and script status. Poll at season.tickSeconds.',
   seatSchema, ({ handle }) => seasonRequest(handle, 'state'), true);
+tool('Season.hall', 'Read a visible room’s full hall at one tick: floors, geometry, furniture and actors in millimetres. Refresh with Season.state; rooms outside squad sight return 404.',
+  { ...seatSchema, roomId: identifier.regex(/^pcg:-?\d+:-?\d+$/).describe('Visible rooms[].id from Season.state, e.g. pcg:4:0.') },
+  ({ handle, roomId }) => seasonRequest(handle, `rooms/${encodeURIComponent(roomId)}/hall`), true);
 tool('Season.timeline', 'Read recent decisions for this seat, oldest first within each page. Pass nextBeforeTick as beforeTick for older frames; gaps mark missing history. Unavailable after archival.',
   { ...seatSchema, beforeTick: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
     limit: z.number().int().min(1).max(24).optional() },
@@ -112,9 +115,14 @@ tool('Season.plan', 'Switch from script to preset. Target a visible room or omit
   { ...seatSchema, preset: z.enum(['gather', 'expand', 'defend']), target: identifier.nullable().optional(),
     study: z.enum(['logistics', 'construction', 'catalog', 'combat', 'chant']).nullable().optional() },
   ({ handle, preset, target = null, study }) => seasonRequest(handle, 'plan', { preset, target, study }));
+const seasonProject = { ...seatSchema, files: z.record(z.string(), z.string()), entry: z.string().optional() };
+function submitProject(path, { handle, files, entry = 'main.ts' }) {
+  return seasonRequest(handle, path, { files, entry }, { timeout: 45000 });
+}
+tool('Season.preview', 'Compare the active preset or rule and a TypeScript draft on one tick. Read active/draft orders by actor ID and check each side’s error. Does not publish or commit memory.',
+  seasonProject, args => submitProject('scripts/preview', args), true);
 tool('Season.publish', 'Compile and activate a TypeScript decide(ctx) rule for subsequent ticks. Returns state; check script.lastError.',
-  { ...seatSchema, files: z.record(z.string(), z.string()), entry: z.string().optional() },
-  ({ handle, files, entry = 'main.ts' }) => seasonRequest(handle, 'scripts', { files, entry }, { timeout: 45000 }));
+  seasonProject, args => submitProject('scripts', args));
 tool('Season.source', 'Read this seat’s active TypeScript project or null.',
   seatSchema, ({ handle }) => seasonRequest(handle, 'scripts'), true);
 const versionSchema = { ...seatSchema, sourceHash: identifier.regex(/^[\w-]+$/).describe('A sourceHash from Season.versions for this seat.') };

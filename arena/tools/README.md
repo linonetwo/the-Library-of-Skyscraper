@@ -61,6 +61,18 @@ values from previous results; keep the MCP process running):
     After the season leaves `Season.list` and state/timeline return 404, keep
     the original handle and MCP process: report still reads the archived result.
     Neither read advances the season.
+12. `Season.preview({handle, files:{"main.ts":source}, entry:"main.ts"})`
+    compares the active preset or TS rule with a draft on one authority snapshot.
+    Read `{tick, active, draft}` from this one call. Check each side's `error`
+    before comparing `orders[actorId]` by `type` and `target` (including
+    `[roomId, tech]` for study). These are decisions, not resolved combat or
+    resource outcomes. A matching hash copies active memory; a different draft
+    starts empty. No preview writes back memory or publishes a version.
+    HTTP 422 means compilation failed; the MCP error omits the response body.
+13. `Season.hall({handle, roomId:"pcg:4:0"})` → full hall for a visible
+    `Season.state` room. Use the returned geometry and actor positions directly
+    (mm, east/south/up). Refresh on tick changes. A room that leaves squad sight
+    returns HTTP 404; no anonymous lookup or cached fallback is provided.
 
 Run the two-seat stdio smoke from `arena/tools` with real local binaries:
 
@@ -71,7 +83,7 @@ node season-mcp-smoke.mjs /absolute/path/to/season-authority
 ```
 
 It starts its own loopback authority on an ephemeral port with temporary data,
-requires economy, version history, timeline and report support, and checks
+requires economy, version history, preview, timeline and report support, and checks
 gathering, research, two revisions, seat isolation, rollback, paging and live
 reports. Append `--archive` to wait for natural rotation (about 10–12 minutes)
 and check both archived reports with the same handles.
