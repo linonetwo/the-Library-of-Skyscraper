@@ -157,6 +157,33 @@ The initial blind spot does **not** cover the whole lower floor. To test cover
 separately, hold the shooter below while a teammate spots from the bridge;
 check `blockedReason` and unchanged combat HP rather than relying on visibility.
 
+#### Hosted ink smoke
+
+From `arena/tools`, run against a local authority with #344 and the matching
+script SDK, compiler and runner. Leave `ARENA_INK_AUTHORITY` unset to skip.
+
+```sh
+ARENA_INK_AUTHORITY=/absolute/path/to/skyscraper-arena-server \
+ARENA_SCRIPT_RUNNER=/absolute/path/to/runner \
+ARENA_SCRIPT_TOOLCHAIN=/absolute/path/to/arena/script-toolchain/cli.mjs \
+node --test ../tests/mcp-season-ink.test.mjs
+```
+
+Allow about a minute. Three real stdio seats meet on the bridge. The caster
+previews a complete and an incomplete chant without publishing either. After
+publication, the test rolls back to the movement rule during wind-up and
+restarts its own loopback authority on the same port and data directory.
+The original cast must still land for 16 HP with its original skill hash,
+even though the release frame names the movement rule. The other seats
+cannot retrieve or activate that private version.
+
+The incomplete chant must then fail with `chantMismatch`. Rolling back to
+the valid cast lets the opponent interrupt it with a 25 HP melee hit. The
+test checks both participants' hall cues against the private timeline,
+including the zero-damage outcomes, and checks that a third guard who can
+see both participants receives neither their casts nor their hit events.
+This tests graceful authority restart, not an MCP restart or crash recovery.
+
 ### Session scripts
 
 `Script.getState({handle})` returns the active version's memory and the player's
