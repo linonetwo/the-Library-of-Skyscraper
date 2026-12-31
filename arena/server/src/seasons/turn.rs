@@ -80,6 +80,7 @@ impl World {
                 Phase::Settled => "本场结束，积分和排名已封存",
             };
             for team in self.teams.values_mut() {
+                team.close_phase(old_phase, self.tick);
                 team.record(self.tick, "phase", message)
             }
         }

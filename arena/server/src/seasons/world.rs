@@ -45,7 +45,7 @@ pub struct Program {
     pub memory: serde_json::Map<String, serde_json::Value>,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
     pub delivered: u32,
@@ -61,6 +61,8 @@ pub struct Team {
     pub events: VecDeque<Event>,
     pub program: Option<Program>,
     pub report: Report,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub splits: Vec<super::archive::Split>,
 }
 
 impl Team {
@@ -168,6 +170,7 @@ impl World {
             events: VecDeque::new(),
             program: None,
             report: Report::default(),
+            splits: Vec::new(),
         };
         team.record(
             self.tick,

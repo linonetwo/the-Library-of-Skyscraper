@@ -9,7 +9,7 @@ use std::{
 /// One writer per schedule. An acknowledged admission or rule edit survives even
 /// when the process exits between two simulation ticks.
 pub struct Disk {
-    root: PathBuf,
+    pub(super) root: PathBuf,
     _lock: File,
 }
 
@@ -101,6 +101,6 @@ impl Disk {
         if log.exists() {
             File::create(log)?.sync_all()?;
         }
-        Ok(())
+        self.seal(&game.world)
     }
 }

@@ -62,6 +62,9 @@ impl Hub {
         };
         let time = now();
         for id in hub.disk.ids()? {
+            if schedule.past_retention(&id, time) && hub.disk.sealed(&id) {
+                continue;
+            }
             let game = match hub.disk.load(&id) {
                 Ok(game) => game,
                 Err(e) if schedule.past_retention(&id, time) => {
@@ -70,6 +73,7 @@ impl Hub {
                 }
                 Err(e) => return Err(e),
             };
+            hub.disk.seal(&game.world)?;
             if game.world.phase() != Phase::Settled
                 || time < game.world.season.ends_at + schedule.interval
             {
@@ -134,12 +138,13 @@ impl Hub {
     }
 
     pub async fn table(&self, id: &str) -> Result<Table, Error> {
-        self.tables
-            .read()
+        self.live(id)
             .await
-            .get(id)
-            .cloned()
             .ok_or_else(|| error(StatusCode::NOT_FOUND, "赛季已归档"))
+    }
+
+    pub async fn live(&self, id: &str) -> Option<Table> {
+        self.tables.read().await.get(id).cloned()
     }
 
     pub async fn list(&self) -> Vec<Table> {
