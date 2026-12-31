@@ -1,0 +1,35 @@
+.sp-actions,
+.sp-orders {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.sp-actions button {
+  border: var(--rim);
+}
+.sp-orders {
+  gap: 0;
+  grid-template-columns: 3.7em repeat(2, minmax(0, 1fr));
+  align-items: center;
+}
+.sp-orders > div {
+  display: contents;
+}
+.sp-orders > *,
+.sp-orders > div > span {
+  padding: 8px 4px;
+}
+.sp-orders > div > span {
+  border-top: var(--rim);
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.sp-orders .changed > :last-child {
+  background: #edd49a12;
+}
+.sp-orders small {
+  font-size: 12px;
+}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Project, Seat } from "./api";
+import { withEntry, type Project, type Seat } from "./api";
 import { example } from "./example";
 
 export const template: Project = {
@@ -11,7 +11,7 @@ function restore(key: string, base: Project): Project | undefined {
   try {
     const stored = localStorage.getItem(`${key}:project`);
     if (stored) {
-      const project: Project = JSON.parse(stored);
+      const project = withEntry(JSON.parse(stored));
       if (typeof project.files?.[project.entry] === "string") return project;
     }
     // Legacy drafts contain just the entry text.

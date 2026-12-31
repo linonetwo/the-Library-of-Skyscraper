@@ -1,10 +1,10 @@
 import { useState } from "react";
-import type { Project, Seat } from "./api";
+import { withEntry, type Project, type Seat, type SourceProject } from "./api";
 import { useSeasonRead } from "./useSeasonRead";
 import { changes, type History } from "./versionDiff";
 
 const path = "/scripts/versions";
-type Detail = { project: Project };
+type Detail = { project: SourceProject };
 const detail = (hash?: string) =>
   hash ? `${path}/${encodeURIComponent(hash)}` : undefined;
 
@@ -26,7 +26,7 @@ export function Versions({
   const { data: history, error } = useSeasonRead<History>(seat, path);
   const hash = choice || history?.versions[0]?.sourceHash;
   const selected = useSeasonRead<Detail>(seat, detail(hash));
-  const project = selected.data?.project;
+  const project = selected.data && withEntry(selected.data.project);
   // Versions are sorted by use. Compare the original parent, not the next row.
   const parent = history?.versions.find(
     (v) => v.sourceHash === hash,
@@ -70,7 +70,7 @@ export function Versions({
                 : previous.error
                   ? "上一版暂时无法比较"
                   : previous.data
-                    ? changes(previous.data.project, project)
+                    ? changes(withEntry(previous.data.project), project)
                     : "正在比较…"}
             </small>
           )}

@@ -107,6 +107,10 @@ export type Economy = Omit<Cost, "cargo"> & {
   } | null;
 };
 export type Project = { entry: string; files: Record<string, string> };
+export type SourceProject = { entry?: string | null; files: Project["files"] };
+export function withEntry({ entry, files }: SourceProject): Project {
+  return { entry: entry || "main.ts", files };
+}
 export type Rollback = { sourceHash: string };
 export type State = {
   season: Season;
@@ -191,6 +195,13 @@ export async function request<T>(
   return result;
 }
 export const endpoint = (id: string) => "/" + encodeURIComponent(id);
+export const seasonDate = (seconds: number) =>
+  new Date(seconds * 1000).toLocaleString("zh-CN", {
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 const seatPrefix = "arena.season.seat:";
 const key = (id: string) => seatPrefix + id;
 const active = "arena.season.active";
