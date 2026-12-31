@@ -13,7 +13,7 @@ type Props = {
 
 export function ShelfEntry({ info, pin, locate, following }: Props) {
   const [open, setOpen] = useState(false);
-  const phase = info.recipe ? "已鉴定" : info.page ? "待鉴定" : "待查阅";
+  const phase = info.blink ? "步法" : info.recipe ? "已鉴定" : info.page ? "待鉴定" : "待查阅";
   return (
     <>
       <button
@@ -23,7 +23,7 @@ export function ShelfEntry({ info, pin, locate, following }: Props) {
         aria-label={`查看西侧书架 · ${phase}`}
         aria-haspopup="dialog"
         title={`西侧书架 · ${phase}`}
-        data-known={!!info.recipe}
+        data-known={!!(info.recipe || info.blink)}
         onClick={() => {
           locate();
           setOpen(true);

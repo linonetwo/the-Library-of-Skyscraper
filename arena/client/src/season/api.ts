@@ -42,7 +42,8 @@ export type Season = {
   players: number;
   bots?: number;
   capacity: number;
-  admission?: "open" | "busy" | "recovering" | "full" | "locked" | "settled";
+  admission?: "open" | "paused" | "busy" | "recovering" | "full" | "locked" | "settled";
+  admissionPaused?: boolean;
   reason?: string | null;
   locksAt?: number;
 };
@@ -54,12 +55,12 @@ export function joinRestriction(s: Season, now: number) {
   if (s.admission === "recovering") return "恢复中";
   if (s.admission === "locked" || (s.locksAt != null && now >= s.locksAt))
     return "已锁定";
-  return s.reason ? "暂停加入" : null;
+  return s.admission === "paused" || s.reason ? "暂停加入" : null;
 }
 export type Directory = {
   joinMode?: "edge";
   now: number;
-  nextOpen: number | null;
+  nextOpen?: number | null;
   seasons: Season[];
 };
 export type Seat = { seasonId: string; playerId: string; token: string };
