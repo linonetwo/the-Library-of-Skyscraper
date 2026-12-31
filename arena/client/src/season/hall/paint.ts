@@ -8,6 +8,7 @@ import { cover } from "./bookcase";
 import { actorDepth, isCover, type Cover } from "./cover";
 import type { Impact } from "./combat";
 import { combatFrame } from "./effects";
+import { bodySizes } from "./framing";
 
 export type Camera = {
   focus: Point;
@@ -24,11 +25,13 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
   const { width, height, clientWidth, clientHeight } = c.canvas;
   const eye = project(focus);
   const active = Math.floor(focus.z / v.storey);
+  const sizes = bodySizes(v.actors);
   const { reactions, cues } = combatFrame(
     v.actors,
     camera.hits,
     camera.now,
     v.storey,
+    sizes,
   );
   const progress = focus.z / v.storey - active;
   c.resetTransform();
@@ -40,8 +43,22 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
 
   const stair = v.stairs[active];
   const climbing = progress > 0 && !!stair;
+  const followed = following && v.actors.find((a) => a.id === following);
+  const peel = followed
+    ? v.actors
+        .filter(
+          (a) =>
+            a.owner === followed.owner &&
+            Math.abs(a.z - followed.z) < v.storey / 2,
+        )
+        .map(project)
+    : [eye];
   function person(a: Actor) {
-    const cast = ink && held(ink, art, a, v);
+    const size = sizes.get(a.id) ?? 1;
+    const foot = project(a);
+    c.save();
+    c.transform(size, 0, 0, size, foot.x * (1 - size), foot.y * (1 - size));
+    const cast = ink && held(ink, art, a, v, size);
     cast?.underneath(c);
     actor(
       c,
@@ -52,6 +69,7 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
       cast?.reaction ?? reactions.get(a.id),
     );
     cast?.above(c);
+    c.restore();
   }
   function layer(c: Brush, level: number) {
     const z = level * v.storey;
@@ -107,18 +125,21 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
         continue;
       // Peel foreground spans near the focus, without clipping a whole rail
       // or moving any authoritative foot position.
-      if (
-        level === active &&
-        item.height &&
-        dy >= -30 &&
-        dy < item.height + 40 &&
-        (following || item.height > 80)
-      )
-        c.globalAlpha = clamp(
-          Math.max((dx - 32) / 180, (dy - item.height) / 40, -dy / 30),
-          0.42,
-          1,
-        );
+      if (level === active && item.height && (following || item.height > 80)) {
+        for (const foot of peel) {
+          const x = Math.abs(point.x - foot.x),
+            y = point.y - foot.y;
+          if (x > 220 || y < -30 || y > item.height + 40) continue;
+          c.globalAlpha = Math.min(
+            c.globalAlpha,
+            clamp(
+              Math.max((x - 32) / 180, (y - item.height) / 40, -y / 30),
+              item.height === 80 ? 0.3 : 0.42,
+              1,
+            ),
+          );
+        }
+      }
       item.run();
       c.globalAlpha = 1;
     }

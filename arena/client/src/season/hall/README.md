@@ -37,6 +37,11 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
 图分腿形变，不是新的八向行走图集。在 `arena/client` 下可单跑
 `node --test src/season/hall/*.test.mjs`。
 
+`framing.ts` 仅在跟随时将视线偏向近处可见的同队成员，剖切高度始终取
+跟随者脚点。桥面三人并排时，以各自脚点为中心最多等比缩小 18%，点选、
+手杖与受击位置同步缩放，世界坐标和墨印落点不动。`inlay.ts` 的拼木和
+石缝纹样按楼板裁剪并缓存复用，不新增碰撞体或占地。
+
 ## 掩体与命中
 
 - 仅在家具含 `cover` 和有效 `size: [X, Y, Z]` 时按世界轴绘制柜体，

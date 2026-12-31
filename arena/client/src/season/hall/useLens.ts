@@ -17,6 +17,7 @@ import {
   type Point,
 } from "./model";
 import { paint } from "./paint";
+import { framing, bodySizes } from "./framing";
 import { advance, sample, type Motion, type Pose } from "./motion";
 import { duration } from "./combat";
 import type { Art } from "./art";
@@ -61,7 +62,7 @@ export function useLens(
       : undefined;
   const focus = "id" in target ? (following ?? center(v, 0)) : target;
   const floor = Math.floor(focus.z / v.storey);
-  const near = clamp(Math.min(size.w / 905, size.h / 560), 1.03, 1.8);
+  const near = clamp(Math.min(size.w / 1020, size.h / 640), 1.08, 1.55);
   const fit = Math.min(
     (size.w - 36) / ((v.width + v.depth) * 0.064),
     (size.h - 166) /
@@ -128,9 +129,8 @@ export function useLens(
       const c = canvas.current?.getContext("2d");
       if (!c || !c.canvas.width || !c.canvas.height) return;
       const actors = sample(track, now);
-      const eye = following
-        ? (actors.find((a) => a.id === following.id) ?? focus)
-        : focus;
+      const tracked = following && actors.find((a) => a.id === following.id);
+      const eye = tracked ? framing(v, actors, tracked) : focus;
       display.current = { focus: eye, actors };
       paint(
         c,
@@ -199,6 +199,7 @@ export function useLens(
   function pick(p: XY) {
     const current = display.current ?? { focus, actors: v.actors };
     const eye = project(current.focus);
+    const sizes = bodySizes(current.actors);
     const hit = current.actors
       .filter(
         (a) =>
@@ -207,12 +208,13 @@ export function useLens(
       .map((a) => {
         const foot = project(a);
         const dx = (foot.x - eye.x) * zoom - p.x;
-        const dy = (foot.y - eye.y - 68) * zoom - p.y;
+        const body = sizes.get(a.id) ?? 1;
+        const dy = (foot.y - eye.y - 68 * body) * zoom - p.y;
         return {
           a,
           distance: Math.hypot(
-            dx / Math.max(22, 40 * zoom),
-            dy / Math.max(22, 83 * zoom),
+            dx / Math.max(22, 40 * zoom * body),
+            dy / Math.max(22, 83 * zoom * body),
           ),
         };
       })

@@ -56,7 +56,13 @@ export function seals(
   }
 }
 
-export function held(ink: Ink, art: Art, a: Pose, view: HallView) {
+export function held(
+  ink: Ink,
+  art: Art,
+  a: Pose,
+  view: HallView,
+  size: number,
+) {
   if (!ink.staff || a.role !== "guard") return;
   const cast = ink.casts.find((s) => s.caster === a.id);
   if (!cast) return;
@@ -92,8 +98,8 @@ export function held(ink: Ink, art: Art, a: Pose, view: HallView) {
       if (phase === 0 || phase === 1)
         pigment(c, phase, age, phase === 0 ? 36 : 48);
       if (phase === 2 && landing && goal && age < 0.42 && !ink.reduced) {
-        const x = goal.x - tip.x,
-          y = goal.y - tip.y;
+        const x = foot.x + dx / size - tip.x,
+          y = foot.y + dy / size - tip.y;
         c.translate(x / 2, y / 2);
         c.rotate(Math.atan2(y, x));
         const length = Math.hypot(x, y);
