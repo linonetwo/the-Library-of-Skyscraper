@@ -1,5 +1,5 @@
 created: 20261231084900000
-modified: 20261231141300000
+modified: 20261231145600000
 tags: 竞技场开发日志 竞技场目录：日报
 title: 竞技场开发日志2026-12-31
 type: text/vnd.tiddlywiki
@@ -7,6 +7,17 @@ type: text/vnd.tiddlywiki
 [[需求书|通天书苑：竞技场]] · [[里程碑|竞技场v0.8.0版本计划]] · [[官方服方案|竞技场服务器与赛季系统]]
 
 !! v0.8 · 多支队伍在同一片书库里继续行动
+
+!!! 22:56 · 书页调用与九场重叠
+
+[img[竞技场1231书页.jpg]]
+
+[[工作区赛季预览|https://p-01a1f0905fd57ba3b683403662df0d63.workspace.k3s.onetwo.website/?view=season]] 已切到组合版。两种视口同席位进入 (4,1) 西架，第 137 拍查阅，144 拍调用，扣 1 材料和 1 算力，实得 2 补给。图为 145 拍桌面动效和 147 拍手机回执。[[西架 #359|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/359]] 和 [[桥上辨队 #361|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/361]] 经 Kimi 独审。另一局同桥六人交错，95 拍穿过、99 拍归列，手机逐人点选双方归属正确。两份旧局副本均读到终拍。
+
+* [[参赛对手 #362|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/362]]：视野内截运、回防、夺塔。[[设施回执 #358|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/358]]、[[个人脚本履历 #360|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/360]] 可解释攻防收支与私有决策异常。开发候选的步法已接书架、独立冷却、可走表面和同拍判定，109 项赛季回归通过，托管执行器与专用折页着色器继续联调。
+* [[成绩领取 #350|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/350]]，先升级[[权威 #363|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/363]]与[[网关 #364|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/364]]。同浏览器查询后切号，两旧端各能复现另一席误确认；组合版在写入前返回 412，双方仍待领。此处仅确认成绩。
+* [[九场压力用例 #365|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/365]]：10 CPU 同一主机，八个 V8 共用。按正式 72h/8h 的各场时钟，开新队运行同一份书架 TS，逐轮加速并等落盘，结束回读。无 HTTP 客户端流量，无跨机网络。每场 96 队×72 拍共 62,208 次，零错，p95 3.487 秒，最慢 3.686 秒；128 队×68 拍零错但有 5 拍超 5 秒；192 队十拍最慢 4.661 秒；256 队十拍全部超时并有一次脚本失败。混合负载从 96 队档以下测试。
+* 21:00 长场：预定第 2700 拍停服时，测试清单放在存档目录被识别成旧局，启动失败。把清单移到目录外并修复测试工具，原卷第 2751 拍全部 72 席重连，36 脚本一致。2581 拍 p24、3302 拍 p58 捕获执行器响应超时；后者一度落后 4 拍，3310 拍追平。跟踪至终局。
 
 !!! 22:13 · 同一页书，两支队伍各自试出用途
 
