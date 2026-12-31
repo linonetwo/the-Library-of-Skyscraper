@@ -72,6 +72,10 @@ impl World {
         self.recover();
         self.accrue();
         let phase = self.phase();
+        if phase != Phase::Settled {
+            self.fill_roster();
+            self.update_opponents();
+        }
         if phase != old_phase {
             let message = match phase {
                 Phase::Opening => unreachable!(),
