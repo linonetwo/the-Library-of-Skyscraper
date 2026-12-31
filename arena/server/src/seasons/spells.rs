@@ -7,6 +7,8 @@ use skyscraper_arena_server::Point3Milli as Point;
 use std::sync::LazyLock;
 
 mod blink;
+mod bolt;
+pub(super) use bolt::Bolts;
 mod net;
 pub(super) use net::Nets;
 mod release;
@@ -40,7 +42,7 @@ static INK: LazyLock<Ink> = LazyLock::new(|| {
         .ink_strike
 });
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 struct Pending {
     actor: String,
     target: String,
@@ -51,6 +53,8 @@ struct Pending {
     failure: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     landing: Option<blink::Landing>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bolt: Option<usize>,
 }
 
 impl Pending {
@@ -58,13 +62,14 @@ impl Pending {
         match self.landing.map(|l| l.kind) {
             Some(blink::Ground::Step) => "blink",
             Some(blink::Ground::Net) => "slow-net",
+            None if self.bolt.is_some() => "folio-bolt",
             None => "ink-strike",
         }
     }
 
     fn release_tick(&self) -> u64 {
         self.start
-            + if self.landing.is_some() {
+            + if self.landing.is_some() || self.bolt.is_some() {
                 blink::DELAY
             } else {
                 INK.release_delay_ticks
@@ -84,6 +89,8 @@ pub(super) struct Focus {
     blink: Option<blink::Book>,
     #[serde(default)]
     net_ready: u64,
+    #[serde(default)]
+    bolt_ready: u64,
 }
 
 impl Default for Focus {
@@ -97,6 +104,7 @@ impl Default for Focus {
             last: None,
             blink: None,
             net_ready: 0,
+            bolt_ready: 0,
         }
     }
 }

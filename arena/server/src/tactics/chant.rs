@@ -45,7 +45,7 @@ impl ChantRecord {
         }
         let (middle, end) = match skill {
             super::SkillId::InkStrike => (ChantOp::Channel, ChantOp::Seal),
-            super::SkillId::Blink | super::SkillId::SlowNet => {
+            super::SkillId::Blink | super::SkillId::SlowNet | super::SkillId::FolioBolt => {
                 (ChantOp::Pipeline, ChantOp::Decorator)
             }
         };

@@ -142,6 +142,9 @@ impl Hub {
                 std::env::var("ARENA_SEASON_RESOURCE_PVE").as_deref() == Ok("1"),
                 std::env::var("ARENA_SEASON_PVE").as_deref() == Ok("1"),
             );
+            if world.pve_mobile() && std::env::var("ARENA_SEASON_FOLIO_BOLT").as_deref() == Ok("1") {
+                world.bolts = Some(Default::default());
+            }
             // An invitation may outlive the process, even before the first seat.
             let disk = self.disk.clone();
             let game = tokio::task::spawn_blocking(move || {
