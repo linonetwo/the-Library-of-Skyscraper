@@ -1,0 +1,405 @@
+import { useEffect, useState } from "react";
+import {
+  BookOpen,
+  ChevronLeft,
+  Code2,
+  ScrollText,
+  Swords,
+  Trophy,
+  X,
+} from "lucide-react";
+import {
+  activity,
+  actorName,
+  endpoint,
+  expire,
+  joinRestriction,
+  kinds,
+  phases,
+  presets,
+  remember,
+  request,
+  RequestError,
+  saved,
+  type Directory,
+  type Seat,
+  type State,
+  type Plan,
+  type Project,
+} from "./api";
+import { Board } from "./Map";
+import { Editor } from "./Editor";
+import "./season.css";
+
+const date = (seconds: number) =>
+  new Date(seconds * 1000).toLocaleString("zh-CN", {
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+type Panel = "plan" | "rank" | "events" | "code" | null;
+function Battle({
+  seat,
+  leave,
+}: {
+  seat: Seat;
+  leave: (expired?: boolean) => void;
+}) {
+  const [state, setState] = useState<State>();
+  const [offline, setOffline] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [panel, setPanel] = useState<Panel>(null);
+  const [target, setTarget] = useState<string | null>(null);
+  const [preset, setPreset] = useState<Plan["preset"]>("gather");
+  const [receipt, setReceipt] = useState("");
+  const base = endpoint(seat.seasonId);
+  const settled = state?.season.phase === "settled";
+  useEffect(() => {
+    if (busy || settled) return;
+    let active = true,
+      timer: number;
+    async function poll() {
+      let delay = 5;
+      try {
+        const next = await request<State>(base + "/state", seat);
+        if (!active) return;
+        setState(next);
+        setOffline("");
+        delay = next.season.tickSeconds;
+      } catch (e) {
+        if (!active) return;
+        if (e instanceof RequestError && e.status === 401) return leave(true);
+        setOffline(`${(e as Error).message} · 正在重连`);
+      }
+      timer = window.setTimeout(poll, Math.max(0.25, delay) * 1000);
+    }
+    void poll();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [busy, settled, base, seat, leave]);
+  async function submit(data: Plan | Project) {
+    setBusy(true);
+    setReceipt("");
+    try {
+      const code = "files" in data;
+      const next = await request<State>(
+        base + (code ? "/scripts" : "/plan"),
+        seat,
+        data,
+      );
+      setState(next);
+      setReceipt(
+        code
+          ? `发布成功 · 第 ${next.script?.publishedAtTick} 刻 · ${next.script?.sourceHash}`
+          : `第 ${next.season.tick} 刻 · 已启用${presets[next.player.plan.preset]} · ${next.player.plan.target ?? "自动选点"}`,
+      );
+      return true;
+    } catch (e) {
+      if (e instanceof RequestError && e.status === 401) leave(true);
+      setReceipt(
+        e instanceof RequestError
+          ? `提交失败 · ${e.message}`
+          : (e as Error).message,
+      );
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  const back = (
+    <button disabled={busy} onClick={() => leave()}>
+      <ChevronLeft />
+      赛季
+    </button>
+  );
+  if (!state)
+    return (
+      <div className="sc-gate">
+        {back}
+        {offline || "正在恢复战况…"}
+      </div>
+    );
+  const { player, season, actors, script, rooms } = state;
+  const room = rooms.find((r) => r.id === target);
+  const squad = actors.filter((a) => a.owner === player.id);
+  function show(next: Panel, id = player.plan.target) {
+    setPanel(next);
+    setTarget(id);
+    setPreset(player.plan.preset);
+    setReceipt("");
+  }
+  return (
+    <>
+      <Board
+        state={state}
+        selected={panel === "plan" ? room : undefined}
+        onSelect={(r) => {
+          if (!busy && panel !== "code") show("plan", r.id);
+        }}
+      />
+      <header>
+        {back}
+        <div>
+          <strong>
+            {season.id} · {phases[season.phase]}
+          </strong>
+          <small>
+            第 {season.tick} 刻　{date(season.endsAt)} 结算
+          </small>
+        </div>
+        <span>
+          材料 <b>{player.materials}</b>
+        </span>
+        <span>
+          积分 <b>{player.score}</b>
+        </span>
+        <button onClick={() => show("rank")} disabled={busy}>
+          <Trophy />#
+          {state.standings.find((s) => s.id === player.id)?.rank ?? "—"}
+        </button>
+      </header>
+      {(offline || script?.lastError) && (
+        <div className="sc-alert" role="alert">
+          {offline || script?.lastError}
+        </div>
+      )}
+      <div className="sc-squad">
+        <strong>我的小队 · {player.id}</strong>
+        {squad.map((a) => (
+          <button
+            key={a.id}
+            disabled={busy}
+            onClick={() => show("plan", a.roomId)}
+          >
+            <span title={a.id}>
+              {actorName(a)} · {activity[a.state] ?? a.state}
+              <meter aria-label="生命" min="0" max="100" value={a.hp} />
+            </span>
+            {a.cargo}/10
+          </button>
+        ))}
+      </div>
+      <footer>
+        <button disabled={busy} onClick={() => show("events")}>
+          <ScrollText />
+          战报
+        </button>
+        <button disabled={busy} onClick={() => show("plan")}>
+          <Swords />
+          {script
+            ? "脚本运行中"
+            : `${presets[player.plan.preset]} · ${player.plan.target ?? "自动"}`}
+        </button>
+        <button disabled={busy} onClick={() => show("code")}>
+          <Code2 />
+          规则
+        </button>
+      </footer>
+      {panel && (
+        <section className={`sc-sheet ${panel}`}>
+          <div className="sc-row">
+            <h2>
+              {
+                {
+                  plan: room ? kinds[room.kind] + " · " + room.id : "小队策略",
+                  events: "战报",
+                  rank: "赛季排行",
+                  code: "规则编辑",
+                }[panel]
+              }
+            </h2>
+            <button
+              aria-label="关闭"
+              disabled={busy}
+              onClick={() => show(null)}
+            >
+              <X />
+            </button>
+          </div>
+          {panel === "events" && state.report && (
+            <div>
+              交付 {state.report.delivered}　占领 {state.report.captures}　击败{" "}
+              {state.report.defeats}　控制得分 {state.report.controlScore}
+            </div>
+          )}
+          {panel === "events" &&
+            (state.events.length
+              ? [...state.events].reverse().map((e, i) => (
+                  <p key={i}>
+                    <b>#{e.tick}</b> {e.message}
+                  </p>
+                ))
+              : "暂无战报")}
+          {panel === "rank" &&
+            state.standings.map((s) => (
+              <p className="sc-row" key={s.id}>
+                <span>
+                  #{s.rank}　{s.id}
+                  {s.id === player.id && "（我）"}
+                </span>
+                <b>{s.score}</b>
+              </p>
+            ))}
+          {panel === "code" && (
+            <Editor
+              seat={seat}
+              script={script}
+              disabled={busy || settled}
+              publish={submit}
+            />
+          )}
+          {panel === "plan" && (
+            <>
+              {room && (
+                <>
+                  <p>
+                    {room.owner === player.id ? "己方" : (room.owner ?? "无主")}
+                    　材料 {room.resources}　防御塔 {room.tower}/100
+                  </p>
+                  {actors
+                    .filter((a) => a.roomId === room.id)
+                    .map((a) => (
+                      <p key={a.id} title={a.id}>
+                        {a.owner} · {actorName(a)} ·{" "}
+                        {activity[a.state] ?? a.state}　生命 {a.hp}　携带{" "}
+                        {a.cargo}
+                      </p>
+                    ))}
+                </>
+              )}
+              <div className="sc-row">
+                目标 · {target ?? "自动"}
+                <button
+                  disabled={busy || !target}
+                  onClick={() => setTarget(null)}
+                >
+                  恢复自动
+                </button>
+              </div>
+              <p>点击地图指定目标。{script && "下令将停用脚本。"}</p>
+              <div className="sc-row">
+                {(Object.keys(presets) as Plan["preset"][]).map((k) => (
+                  <button
+                    key={k}
+                    disabled={busy}
+                    aria-pressed={preset === k}
+                    onClick={() => setPreset(k)}
+                  >
+                    {presets[k]}
+                  </button>
+                ))}
+              </div>
+              <button
+                className="sc-gold"
+                disabled={busy || settled || (!!target && !room)}
+                onClick={() => submit({ preset, target })}
+              >
+                {settled ? "已结算" : busy ? "下令中…" : "下达指令"}
+              </button>
+            </>
+          )}
+          {receipt && <p role="status">{receipt}</p>}
+        </section>
+      )}
+    </>
+  );
+}
+export default function Season() {
+  const [seat, setSeat] = useState(() => saved());
+  const [error, setError] = useState("");
+  const [list, setList] = useState<Directory>();
+  const [joining, setJoining] = useState(false);
+  useEffect(() => {
+    if (seat) return;
+    let active = true;
+    const refresh = () =>
+      request<Directory>()
+        .then((d) => {
+          if (active) setList(d);
+        })
+        .catch((e) => {
+          if (active) setError(e.message);
+        });
+    void refresh();
+    const timer = setInterval(refresh, 20000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [seat]);
+  async function join(id: string, resume: Seat | null) {
+    setJoining(true);
+    setError("");
+    try {
+      const next =
+        resume ?? saved(id) ?? (await request<Seat>(endpoint(id) + "/join"));
+      remember(next);
+      setSeat(next);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setJoining(false);
+    }
+  }
+  return (
+    <div className="sc">
+      {seat ? (
+        <Battle
+          seat={seat}
+          leave={(expired = false) => {
+            if (expired) {
+              expire(seat);
+              setError("席位授权已失效，请重新加入。");
+            }
+            remember(null);
+            setSeat(null);
+            setList(undefined);
+          }}
+        />
+      ) : (
+        <div className="sc-gate">
+          <a href="/">
+            <ChevronLeft />
+            竞技场
+          </a>
+          <BookOpen size={44} />
+          <small>通天书苑：竞技场</small>
+          <h1>持续多人赛季</h1>
+          <p>离线后小队仍按规则行动。席位保存在此浏览器。</p>
+          {list?.seasons.map((s) => {
+            const resume = saved(s.id);
+            const restriction = joinRestriction(s, list.now);
+            return (
+              <button
+                key={s.id}
+                disabled={joining || (!resume && !!restriction)}
+                onClick={() => join(s.id, resume)}
+              >
+                <span>
+                  <strong>
+                    {s.id} · {phases[s.phase]}
+                  </strong>
+                  <br />
+                  {s.players}/{s.capacity} 席　{date(s.endsAt)} 结算
+                  {s.reason && <small>{s.reason}</small>}
+                </span>
+                <b>{resume ? "继续" : (restriction ?? "加入战区")}</b>
+              </button>
+            );
+          })}
+          {!list && !error && "正在查找战区…"}
+          {list && !list.seasons.length && "暂无开放战区"}
+          {list?.nextOpen && <p>下场开放 · {date(list.nextOpen)}</p>}
+          {error && (
+            <p role="alert">
+              {error} <button onClick={() => location.reload()}>刷新</button>
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
