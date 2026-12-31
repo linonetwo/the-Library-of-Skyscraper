@@ -6,7 +6,7 @@ impl World {
     pub fn fight(&mut self, orders: &BTreeMap<String, Order>) -> BTreeMap<String, &'static str> {
         let index = Index::new(self);
         let mut blocked = BTreeMap::new();
-        let mut hits: BTreeMap<String, BTreeMap<String, u32>> = BTreeMap::new();
+        let mut volley = super::hall::impacts::Volley::default();
         for (id, order) in orders {
             let Order::Attack(target) = order else {
                 continue;
@@ -27,11 +27,7 @@ impl World {
             } else {
                 let power = if a.role == "guard" { 25 } else { 15 };
                 let power = power + 2 * self.teams[&a.owner].economy.level(Tech::Combat);
-                *hits
-                    .entry(target.clone())
-                    .or_default()
-                    .entry(a.owner.clone())
-                    .or_default() += power;
+                volley.strike(self, a, b, power);
             }
         }
         for (room, site) in &self.sites {
@@ -42,14 +38,10 @@ impl World {
                 continue;
             };
             if let Some(target) = index.weakest_enemy(*room, owner, |a| self.tower_shot(a)) {
-                *hits
-                    .entry(target.id.clone())
-                    .or_default()
-                    .entry(owner.clone())
-                    .or_default() += 20;
+                volley.tower(owner, target);
             }
         }
-        for (id, damage) in hits {
+        for (id, damage) in self.impacts.finish(self.tick + 1, volley) {
             let a = self.actors.get_mut(&id).unwrap();
             a.hp = a.hp.saturating_sub(damage.values().sum());
             if a.hp == 0 {

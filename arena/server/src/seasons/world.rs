@@ -135,6 +135,8 @@ pub struct World {
     pub season: Season,
     #[serde(default)]
     pub(super) layout: super::hall::Layout,
+    #[serde(skip)]
+    pub(super) impacts: super::hall::impacts::Impacts,
     pub tick: u64,
     pub teams: BTreeMap<String, Team>,
     pub actors: BTreeMap<String, Actor>,
@@ -149,6 +151,7 @@ impl World {
         Self {
             tick: season.tick_at(now),
             layout: Default::default(),
+            impacts: Default::default(),
             season,
             teams: Default::default(),
             actors: Default::default(),

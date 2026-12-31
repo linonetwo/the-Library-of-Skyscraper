@@ -37,9 +37,53 @@ fn shared_contact_does_not_make_bridge_transparent() {
     assert!(game.sight("p1").actors.iter().any(|a| a.id == ENEMY));
     assert_eq!(game.fight(&shoot)[GUARD], "cover");
     assert_eq!(game.actors[ENEMY].hp, 100);
+    assert_eq!(game.hall(ROOM, "p1")["events"], serde_json::json!([]));
     walk(&mut game, GUARD, Landing::Bridge);
     assert!(game.fight(&shoot).is_empty());
     assert_eq!(game.actors[ENEMY].hp, 75);
+}
+
+#[test]
+fn tower_owner_receives_the_actual_hit_without_an_actor_source() {
+    let mut game = setup();
+    game.join("witness".into());
+    let site = game.sites.entry(ROOM).or_default();
+    site.owner = Some("p1".into());
+    site.tower = 100;
+    game.fight(&BTreeMap::new());
+    let owner = &game.hall(ROOM, "p1")["events"];
+    assert_eq!(*owner, game.hall(ROOM, "p2")["events"]);
+    assert_eq!(owner[0]["damage"], 20);
+    assert!(owner[0]["source"].is_null());
+    assert_eq!(game.hall(ROOM, "p3")["events"], serde_json::json!([]));
+}
+
+#[test]
+fn volley_is_stable_for_both_sides_and_expires() {
+    let mut game = setup();
+    game.join("witness".into());
+    game.actors.get_mut("p1-scout").unwrap().room_id = ROOM;
+    let attack = Order::Attack(ENEMY.into());
+    game.fight(&BTreeMap::from([
+        (GUARD.into(), attack),
+        ("p1-scout".into(), Order::Attack(ENEMY.into())),
+    ]));
+    let events = &game.hall(ROOM, "p1")["events"];
+    assert_eq!(events.as_array().unwrap().len(), 2);
+    assert_eq!(*events, game.hall(ROOM, "p2")["events"]);
+    assert_eq!(events[0]["damage"], 25);
+    assert_eq!(events[1]["damage"], 15);
+    assert_ne!(events[0]["id"], events[1]["id"]);
+    assert_eq!(game.hall(ROOM, "p3")["events"], serde_json::json!([]));
+    game.actors.get_mut(GUARD).unwrap().room_id = Hex(0, 0);
+    let later = &game.hall(ROOM, "p2")["events"];
+    assert!(later[0]["source"].is_null());
+    assert_eq!(later[1], events[1]);
+    for _ in 0..3 {
+        game.tick += 1;
+        game.fight(&BTreeMap::new());
+    }
+    assert_eq!(game.hall(ROOM, "p2")["events"], serde_json::json!([]));
 }
 
 #[test]
