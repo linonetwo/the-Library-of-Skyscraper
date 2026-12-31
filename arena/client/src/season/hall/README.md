@@ -48,6 +48,24 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
 - 缺少来源、塔击、漏刻只给目标受击；目标离厅即撤掉。旧接口没有 `events`
   时只比较连续可见的 HP。若服务端已过滤事件，不根据他人 HP 补画交锋。
 
+## 墨印
+
+服务端需在同一 `/hall` 提供 `casts`。使用两个不同席位，防守与目标在同厅
+3 米内，让规则提交 `type: "cast", skillId: "ink-strike", actorId, targetId, priority`。
+在双方各自看到的快照中按 `castId` 核对 `started` 和结算，不从规则、能量、
+当前动作或生命推断施法。没有 `casts` 时保持普通战斗，不载入法杖。
+
+- `ink/cues.ts` 消费最近四拍，首进只恢复未到释放拍的蓄力。拒绝无图，
+  打断仅在可见防守员处折笔；释放须有可见目标、历史落点和实际伤害才盖印。
+  隐去来源时不补方向。切换房间和重连不补演旧命中。
+- `ink/staff.ts` 只取既有八方向 `cast` 的前后杖、握持手及逐帧锚点，映射到
+  防守员手掌。`ink/marks.ts` 在人物排序中画杖，方印在同层地板裁剪区内画，
+  梯面按对应坡度单独投影。上层、桥和剖面仍由书厅画布遮挡。
+- `ink/pigment.ts` 共用 `spells/programs.ts` 的 `inkStamp`；WebGL2 按需生成
+  局部纹理，四阶段各最多 16 格，整张 RGBA 约 6.25 MiB。无第二个可见画布，
+  不是 Pixi 三维深度通道。无 WebGL2/上下文丢失时标记 `data-shader-fallback`，
+  用静态轮廓降级；恢复后按当前拍重建。低动效模式保留姿态、折笔和方印。
+
 ## 验收
 
 - 选有我方队员的房间。点击人物跟随，底栏切换队员，位置、状态和生命跟随

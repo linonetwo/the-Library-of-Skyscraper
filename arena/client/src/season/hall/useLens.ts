@@ -20,6 +20,7 @@ import { paint } from "./paint";
 import { advance, sample, type Motion, type Pose } from "./motion";
 import { duration } from "./combat";
 import type { Art } from "./art";
+import { loadStaff, type Staff } from "./ink/staff";
 
 type XY = Omit<Point, "z">;
 type Target = { id: string } | Point;
@@ -42,6 +43,7 @@ export function useLens(
 ) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const motion = useRef<Motion | undefined>(undefined);
+  const [staff, setStaff] = useState<Staff>();
   const display = useRef<{ focus: Point; actors: Pose[] } | undefined>(
     undefined,
   );
@@ -89,10 +91,40 @@ export function useLens(
     );
   }, [v, tickMs, player]);
   useLayoutEffect(() => {
+    if (staff || !motion.current?.casts.some((c) => c.caster)) return;
+    let live = true;
+    loadStaff().then(
+      (rig) => {
+        if (live) setStaff(() => rig);
+      },
+      (error) => console.warn("墨印法杖加载失败", error),
+    );
+    return () => {
+      live = false;
+    };
+  }, [v, staff]);
+  useLayoutEffect(() => {
     if (!art) return;
     const track = motion.current!;
-    let frame: number;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const spell = track.casts.length > 0;
+    const action = Math.max(track.duration, track.hits.length ? duration : 0);
+    const end = track.start + Math.max(action, spell ? tickMs : 0);
+    let frame: number,
+      last = -Infinity;
     const draw = (now: number) => {
+      // The ink alone has at most 16 samples per band. Don't repaint the
+      // whole hall at display frequency for a stationary party.
+      if (
+        spell &&
+        now < end &&
+        now >= track.start + action &&
+        now - last < 1000 / 24
+      ) {
+        frame = requestAnimationFrame(draw);
+        return;
+      }
+      last = now;
       const c = canvas.current?.getContext("2d");
       if (!c || !c.canvas.width || !c.canvas.height) return;
       const actors = sample(track, now);
@@ -110,18 +142,22 @@ export function useLens(
           scale: zoom,
           following: following?.id,
           hits: track.hits,
+          ink: spell
+            ? {
+                staff,
+                reduced,
+                casts: track.casts,
+                time: v.tick + clamp((now - track.start) / tickMs, 0, 1),
+              }
+            : undefined,
           now,
         },
       );
-      if (
-        now <
-        track.start + Math.max(track.duration, track.hits.length ? duration : 0)
-      )
-        frame = requestAnimationFrame(draw);
+      if (now < end) frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [art, v, lens, size, player, tickMs]);
+  }, [art, v, lens, size, player, tickMs, staff]);
 
   const follow = (a?: Actor) =>
     setLens({ target: a ? { id: a.id } : center(v, 0), scale: 1 });

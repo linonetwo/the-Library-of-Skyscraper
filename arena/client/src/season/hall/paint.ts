@@ -1,7 +1,8 @@
 import { columns, rails, section, stairs, walls } from "./architecture";
 import { line, plane, type Art, type Brush } from "./art";
 import { floor } from "./floor";
-import { clamp, project, type HallView, type Point } from "./model";
+import { clamp, project, type Actor, type HallView, type Point } from "./model";
+import { held, seals, type Ink } from "./ink/marks";
 import { actor, furnishing } from "./sprites";
 import { cover } from "./bookcase";
 import { actorDepth, isCover, type Cover } from "./cover";
@@ -15,10 +16,11 @@ export type Camera = {
   following?: string;
   hits: Impact[];
   now: number;
+  ink?: Ink;
 };
 
 export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
-  const { focus, scale, player, following } = camera;
+  const { focus, scale, player, following, ink } = camera;
   const { width, height, clientWidth, clientHeight } = c.canvas;
   const eye = project(focus);
   const active = Math.floor(focus.z / v.storey);
@@ -38,13 +40,27 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
 
   const stair = v.stairs[active];
   const climbing = progress > 0 && !!stair;
+  function person(a: Actor) {
+    const cast = ink && held(ink, art, a, v);
+    cast?.underneath(c);
+    actor(
+      c,
+      art,
+      a,
+      a.owner === player,
+      a.id === following,
+      cast?.reaction ?? reactions.get(a.id),
+    );
+    cast?.above(c);
+  }
   function layer(c: Brush, level: number) {
     const z = level * v.storey;
     section(c, v, level);
-    floor(c, art, v, level);
+    floor(c, art, v, level, ink);
     if (level >= active) walls(c, v, level);
     const up = v.stairs[level];
     if (up) stairs(c, art, up, z, v.storey);
+    if (up && ink) seals(c, v, ink, level, true);
     const covers: Cover[] = [];
     const queue: {
       p: Point;
@@ -73,15 +89,7 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
         queue.push({
           p: a,
           depth: actorDepth(a, covers),
-          run: () =>
-            actor(
-              c,
-              art,
-              a,
-              a.owner === player,
-              a.id === following,
-              reactions.get(a.id),
-            ),
+          run: () => person(a),
           height: 0,
         });
     }
@@ -167,15 +175,7 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
       (a) => a.surface === "stair" && Math.floor(a.z / v.storey) === active,
     );
     party.sort((a, b) => a.x + a.y - b.x - b.y);
-    for (const a of party)
-      actor(
-        c,
-        art,
-        a,
-        a.owner === player,
-        a.id === following,
-        reactions.get(a.id),
-      );
+    for (const a of party) person(a);
     for (const cue of cues) if (party.includes(cue.target)) cue.draw(c);
   }
   c.resetTransform();
