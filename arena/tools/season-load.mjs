@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import { launch } from './season-child.mjs';
 import { check, metrics } from './season-http.mjs';
 
-import { project, observe } from './season-haul.mjs';
+import { project, observe, effectCounts } from './season-haul.mjs';
 
 function options() {
   const { values: v } = parseArgs({ options: {
@@ -44,7 +44,7 @@ function selectSeason({ now, nextOpen, seasons }, count) {
   return season;
 }
 
-function validate(state, season, p, scripted, floor) {
+function validate(state, season, p, scripted, floor, restoring = false) {
   const { player, season: s, script } = state;
   check(s.id === season.id && player.id === p.id, 'identity');
   check(s.tickSeconds === 1 && s.phase !== 'settled' && validTick(s.tick) &&
@@ -59,7 +59,7 @@ function validate(state, season, p, scripted, floor) {
       ? 'scriptTimeout' : 'scriptError');
     p.hash ??= script.sourceHash;
     check(script.sourceHash === p.hash, 'scriptChanged');
-    observe(p, state);
+    observe(p, state, restoring);
   } else {
     check(script === null && player.plan.preset === p.plan.preset && player.plan.target === null, 'plan');
   }
@@ -113,7 +113,7 @@ async function run({ binary, players, scripts, rounds }, signal) {
     async function poll(name, group, requireAdvance = false) {
       report.phase = name;
       await batch(group, p => send(name, 'GET', `${base}/state`, x => {
-        validate(x, season, p, p.scripted, requireAdvance ? p.floor : undefined);
+        validate(x, season, p, p.scripted, requireAdvance ? p.floor : undefined, name === 'restore');
         if (name === 'restore') report.recovered++;
       }, p.token));
       snapshot(name, group);
@@ -131,6 +131,7 @@ async function run({ binary, players, scripts, rounds }, signal) {
     await window('online', seats.filter((_, i) => i % 2), 2);
     await sleep(1000, undefined, { signal: server.signal });
     await poll('reconnect', seats, true);
+    if (scripts) report.scriptEffects = { beforeRestart: effectCounts(scripted) };
 
     report.phase = 'restart';
     const restart = performance.now();
@@ -143,12 +144,9 @@ async function run({ binary, players, scripts, rounds }, signal) {
     await window('postRestart', seats, rounds);
     if (scripts) {
       report.phase = 'scriptEffects';
-      const count = key => scripted.filter(p => p.effects.has(key)).length;
-      report.scriptEffects = {
-        moved: count('moved'), loaded: count('loaded'), materialsGained: count('materialsGained'),
-        active: scripted.filter(p => p.effects.size > 0).length,
-      };
-      check(report.scriptEffects.active === scripts, 'noEffect');
+      report.scriptEffects.afterRestart = effectCounts(scripted);
+      check(report.scriptEffects.beforeRestart.active === scripts &&
+        report.scriptEffects.afterRestart.active === scripts, 'noEffect');
     }
     report.phase = 'shutdown';
     report.ok = true;

@@ -55,12 +55,20 @@ const server = createServer(async (req, res) => {
   if (op === 'state' && mode !== 'stall' && !(restored && mode === 'frozen')) {
     reads.set(n, (reads.get(n) ?? 0) + 1);
   }
+  const round = reads.get(n) ?? 0;
+  const active = mode !== 'idle' && mode !== (restored ? 'stoppedAfter' : 'stoppedBefore');
+  // The restart itself changes the balance and actor position. Only later
+  // samples can prove that the restarted script is doing any work.
+  const delivered = restored ? 5 + (active && round > 1 ? 5 : 0) : 0;
+  const materials = 12 + delivered + (restored && mode === 'skew' ? 1 : 0);
   return reply({
-    season: { ...season, tick: (reads.get(n) ?? 0) + (restored ? 200 : 0) },
-    player: { id: mode === 'wrong' ? 'other' : `p${n}`, home: 'h', score: 0, materials: 1, plan },
+    season: { ...season, tick: round + (restored ? 200 : 0) },
+    player: { id: mode === 'wrong' ? 'other' : `p${n}`, home: 'h', score: 0, materials, plan },
+    report: { delivered },
     rooms: [], standings: [], events: [],
     actors: [
-      { id: 'a', owner: `p${n}`, hp: 100, roomId: 'h', cargo: mode === 'idle' || !reads.has(n) ? 0 : 5 },
+      { id: 'a', owner: `p${n}`, hp: 100, roomId: restored ? 'r' : 'h',
+        cargo: !restored && active && round > 0 ? 5 : 0 },
       { id: 'b', owner: 'other', hp: 100, roomId: reads.has(n) ? 'r' : 'h', cargo: 0 },
     ],
     script: existsSync(record + '.script') ? { sourceHash: 'abc', publishedAtTick: 0, lastError: null } : null,
