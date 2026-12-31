@@ -139,6 +139,25 @@ test("registered phase boundaries are exclusive and reproducible", () => {
   assert.deepEqual(pose(start, 10, true), pose(start, 11.8, true));
 });
 
+test("missing the release poll keeps only an observed, stationary target stamp", () => {
+  const first = advance(before, undefined, 0, 1000);
+  const late = advance(view(13, [release]), first, 2000, 1000);
+  assert.equal(late.casts[0].caster, undefined);
+  assert.equal(late.casts[0].landing, q);
+  assert.equal(late.hits[0].damage, 16);
+  assert.equal(late.hits[0].strikes.length, 0);
+  assert.equal(
+    advance(
+      view(13, [release], [guard, { ...scout, x: 12500 }]),
+      first,
+      2000,
+      1000,
+    ).casts.length,
+    0,
+  );
+  assert.equal(advance(view(14, [release]), first, 3000, 1000).casts.length, 0);
+});
+
 test("refreshing one tick rechecks visibility without rewinding the spell", () => {
   const first = advance(before, undefined, 100, 1000);
   const repeat = advance({ ...before }, first, 777, 1000);

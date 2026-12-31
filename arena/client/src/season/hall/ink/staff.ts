@@ -3,9 +3,9 @@ import {
   type DollFrameAnchors,
 } from "../../../registeredAnchors";
 import type { Brush } from "../art";
+import { facing } from "../../../directions";
 
 const root = "/assets/iso-v070-combat-study/cast/";
-const compass = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"] as const;
 type XY = { x: number; y: number };
 type Frame = { frame: XY & { w: number; h: number }; spriteSourceSize: XY };
 type Descriptor = {
@@ -55,8 +55,7 @@ async function load() {
   // Retarget the original hand/weapon pose to the HD guard's free palm.
   // Both the trimmed pixels and the nib use the *same* untrimmed anchor.
   return (palm: XY, frame: number, dx: number, dy: number) => {
-    const dir =
-      compass[(Math.round((Math.atan2(2 * dy, dx) * 4) / Math.PI) + 8) % 8];
+    const dir = facing({ x: 0, y: 0 }, { x: dx, y: dy });
     const { grip, staffTip } = desc.anchorsByDirection[dir][frame];
     const scale = desc.renderScale;
     const origin = registeredAnchorPoint(palm, [0, 0], grip, scale);

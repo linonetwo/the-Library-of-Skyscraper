@@ -29,7 +29,7 @@ export function seals(
     )
       continue;
     const sampled = pose(cue, ink.time, ink.reduced);
-    if (sampled?.phase !== 2) continue;
+    if (!sampled || (sampled.phase !== 2 && sampled.phase !== 4)) continue;
     const foot = project(p);
     c.save();
     if (slope) {
@@ -49,7 +49,9 @@ export function seals(
       c.clip();
       c.setTransform(ramp);
     } else c.translate(foot.x, foot.y);
-    pigment(c, 3, sampled.age, 124, 62);
+    const age =
+      sampled.phase === 4 ? 0.55 + 0.45 * (sampled.age - 1) : sampled.age;
+    pigment(c, 3, ink.reduced ? 0.35 : age, 124, 62);
     c.restore();
   }
 }
@@ -75,8 +77,8 @@ export function held(ink: Ink, art: Art, a: Pose, view: HallView) {
   const h = 1850 * rise;
   const w = (h * art.guard.width) / art.guard.height;
   const palm = {
-    x: foot.x + facing * (w * 0.35 + (lean * 0.08) / 0.66),
-    y: foot.y - h * 0.42,
+    x: foot.x + facing * (w * 0.415 + (lean * 0.09) / 0.66),
+    y: foot.y - h * 0.43,
   };
   const staff = ink.staff(palm, frame, dx, dy);
   return {
@@ -94,7 +96,8 @@ export function held(ink: Ink, art: Art, a: Pose, view: HallView) {
           y = goal.y - tip.y;
         c.translate(x / 2, y / 2);
         c.rotate(Math.atan2(y, x));
-        pigment(c, 2, age, Math.hypot(x, y) / 2, 42);
+        const length = Math.hypot(x, y);
+        pigment(c, 2, age, length / 2, Math.min(34, length * 0.18));
       }
       c.restore();
     },

@@ -73,6 +73,16 @@ export function selectCasts(
   const result: Cast[] = [];
   for (const cue of latest.values()) {
     const { phase, tick, origin, impact, releaseTick } = cue;
+    // A slow poll can skip the release between windup and recovery. Keep
+    // only the fading footprint of an observed cast, never replay the ray.
+    const late =
+      continuing &&
+      phase === "released" &&
+      before.tick === tick - 1 &&
+      view.tick === tick + 1 &&
+      playing.some(
+        (p) => p.cue.phase === "started" && p.cue.castId === cue.castId,
+      );
     if (phase === "started") {
       if (view.tick >= releaseTick) continue;
     } else {
@@ -81,6 +91,7 @@ export function selectCasts(
       const recovery = phase === "released" && view.tick === tick + 1;
       if (tick !== view.tick && !recovery) continue;
       if (
+        !late &&
         (recovery || tick <= before.tick) &&
         !playing.some((c) => c.cue.id === cue.id)
       )
@@ -90,6 +101,7 @@ export function selectCasts(
     const source = cue.source ? actors.get(cue.source) : undefined;
     const target = cue.target ? actors.get(cue.target) : undefined;
     const caster =
+      !late &&
       source?.role === "guard" &&
       valid(origin, view) &&
       source.x === origin.x &&
@@ -99,9 +111,13 @@ export function selectCasts(
         : undefined;
     const landing =
       phase === "released" &&
-      tick === view.tick &&
       target &&
       valid(impact, view) &&
+      (tick === view.tick ||
+        (late &&
+          target.x === impact.x &&
+          target.y === impact.y &&
+          target.z === impact.z)) &&
       Math.floor(impact.z / view.storey) ===
         Math.floor(target.z / view.storey) &&
       Number.isSafeInteger(cue.damage) &&

@@ -110,7 +110,16 @@ export function combatFrame(
         c.save();
         c.translate(origin.x, origin.y - 84);
         burst(c, t * 2.3);
-        c.translate(16, -85 - 46 * Math.sqrt(t));
+        // A second participant near the upper edge may have no headroom.
+        // Keep the number alongside their head, never pin offscreen hits.
+        const m = c.getTransform();
+        const room = m.f / m.d;
+        if (room < 117 && room > 0)
+          c.translate(
+            m.e < c.canvas.width / 2 ? 58 : -58,
+            Math.max(26 - room, -53 - 20 * Math.sqrt(t)),
+          );
+        else c.translate(16, -85 - 46 * Math.sqrt(t));
         c.globalAlpha = clamp((1 - t) * 4, 0, 1);
         c.lineJoin = "round";
         c.textAlign = "center";
