@@ -8,7 +8,7 @@ import { compileRule } from '../src/compile.mjs';
 const main = `import type { RuleContext, RuleDecisionResult } from '@skyscraper/arena-script-sdk';
 export function decide(ctx: RuleContext): RuleDecisionResult {
   const b = ctx.world.blink;
-  if (!b?.known || b.readyTick > ctx.tick || !b.landings.length) return { intents: [] };
+  if (!b?.known || ctx.tick + 1 < b.readyTick || !b.landings.length) return { intents: [] };
   return { intents: [
     { type: 'gather', actorId: 'gatherer', priority: 1 },
     { type: 'cast', actorId: b.actorId, skillId: 'blink', targetId: b.landings[0].id, priority: 2 },
@@ -25,6 +25,18 @@ const project = skill => skill ? {
   'skills/blink.ts': skill,
 } : { 'main.ts': main };
 
+test('legacy ink cost tables and standalone blink intents share RuleDecisionResult', async () => {
+  const { diagnostics } = await compileRule({ files: { 'main.ts': `
+import type { CastIntentDraft, BlinkIntentDraft, RuleDecisionResult } from '@skyscraper/arena-script-sdk';
+const costs: Record<CastIntentDraft['skillId'], number> = { 'ink-strike': 1 };
+export function decide(): RuleDecisionResult {
+  const ink: CastIntentDraft = { type: 'cast', skillId: 'ink-strike', actorId: 'a', targetId: 'enemy', priority: costs['ink-strike'] };
+  const blink: BlinkIntentDraft = { type: 'cast', skillId: 'blink', actorId: 'b', targetId: 'hall-step:21', priority: 1 };
+  return { intents: [ink, blink] };
+}` } });
+  assert.deepEqual(diagnostics, []);
+});
+
 test('blink authoring uses landing ids and distinct, opaque products', async () => {
   const result = await compileRule({ files: project(custom) });
   assert.deepEqual(result.diagnostics, []);
@@ -40,7 +52,7 @@ test('blink authoring uses landing ids and distinct, opaque products', async () 
 test('V8 selects official or published blink independently of ink in the same decision',
   { skip: !process.env.ARENA_SCRIPT_RUNNER }, async () => {
     const context = { tick: 17, world: { blink: {
-      actorId: 'guard', known: true, readyTick: 17,
+      actorId: 'guard', known: true, readyTick: 18,
       landings: [{ id: 'hall-step:21', x: 300, y: 400, z: 1200 }],
     } } };
     const officialHash = async id => createHash('sha256')

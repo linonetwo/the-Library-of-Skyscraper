@@ -146,7 +146,9 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
 ## 短赛步法：选择落点与托管咏唱
 
 在提供 `world.blink` 的场景中，从本人候选中选点。`x/y/z` 是毫米坐标，
-仅用于观察；意图只传原始 `id`。以下示例选第一个候选，实际可否施法及落点由权威端复核。
+仅用于观察；意图只传原始 `id`。`BlinkIntentDraft` 和训练墨印的 `CastIntentDraft`
+都能放进 `RuleDecisionResult`。本拍决策在下一拍执行，因此用 `ctx.tick + 1` 判断
+是否到达 `readyTick`。以下示例选第一个候选，实际可否施法及落点由权威端复核。
 
 ```ts
 import type { RuleContext, RuleDecisionResult, ChantInput, BlinkChantApi } from '@skyscraper/arena-script-sdk';
@@ -154,7 +156,7 @@ import type { RuleContext, RuleDecisionResult, ChantInput, BlinkChantApi } from 
 export function decide(ctx: RuleContext): RuleDecisionResult {
   const b = ctx.world.blink;
   const point = b?.landings[0];
-  if (!b?.known || !point || ctx.tick < b.readyTick) return { intents: [] };
+  if (!b?.known || !point || ctx.tick + 1 < b.readyTick) return { intents: [] };
   return { intents: [
     { type: 'cast', actorId: b.actorId, skillId: 'blink', targetId: point.id, priority: 1 },
   ] };
