@@ -9,6 +9,14 @@ const {outputFiles} = await build({
 });
 const {compareOrders} = await import(`data:text/javascript,${encodeURIComponent(outputFiles[0].text)}`);
 
+test("the three hall destinations are distinct from strategic room IDs", () => {
+  const seat = target => ({orders: {guard: {type:"climb", target}}});
+  const [comparison] = compareOrders({active:seat("bridge"), draft:seat("upper")});
+  assert.equal(comparison.online, "厅内移动 二层中桥");
+  assert.equal(comparison.candidate, "厅内移动 三层回廊");
+  assert.equal(comparison.changed, true);
+});
+
 test("match by actor, comparing movement targets and study technology", () => {
   const active = {orders:{
     guard:{type:"move",target:"pcg:4:1"},
