@@ -1,0 +1,64 @@
+.sp-actions,
+.sp-orders {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.sp-actions button {
+  border: var(--rim);
+}
+.sp-orders {
+  gap: 0;
+  grid-template-columns: 3.7em repeat(2, minmax(0, 1fr));
+  align-items: center;
+}
+.sp-orders > div {
+  display: contents;
+}
+.sp-orders > *,
+.sp-orders > div > span {
+  padding: 8px 4px;
+}
+.sp-orders > div > span {
+  border-top: var(--rim);
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.sp-orders .changed > :last-child {
+  background: #edd49a12;
+}
+.sp-orders small {
+  font-size: 12px;
+}
+
+/* In short landscape viewports the two rows of map controls leave no room
+   for the editor. Keep the close control and use the whole stage until exit. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .sc:has(.sc-sheet.code) :is(header, footer, .sc-squad, .sc-tools) {
+    display: none;
+  }
+  .sc .sc-sheet.code {
+    grid-area: 1 / 1 / -1 / -1;
+    place-self: center;
+    margin: 0;
+    padding: 6px 14px;
+    gap: 4px;
+    max-height: 100%;
+    width: min(720px, 100%);
+  }
+  .sc-sheet.code:has(textarea) {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .sc-sheet.code:has(textarea) > :not(textarea) {
+    flex-shrink: 0;
+  }
+  .sc-sheet.code textarea {
+    flex: 1 1 auto;
+    min-height: 85px;
+  }
+}

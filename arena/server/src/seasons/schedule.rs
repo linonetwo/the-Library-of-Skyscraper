@@ -27,6 +27,8 @@ pub struct Season {
     pub capacity: usize,
     #[serde(default)]
     pub control: Control,
+    #[serde(default)]
+    pub minimum_teams: usize,
     // Missing in already-running seasons. Never retrofit new scoring rules.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) objective_rules: Option<super::objectives::Rules>,
@@ -39,6 +41,7 @@ pub struct Schedule {
     duration: u64,
     tick_seconds: u64,
     capacity: usize,
+    minimum_teams: usize,
 }
 
 impl Schedule {
@@ -67,6 +70,11 @@ impl Schedule {
             duration,
             tick_seconds,
             capacity,
+            minimum_teams: if name == "short" {
+                4.min(capacity.saturating_sub(1))
+            } else {
+                0
+            },
         })
     }
 
@@ -79,8 +87,14 @@ impl Schedule {
             tick_seconds: self.tick_seconds,
             capacity: self.capacity,
             control: Control::Guarded,
+            minimum_teams: self.minimum_teams,
             objective_rules: Some(*super::objectives::DEFAULTS),
         }
+    }
+
+    pub fn with_minimum(mut self, count: usize) -> Self {
+        self.minimum_teams = count.min(self.capacity);
+        self
     }
 }
 

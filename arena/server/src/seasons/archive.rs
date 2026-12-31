@@ -8,8 +8,11 @@ use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
     fs::{self, File},
-    io::{self, Write},
+    io::{self, ErrorKind, Write},
 };
+
+#[cfg(test)]
+mod tests;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -63,6 +66,29 @@ pub struct Results {
 }
 
 impl Results {
+    fn validate(&self, id: &str) -> io::Result<()> {
+        let players = self.season["players"].as_u64();
+        let bots = self.season["bots"].as_u64().unwrap_or(0);
+        if self.season["id"] != id
+            || self.season["phase"] != "settled"
+            || players.and_then(|n| n.checked_sub(bots)) != Some(self.cards.len() as u64)
+            || self.standings.as_array().map(|s| s.len() as u64) != players
+            || self.cards.values().any(|c| {
+                !c["playerId"].is_string()
+                    || !c["score"].is_u64()
+                    || !c["rank"].is_u64()
+                    || !c["breakdown"].is_object()
+                    || !c["closedPhases"].is_array()
+            })
+        {
+            return Err(io::Error::new(
+                ErrorKind::InvalidData,
+                "invalid season results",
+            ));
+        }
+        Ok(())
+    }
+
     pub fn personal(mut self, ticket: &str) -> Option<Value> {
         let mut card = self.cards.remove(ticket)?;
         card["season"] = self.season;
@@ -112,9 +138,13 @@ impl Disk {
         if world.phase() != Phase::Settled || self.sealed(id) {
             return Ok(());
         }
+        self.write_results(id, &world.results())
+    }
+
+    fn write_results(&self, id: &str, results: &Results) -> io::Result<()> {
         let pending = self.root.join(format!("{id}.result-pending"));
         let mut file = File::create(&pending)?;
-        file.write_all(&serde_json::to_vec(&world.results())?)?;
+        file.write_all(&serde_json::to_vec(results)?)?;
         file.sync_all()?;
         fs::rename(pending, self.root.join(format!("{id}.results")))?;
         #[cfg(unix)]
@@ -122,10 +152,62 @@ impl Disk {
         Ok(())
     }
 
+    fn read_results(&self, id: &str) -> io::Result<Results> {
+        let bytes = fs::read(self.root.join(format!("{id}.results")))?;
+        let results: Results = serde_json::from_slice(&bytes)
+            .map_err(|e| io::Error::new(ErrorKind::InvalidData, e))?;
+        results.validate(id)?;
+        Ok(results)
+    }
+
     pub fn results(&self, id: &str) -> io::Result<Results> {
-        Ok(serde_json::from_slice(&fs::read(
-            self.root.join(format!("{id}.results")),
-        )?)?)
+        // Do not scan historical worlds at startup. Only a damaged archive
+        // takes the repair lock, on a blocking reader, never the turn writer.
+        match self.read_results(id) {
+            Err(e) if e.kind() == ErrorKind::InvalidData => {}
+            result => return result,
+        }
+        let _repair = self
+            .repair
+            .lock()
+            .map_err(|_| io::Error::other("archive repair"))?;
+        match self.read_results(id) {
+            Err(e) if e.kind() == ErrorKind::InvalidData => {}
+            result => return result,
+        }
+        // A report read must never replay or truncate a journal. Only a
+        // complete final checkpoint of this exact season is authoritative.
+        let world = self.snapshot(id).map_err(io::Error::other)?.world;
+        let season = &world.season;
+        let final_tick = season
+            .ends_at
+            .checked_sub(season.opens_at)
+            .and_then(|duration| duration.checked_div(season.tick_seconds));
+        if world.tick == 0
+            || final_tick != Some(world.tick)
+            || world.tickets.len() > world.teams.len()
+            || world
+                .tickets
+                .values()
+                .any(|owner| !world.teams.contains_key(owner))
+            || world.teams.iter().any(|(id, team)| team.player.id != *id)
+        {
+            return Err(io::Error::new(
+                ErrorKind::InvalidData,
+                "not a final checkpoint",
+            ));
+        }
+        let results = world.results();
+        results.validate(id)?;
+        let backup = self
+            .root
+            .join(format!("{id}.results.corrupt-{}", uuid::Uuid::new_v4()));
+        fs::hard_link(self.root.join(format!("{id}.results")), &backup)?;
+        if let Err(e) = self.write_results(id, &results) {
+            let _ = fs::remove_file(backup);
+            return Err(e);
+        }
+        Ok(results)
     }
 }
 

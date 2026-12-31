@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 #[derive(Clone, Serialize)]
 pub struct Standing<'a> {
     pub(super) id: &'a str,
+    bot: bool,
     score: u32,
     pub(super) rank: usize,
 }
@@ -16,6 +17,7 @@ impl World {
         summary["phase"] = json!(self.phase());
         summary["tick"] = json!(self.tick);
         summary["players"] = json!(self.teams.len());
+        summary["bots"] = json!(self.teams.len() - self.tickets.len());
         summary
     }
 
@@ -25,6 +27,7 @@ impl World {
             .values()
             .map(|t| Standing {
                 id: t.player.id.as_str(),
+                bot: t.player.id.starts_with("bot-"),
                 score: t.player.score,
                 rank: 0,
             })
