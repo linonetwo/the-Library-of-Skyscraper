@@ -49,6 +49,7 @@ export function useLens(
   tickMs: number,
   art?: Art,
   shelf?: ShelfInfo,
+  season?: string,
 ) {
   const rack = shelf?.rack;
   const previous = useRef<ShelfInfo | undefined>(undefined);
@@ -101,8 +102,9 @@ export function useLens(
       performance.now(),
       tickMs,
       player,
+      season,
     );
-  }, [v, tickMs, player]);
+  }, [v, tickMs, player, season]);
   useLayoutEffect(() => {
     const track = motion.current;
     if (
@@ -110,7 +112,8 @@ export function useLens(
       !track ||
       (!track.casts.some((c) => c.caster) &&
         !track.folds.length &&
-        !track.weave.casts.length)
+        !track.weave.casts.length &&
+        !track.bolts.some((b) => b.seq <= 1))
     )
       return;
     let live = true;
@@ -141,6 +144,7 @@ export function useLens(
     const spell =
       track.casts.length > 0 ||
       track.folds.length > 0 ||
+      track.bolts.length > 0 ||
       weave.casts.length > 0;
     const movingNet =
       !reduced &&
@@ -198,6 +202,7 @@ export function useLens(
             spell || weave.fields.length
               ? {
                   weave,
+                  bolts: track.bolts,
                   staff,
                   reduced,
                   casts: track.casts,
@@ -212,7 +217,7 @@ export function useLens(
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [art, v, lens, size, player, tickMs, staff, shelf]);
+  }, [art, v, lens, size, player, season, tickMs, staff, shelf]);
 
   const follow = (a?: Actor) =>
     setLens({ target: a ? { id: a.id } : center(v, 0), scale: 1 });

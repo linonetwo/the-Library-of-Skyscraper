@@ -82,6 +82,17 @@ export function impacts(
   // Aggregate once per target. A net HP change is a fallback, never another hit.
   for (const a of actors.values()) {
     if (!same(a) || byTarget.has(a.id)) continue;
+    // The delayed flight owns its impact, even with no legacy events list.
+    if (
+      view.casts?.some(
+        (c) =>
+          c.skillId === "folio-bolt" &&
+          c.phase === "hit" &&
+          c.tick === view.tick &&
+          c.target === a.id,
+      )
+    )
+      continue;
     // An empty, filtered history is not a legacy server. In particular,
     // never recreate a third party's private exchange by differencing HP.
     if (view.events !== undefined && a.owner !== player) continue;

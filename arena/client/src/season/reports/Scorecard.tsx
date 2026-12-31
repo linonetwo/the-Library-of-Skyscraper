@@ -1,5 +1,6 @@
 import { RefreshCw } from "lucide-react";
 import { ScriptHistory } from "./ScriptHistory";
+import { english } from "../language";
 import { phases, RequestError, type Seat, type State } from "../api";
 import { useSeasonRead } from "../useSeasonRead";
 import { phaseScores, ruleName, type Report } from "./score";
@@ -16,10 +17,20 @@ export function Stats({
 }) {
   return (
     <p className="sr-stats">
-      <span>交付量 {stats.delivered}</span>
-      <span>占领 {stats.captures}</span>
-      <span>击倒 {stats.defeats}</span>
-      {showControl && <span>控制得分 {stats.controlScore}</span>}
+      <span>
+        {english ? "Delivered" : "交付量"} {stats.delivered}
+      </span>
+      <span>
+        {english ? "Captured" : "占领"} {stats.captures}
+      </span>
+      <span>
+        {english ? "KOs" : "击倒"} {stats.defeats}
+      </span>
+      {showControl && (
+        <span>
+          {english ? "Control" : "控制得分"} {stats.controlScore}
+        </span>
+      )}
     </p>
   );
 }
