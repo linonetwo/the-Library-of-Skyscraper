@@ -67,7 +67,7 @@ export type Room = {
   tower: number;
 };
 export type Plan = { preset: keyof typeof presets; target: string | null };
-export type Project = { entry: string; files: Record<string, string> };
+export type Project = { entry?: string; files: Record<string, string> };
 export type State = {
   season: Season;
   player: {

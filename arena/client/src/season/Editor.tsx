@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { endpoint, request, type Project, type Seat, type State } from "./api";
 import { example } from "./example";
+import { editorProject } from "./project";
 
 export function Editor({
   seat,
@@ -13,7 +14,7 @@ export function Editor({
   disabled: boolean;
   publish: (data: Project) => Promise<boolean>;
 }) {
-  const [project, setProject] = useState<Project>();
+  const [project, setProject] = useState<Required<Project>>();
   const [source, setSource] = useState("");
   const [error, setError] = useState("");
   const key = `arena.season.draft:${seat.seasonId}:${seat.playerId}`;
@@ -22,10 +23,7 @@ export function Editor({
     request<Project | null>(endpoint(seat.seasonId) + "/scripts", seat)
       .then((data) => {
         if (!active) return;
-        const current = data ?? {
-          entry: "main.ts",
-          files: { "main.ts": example },
-        };
+        const current = editorProject(data);
         setSource(localStorage.getItem(key) ?? current.files[current.entry]);
         setProject(current);
       })
