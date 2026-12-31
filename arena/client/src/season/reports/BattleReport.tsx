@@ -1,12 +1,21 @@
-import { useState } from "react";
 import { coordinates, type Seat, type State } from "../api";
 import { Scorecard, Stats } from "./Scorecard";
 import { Timeline } from "./Timeline";
 import "./reports.css";
 
 const tabs = ["事件", "阶段分项", "决策轨迹"] as const;
-export function BattleReport({ seat, state }: { seat: Seat; state: State }) {
-  const [tab, setTab] = useState<(typeof tabs)[number]>("事件");
+export type ReportTab = (typeof tabs)[number];
+export function BattleReport({
+  seat,
+  state,
+  tab,
+  setTab,
+}: {
+  seat: Seat;
+  state: State;
+  tab: ReportTab;
+  setTab: (next: ReportTab) => void;
+}) {
   return (
     <>
       <div className="sc-row sr-tabs">
@@ -32,7 +41,13 @@ export function BattleReport({ seat, state }: { seat: Seat; state: State }) {
             : "暂无战报"}
         </>
       )}
-      {tab === "阶段分项" && <Scorecard seat={seat} />}
+      {tab === "阶段分项" && (
+        <Scorecard
+          seat={seat}
+          live={state}
+          key={state.objectives?.map((o) => o.state).join("/")}
+        />
+      )}
       {tab === "决策轨迹" && <Timeline seat={seat} actors={state.actors} />}
     </>
   );

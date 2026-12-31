@@ -1,4 +1,5 @@
 import { presets, type Plan, type Season, type State } from "../api";
+import type { Ledger } from "./ledger";
 
 type Rule =
   Pick<Plan, "preset"> | { sourceHash: string; publishedAtTick: number };
@@ -13,7 +14,14 @@ export type Report = Totals & {
   season: Season;
   playerId: string;
   rank: number;
-  breakdown: { deliveries: number; control: number; combat: number };
+  breakdown: {
+    deliveries: number;
+    control: number;
+    combat: number;
+    objective?: number;
+  };
+  objectives?: State["objectives"];
+  scoreLedger?: Ledger;
   closedPhases: Split[];
 };
 export function ruleName(rule: Rule) {
@@ -35,8 +43,11 @@ export function phaseScores(card: Report) {
       order.indexOf(previous.phase) + 1 === order.indexOf(row.phase);
     const base = contiguous ? previous : undefined;
     const { report } = row;
+    const points =
+      row.phase !== "settled" && card.scoreLedger?.byPhase[row.phase];
     return {
       ...row,
+      points,
       cumulative: !base && row.phase !== "opening",
       score: row.score - (base?.score ?? 0),
       report: {

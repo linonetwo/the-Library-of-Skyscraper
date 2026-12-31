@@ -19,7 +19,7 @@
 |`ARENA_SEASON_EDGE_KEY`|网关和服务端|验证网关签名；两端同步轮换|
 |`ARENA_SEASON_SEAT_KEY`|仅服务端|按场次和账户恢复同一票据；跨重启保持稳定，单独备份|
 
-只配一个、相同、全零或编码不正确会启动失败。首次启用时在 `seasons/<profile>/seat-key.sha256` 写席位密钥的指纹。连同存档一起备份该文件；此后误换席位密钥或撤掉配置会拒绝启动。不同部署不要共用密钥。建议正式赛使用单独的数据目录；旧匿名席位不能通过声明账号认领。客户端退出登录应清理所存 Bearer；本实现不撤销已发票据，登出网关也不会使旧 Bearer 自动失效。
+只配一个、相同、全零或编码不正确会启动失败。首次启用时在赛季存档目录写入席位密钥指纹 `seat-key.sha256`。默认分片的目录为 `seasons/<profile>/`，非零分片为 `seasons/<profile>-<shard>/`。连同对应分片的存档一起备份该文件；此后误换席位密钥或撤掉配置会拒绝启动。不同部署不要共用密钥。建议正式赛使用单独的数据目录；旧匿名席位不能通过声明账号认领。客户端退出登录应清理所存 Bearer；本实现不撤销已发票据，登出网关也不会使旧 Bearer 自动失效。
 
 网关负责认证、检查请求来源和 CSRF、防止跨站读取、限流、屏蔽直连后端，并通过私网受保护链路（例如 mTLS）转发。**先删除外部传入的全部同名头（包括重复值），再用可信会话生成下列三个头**。不要透传查询串中的账号、昵称、`X-Forwarded-User` 或未校验的客户端头。网关不缓存响应，也不记录或回显这三个头。签名在有效期内可重复使用，不能暴露给浏览器。边缘与服务端各自做授权检查，参见 [OWASP 网关边界说明](https://cheatsheetseries.owasp.org/cheatsheets/Microservices_Security_Cheat_Sheet.html#edge-level-authorization)。
 
@@ -43,4 +43,4 @@ function joinHeaders(seasonId, subject, edgeKey, seconds = Math.floor(Date.now()
 
 账户标识区分大小写，须稳定、不可重新分配、在该部署内唯一（多身份源请带发行方命名空间）。时间为正整数 Unix 秒，双方时钟偏差最多 30 秒。签名绑定方法和规范路径，无查询串、无结尾换行。互通测试：`seasonId=test-120`、`subject=issuer:user-7`、`seconds=150`、测试密钥为 32 个值为 `1` 的字节，签名为 `FM0B_IY2y6nnYwqUrRMcyQf-hXbFSlzcgOamQocizJY`。
 
-恢复使用独立的 HMAC-SHA256 密钥和域，现有 `tickets` 只保存 Bearer 摘要 → 玩家 ID；不新增账户表或存档格式。写锁内查摘要，未命中才走原准入与 `Join` 日志。幂等范围与原战区相同：每个赛制目录一个权威写进程，不是跨独立副本的一致性协议。
+恢复使用独立的 HMAC-SHA256 密钥和域，现有 `tickets` 只保存 Bearer 摘要 → 玩家 ID；不新增账户表或存档格式。验签后在读锁内查摘要，命中直接返回；未命中时在写锁内再次查重，再走原准入与 `Join` 日志。每个赛制分片目录只允许一个权威写进程，幂等范围不跨独立副本。

@@ -76,7 +76,36 @@ export function floor(c: Brush, art: Art, v: HallView, level: number) {
   c.fillStyle = art.stone(theme === "energy" ? "sandstone" : "limestone");
   c.fillRect(0, 0, width, depth);
   c.fillStyle = art.stone("timber");
-  for (const y of [0, well.y[1]]) c.fillRect(0, y, width, well.y[0]);
+  c.fillRect(0, 0, width, well.y[0]);
+  c.fillRect(0, well.y[1], width, depth - well.y[1]);
+  // Border the actual timber aisles and the stair aprons, rather than
+  // repeating high-contrast checkerboard squares through the entire room.
+  for (const [edge, side] of [
+    [well.y[0], -1],
+    [well.y[1], 1],
+  ]) {
+    for (const d of [160, 270])
+      line(c, brass, 23, 0, edge + d * side, width, edge + d * side);
+  }
+  for (const [index, s] of v.stairs.entries()) {
+    if (level !== index && level !== index + 1) continue;
+    c.lineWidth = 150;
+    c.strokeStyle = "#3d3430";
+    c.strokeRect(
+      s.x[0] - 80,
+      s.y[0] - 80,
+      s.x[1] - s.x[0] + 160,
+      s.y[1] - s.y[0] + 160,
+    );
+    c.lineWidth = 25;
+    c.strokeStyle = brass;
+    c.strokeRect(
+      s.x[0] - 90,
+      s.y[0] - 90,
+      s.x[1] - s.x[0] + 180,
+      s.y[1] - s.y[0] + 180,
+    );
+  }
   function trim(inset: number, color: string, size: number) {
     c.strokeStyle = color;
     c.lineWidth = size;
@@ -104,6 +133,13 @@ export function floor(c: Brush, art: Art, v: HallView, level: number) {
     for (const y of [start + 70, start + 200, end - 70, end - 200]) {
       line(c, brass, 26, 0, y, length, y);
     }
+    for (let x = 1000; x < length; x += 2000) {
+      for (const y of [start + 135, end - 135]) {
+        path(c, x - 100, y, x, y - 89, x + 100, y, x, y + 89);
+        c.fillStyle = "#f9cf87";
+        c.fill();
+      }
+    }
   };
   if (!level) {
     c.save();
@@ -118,7 +154,7 @@ export function floor(c: Brush, art: Art, v: HallView, level: number) {
     compass(c, art);
     c.restore();
   }
-  c.fillStyle = "#1313294d";
+  c.fillStyle = "#13132940";
   c.fillRect(0, 0, width, depth);
   glow(c, width / 2, depth / 2, 10800, 10800, "#ffedbe4a");
   for (const f of v.furniture) {

@@ -74,10 +74,9 @@ impl Hub {
         schedule: Schedule,
         shutdown: watch::Receiver<bool>,
     ) -> io::Result<Self> {
-        let root = directory.join("seasons").join(schedule.name);
-        let disk = Disk::open(root.clone())?;
+        let disk = Disk::open(directory.join("seasons").join(schedule.namespace()))?;
         let hub = Self {
-            identity: Identity::open(&root)?,
+            identity: Identity::open(&disk.root)?,
             layout: Arc::new(super::hall::Layout::configured()?),
             tables: Default::default(),
             disk: Arc::new(disk),
@@ -92,7 +91,7 @@ impl Hub {
             if schedule.past_retention(&id, time) && hub.disk.sealed(&id) {
                 continue;
             }
-            let game = match hub.disk.load(&id) {
+            let mut game = match hub.disk.load(&id) {
                 Ok(game) => game,
                 Err(e) if schedule.past_retention(&id, time) => {
                     eprintln!("season {id}: archived checkpoint requires repair: {e}");
@@ -100,6 +99,9 @@ impl Hub {
                 }
                 Err(e) => return Err(e),
             };
+            if game.world.teams.is_empty() {
+                game.world.tick = game.world.season.tick_at(time);
+            }
             hub.disk.seal(&game.world)?;
             if game.world.phase() != Phase::Settled
                 || time < game.world.season.ends_at + schedule.interval
@@ -107,28 +109,43 @@ impl Hub {
                 hub.register(game).await;
             }
         }
-        hub.rotate(time).await;
+        hub.rotate(time).await?;
         let calendar = hub.clone();
         tokio::spawn(async move {
             let mut shutdown = calendar.shutdown.clone();
+            let mut next = calendar.schedule.current(time).opens_at + calendar.schedule.interval;
             loop {
-                let time = now();
-                let next = calendar.schedule.current(time).opens_at + calendar.schedule.interval;
                 tokio::select! {
                     _=shutdown.changed()=>break,
-                    _=tokio::time::sleep(Duration::from_secs(next-time))=>calendar.rotate(now()).await,
+                    _=tokio::time::sleep(Duration::from_secs(next.saturating_sub(now())))=>{},
                 }
+                let time = now();
+                next = match calendar.rotate(time).await {
+                    Ok(()) => calendar.schedule.current(time).opens_at + calendar.schedule.interval,
+                    Err(e) => {
+                        eprintln!("season opening: {e}");
+                        time + 5
+                    }
+                };
             }
         });
         Ok(hub)
     }
 
-    async fn rotate(&self, time: u64) {
+    async fn rotate(&self, time: u64) -> io::Result<()> {
         let season = self.schedule.current(time);
         if !self.tables.read().await.contains_key(&season.id) {
             let mut world = World::new(season, time);
             world.layout = (*self.layout).clone();
-            self.register(Game::from_world(world)).await;
+            // An invitation may outlive the process, even before the first seat.
+            let disk = self.disk.clone();
+            let game = tokio::task::spawn_blocking(move || {
+                let game = Game::from_world(world);
+                disk.save(&game)?;
+                Ok::<_, io::Error>(game)
+            })
+            .await??;
+            self.register(game).await;
         }
         self.tables.write().await.retain(|_, table| {
             let Ok(game) = table.game.try_read() else {
@@ -137,6 +154,7 @@ impl Hub {
             time < game.world.season.ends_at + self.schedule.interval
                 || !table.can_retire(&game.world)
         });
+        Ok(())
     }
 
     async fn register(&self, game: Game) {

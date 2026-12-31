@@ -17,15 +17,52 @@ use std::{
 const ACCOUNT: &str = "test-issuer:private-subject-17";
 
 fn edge(dir: &Path, signing: u8) -> Server {
+    shard_edge(dir, signing, "0", 2)
+}
+
+fn shard_edge(dir: &Path, signing: u8, shard: &str, seat: u8) -> Server {
     Server::with_env(
         dir,
         &[
             ("ARENA_SEASON_PROFILE", "test"),
+            ("ARENA_SEASON_SHARD", shard),
             ("ARENA_SEASON_CAPACITY", "2"),
             ("ARENA_SEASON_EDGE_KEY", &B64.encode([signing; 32])),
-            ("ARENA_SEASON_SEAT_KEY", &B64.encode([2; 32])),
+            ("ARENA_SEASON_SEAT_KEY", &B64.encode([seat; 32])),
         ],
     )
+}
+
+#[test]
+fn seat_fingerprints_follow_the_shard_checkpoint_directory() {
+    let dir = std::env::temp_dir().join(format!("arena-shard-edge-{}", uuid::Uuid::new_v4()));
+    let default = edge(&dir, 1);
+    let (status, other) = signed_join(&default, &current(&default), 1, ACCOUNT);
+    assert_eq!(status, 200);
+    default.stop();
+
+    let server = shard_edge(&dir, 1, "7", 3);
+    let season = current(&server);
+    assert!(season.starts_with("test-7-"));
+    let (status, seat) = signed_join(&server, &season, 1, ACCOUNT);
+    assert_eq!(status, 200);
+    assert!(seat["token"] != other["token"]);
+    server.crash();
+
+    let server = shard_edge(&dir, 4, "7", 3);
+    let (status, recovered) = signed_join(&server, &season, 4, ACCOUNT);
+    assert_eq!(status, 200);
+    assert!(recovered == seat);
+    server.stop();
+    for namespace in ["test", "test-7"] {
+        assert!(
+            dir.join("seasons")
+                .join(namespace)
+                .join("seat-key.sha256")
+                .is_file()
+        );
+    }
+    fs::remove_dir_all(dir).unwrap();
 }
 
 fn current(server: &Server) -> String {
