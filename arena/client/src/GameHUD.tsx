@@ -153,6 +153,7 @@ export default function GameHUD() {
       </header>
       {menu && (
         <nav className="game-menu" aria-label="游戏菜单">
+          <a href="/?view=season">持续多人赛季</a>
           {(["rules", "journal"] as const).map((view, i) => (
             <button
               key={view}

@@ -1,10 +1,13 @@
 use super::{
+    economy::{Economy, Tech},
     hex::Hex,
     schedule::{Phase, Season},
+    timeline::Timeline,
 };
 use serde::{Deserialize, Serialize};
 use skyscraper_arena_server::PublishedScript;
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -19,6 +22,8 @@ pub enum Preset {
 pub struct Plan {
     pub preset: Preset,
     pub target: Option<Hex>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub study: Option<Tech>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -57,6 +62,10 @@ pub struct Report {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Team {
     pub player: Player,
+    #[serde(default)]
+    pub(super) timeline: Timeline,
+    #[serde(default)]
+    pub economy: Economy,
     pub actors: [String; 3],
     pub events: VecDeque<Event>,
     pub program: Option<Program>,
@@ -65,9 +74,20 @@ pub struct Team {
     pub(super) ledger: super::score::Ledger,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub splits: Vec<super::archive::Split>,
+    // Only protects in-flight compiles. No request survives a restart.
+    #[serde(skip)]
+    publication: AtomicU64,
 }
 
 impl Team {
+    pub fn next_publication(&self) -> u64 {
+        self.publication.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    pub fn is_current(&self, revision: u64) -> bool {
+        self.publication.load(Ordering::Relaxed) == revision
+    }
+
     pub fn record(&mut self, tick: u64, kind: &str, message: impl Into<String>) {
         if self.events.len() >= 40 {
             self.events.pop_front();
@@ -161,6 +181,8 @@ impl World {
             },
         );
         let mut team = Team {
+            timeline: Timeline::new(self.tick),
+            economy: Economy::default(),
             player: Player {
                 id: id.clone(),
                 home,
@@ -174,6 +196,7 @@ impl World {
             report: Report::default(),
             ledger: super::score::Ledger::new(self.tick),
             splits: Vec::new(),
+            publication: AtomicU64::new(0),
         };
         team.record(
             self.tick,

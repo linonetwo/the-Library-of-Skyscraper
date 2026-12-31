@@ -71,6 +71,14 @@ pub enum ScriptAction {
         edge_id: String,
     },
     Gather,
+    ScanShelf {
+        #[serde(rename = "shelfId")]
+        shelf_id: String,
+    },
+    IdentifyShelf {
+        #[serde(rename = "shelfId")]
+        shelf_id: String,
+    },
     Deliver,
     Attack {
         #[serde(default, rename = "targetId", skip_serializing_if = "Option::is_none")]
@@ -123,6 +131,14 @@ impl ScriptIntent {
                 edge_id: edge_id.clone(),
             },
             ScriptAction::Gather => crate::Command::Gather { actor_id },
+            ScriptAction::ScanShelf { shelf_id } => crate::Command::ScanShelf {
+                actor_id,
+                shelf_id: shelf_id.clone(),
+            },
+            ScriptAction::IdentifyShelf { shelf_id } => crate::Command::IdentifyShelf {
+                actor_id,
+                shelf_id: shelf_id.clone(),
+            },
             ScriptAction::Deliver => crate::Command::Deliver { actor_id },
             ScriptAction::Attack { target_id } => crate::Command::Attack {
                 actor_id,
@@ -166,6 +182,8 @@ mod mobility_tests {
             serde_json::json!({"type":"attack","targetId":"drill-guardian-b"}),
             serde_json::json!({"type":"repair","buildingId":"p1-drill-warehouse"}),
             serde_json::json!({"type":"claim","roomId":"room-2"}),
+            serde_json::json!({"type":"scanShelf","shelfId":"room-1-shelf-2"}),
+            serde_json::json!({"type":"identifyShelf","shelfId":"room-1-shelf-2"}),
         ] {
             let mut wire = action.clone();
             wire["actorId"] = serde_json::json!("p1-guard");

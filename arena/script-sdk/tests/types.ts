@@ -1,4 +1,4 @@
-import type { ActionRuleModule, RuleContext, ActionIntentDraft } from '../src/index.ts';
+import type { ActionRuleModule, RuleContext, ActionIntentDraft, ShelfIntentDraft, TaskKind } from '../src/index.ts';
 import * as gather from '../examples/gather.ts';
 import * as defend from '../examples/defend.ts';
 import * as explore from '../examples/explore.ts';
@@ -7,6 +7,12 @@ const officialRules: readonly ActionRuleModule[] = [gather, defend, explore];
 void officialRules;
 
 function readonlyContract(ctx: RuleContext): void {
+  // @ts-expect-error The effect clock belongs to the authority.
+  ctx.world.shelf!.remainingTicks = 120;
+  // @ts-expect-error An experiment must name the shelf, not a local effect copy.
+  const missingShelf: ShelfIntentDraft = { type: 'identifyShelf', actorId: 'a', priority: 1 };
+  // @ts-expect-error Shelf actions do not add labels to the existing task queue.
+  const shelfTask: TaskKind = 'scanShelf';
   // @ts-expect-error Snapshot fields are read-only.
   ctx.player.materials = 0;
   // @ts-expect-error Snapshot collections are read-only.
