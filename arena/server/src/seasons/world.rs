@@ -134,6 +134,7 @@ pub struct Site {
 
 /// Only settled changes to the procedurally generated floor occupy a checkpoint.
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(remote = "Self")]
 pub struct World {
     pub season: Season,
     #[serde(default = "super::hall::Layout::legacy")]
@@ -151,6 +152,24 @@ pub struct World {
     pub tickets: BTreeMap<String, String>,
     #[serde(default)]
     pub fill_at: Option<u64>,
+}
+
+// Let serde handle the normal wire format. Hydrate the actor-local cache
+// from a single frozen flag on *every* world restore, before any replay.
+impl Serialize for World {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for World {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut world = Self::deserialize(deserializer)?;
+        for actor in world.actors.values_mut() {
+            actor.bridge_columns = world.bridge_columns;
+        }
+        Ok(world)
+    }
 }
 
 impl World {
