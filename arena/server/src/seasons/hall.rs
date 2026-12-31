@@ -5,8 +5,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use skyscraper_arena_server::{atrium as a, pcg};
-use std::io;
+use std::{io, sync::Arc};
 
+mod cache;
+pub(super) use cache::Cache;
+mod cover;
 mod furnishing;
 pub(super) mod impacts;
 mod lines;
@@ -19,6 +22,8 @@ pub(super) struct Layout {
     recipe: pcg::Recipe,
     seed: Option<pcg::Seed>,
     fill: u8,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    screens: bool,
 }
 
 impl Default for Layout {
@@ -27,16 +32,25 @@ impl Default for Layout {
             recipe: serde_json::from_str(include_str!("../../../shared/pcg-default.json")).unwrap(),
             seed: None,
             fill: 4,
+            screens: true,
         }
     }
 }
 
 impl Layout {
+    pub fn legacy() -> Self {
+        Self {
+            screens: false,
+            ..Self::default()
+        }
+    }
+
     pub fn configured() -> io::Result<Self> {
         let Some(file) = std::env::var_os("ARENA_SEASON_LAYOUT") else {
             return Ok(Self::default());
         };
-        let layout: Self = serde_json::from_slice(&std::fs::read(file)?)?;
+        let mut layout: Self = serde_json::from_slice(&std::fs::read(file)?)?;
+        layout.screens = true;
         layout.floor(Hex(0, 0), 0, 0).map_err(io::Error::other)?;
         Ok(layout)
     }
@@ -60,8 +74,16 @@ impl Layout {
     }
 }
 
+#[derive(Debug)]
+struct Plan {
+    digest: String,
+    floors: Vec<Value>,
+    furniture: Vec<Value>,
+    screens: Vec<cover::Screen>,
+}
+
 impl World {
-    pub(super) fn hall(&self, id: Hex, owner: &str) -> Value {
+    fn build_plan(&self, id: Hex) -> Plan {
         let stamp = serde_json::to_vec(&(
             &self.layout,
             id,
@@ -71,6 +93,7 @@ impl World {
         let digest = Sha256::digest(stamp);
         let mut furniture = Vec::new();
         let mut floors = Vec::new();
+        let mut screens = Vec::new();
         for floor in 0..3 {
             let room = self.layout.floor(id, floor, self.season.opens_at).unwrap();
             furnishing::place(
@@ -80,9 +103,26 @@ impl World {
                 self.layout.fill,
                 digest[floor as usize],
             );
+            if floor == 1 && self.layout.screens && self.layout.fill > 0 {
+                screens = cover::landings(&mut furniture, &room.kind);
+            }
             floors.push(json!({"floor": floor, "kind": room.kind, "zone": room.zone,
                 "floorHalfSize": room.floor_half_size}));
         }
+        Plan {
+            digest: format!("{digest:x}"),
+            floors,
+            furniture,
+            screens,
+        }
+    }
+
+    fn hall_plan(&self, id: Hex) -> Arc<Plan> {
+        self.halls.get(id, || self.build_plan(id))
+    }
+
+    pub(super) fn hall(&self, id: Hex, owner: &str) -> Value {
+        let plan = self.hall_plan(id);
         let rect = |r: a::Rect| json!({"x":r.x,"y":r.y});
         let spotted = self.spotter(owner);
         let actors: Vec<_> = self
@@ -99,11 +139,11 @@ impl World {
             })
             .collect();
         json!({
-            "roomId":id, "tick":self.tick, "version":"atrium-v1", "layoutId":format!("{digest:x}"),
+            "roomId":id, "tick":self.tick, "version":"atrium-v1", "layoutId":plan.digest,
             "width":a::WIDTH, "depth":a::DEPTH, "storey":a::STOREY,
             "well":rect(a::WELL), "bridge":rect(a::BRIDGE),
             "stairs":a::STAIRS.map(rect), "vent":rect(a::VENT),
-            "floors":floors, "furniture":furniture, "actors":actors,
+            "floors":plan.floors, "furniture":plan.furniture, "actors":actors,
             "events":self.impacts.view(self, id, owner)
         })
     }

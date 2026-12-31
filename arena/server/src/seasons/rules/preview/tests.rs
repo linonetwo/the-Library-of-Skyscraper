@@ -2,6 +2,28 @@ use super::*;
 use crate::seasons::{schedule::Schedule, turn::Change};
 use skyscraper_arena_server::SourceProject;
 
+#[test]
+fn preview_uses_the_same_visible_contacts_on_an_unfurnished_bridge() {
+    use crate::seasons::{hall::walk::Landing, hex::Hex};
+    let mut game = World::new(Schedule::new("test", 8).unwrap().current(0), 0);
+    game.join("one".into());
+    game.join("two".into());
+    let mut recipe = json!(game.layout);
+    recipe["fill"] = json!(0);
+    game.layout = serde_json::from_value(recipe).unwrap();
+    for (id, goal) in [("p1-guard", Landing::West), ("p2-scout", Landing::Bridge)] {
+        let a = game.actors.get_mut(id).unwrap();
+        a.room_id = Hex(2, -1);
+        for _ in 0..50 {
+            a.walk_to(goal);
+        }
+    }
+    let preview = Preview::capture(&game, "p1");
+    for w in [&game, &preview.frame] {
+        assert!(w.sight("p1").actors.iter().any(|a| a.id == "p2-scout"));
+    }
+}
+
 async fn compile(source: &str) -> PublishedScript {
     let project = SourceProject {
         files: [("main.ts".into(), source.into())].into(),

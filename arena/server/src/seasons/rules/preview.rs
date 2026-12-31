@@ -18,6 +18,7 @@ impl Preview {
         let sight = world.sight(owner);
         let mut frame = World::new(world.season.clone(), world.season.opens_at);
         frame.tick = world.tick;
+        frame.layout = world.layout.clone();
         // Reuse the save projection for this one team (excluding transient worker state).
         frame.teams.insert(
             owner.into(),
