@@ -5,6 +5,8 @@ Linux / Node 22.16+，工具本身无依赖。在仓库根执行。只传入可�
 
 ```sh
 node --test arena/tools/season-load.test.mjs
+# 已安装仓库原有 tools 依赖时，普通测试入口也会运行 season-*.test.mjs
+npm test --prefix arena/tools
 
 AUTHORITY=/absolute/path/to/skyscraper-arena-server
 node arena/tools/season-load.mjs --binary "$AUTHORITY" \
@@ -24,9 +26,13 @@ node arena/tools/season-load.mjs --binary "$AUTHORITY" \
 600 秒是赛季长度，不是脚本运行时间。TS 队伍并发编译可能占用大量内存，建议从 1 队起。
 混合模式的 `TMPDIR` 可替换为其他本机可写目录。`season-haul.mjs` 是独立 TS 示例：
 每拍为己方存活角色下达一条指令，空载前往基地附近可见资源点，采集后回家交付。
-以发布响应为基线，后续 tick 比较同一名己方存活角色的位置、载货和本队材料。
-`scriptEffects` 的 `moved`、`loaded`、`materialsGained` 是各类变化出现过的队数，
-可重叠；`active` 是至少观察到一种变化的脚本队数。每支脚本队都要有变化才通过。
+`scriptEffects.beforeRestart` 从发布响应开始，`scriptEffects.afterRestart` 从原令牌
+首次恢复的响应重新开始。分段比较后续 tick 同一名己方存活角色的位置、载货和本队材料。
+两段各自的 `moved`、`loaded`、`materialsGained` 是各类变化出现过的队数，可重叠；
+`active` 是至少观察到一种变化的脚本队数。每支脚本队在两段都要有变化才通过。
+恢复首帧和关机前的差异不计入效果。采运脚本没有材料支出，恢复时材料不得减少，
+同一 tick 余额不得变化；若提供 `report.delivered`，还要核对余额增量和交付增量一致。
+不一致记为 `requestsMs.restore.failures.materialsRestore`。
 按采样判断，可能漏掉两次读取之间完成的动作，不用总分、对手动作或仅 tick 推进代替。
 
 ## 流程与判定
