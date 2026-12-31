@@ -87,9 +87,33 @@ test('phase boundaries and final report remain consistent through readback', () 
   assert.throws(() => auditState(final, p, season, roster), /finalChanged/);
   const { expand } = summarize([p]);
   assert.deepEqual(expand.mean, {
-    delivered: 24, captures: 2, defeats: 3, controlScore: 16, spent: 20, score: 55, materials: 16,
+    delivered: 24, captures: 2, defeats: 3, controlScore: 16, objective: 0, spent: 20, score: 55, materials: 16,
   });
   assert.equal(expand.bestRank, 1);
+});
+
+test('only completed objectives count once, including final decision ticks and custom rewards', () => {
+  const x = frame();
+  x.objectives = [
+    { phase: 'opening', state: 'completed', progress: 1, progressRequired: 1, scoreValue: 7,
+      completedAtTick: 199, startsAtTick: 0, expiresAtTick: 200, rewardEventId: 'a:2' },
+    { phase: 'expansion', state: 'expired', scoreValue: 10, completedAtTick: null, rewardEventId: null },
+    { phase: 'conflict', state: 'completed', progress: 50, progressRequired: 50, scoreValue: 15,
+      completedAtTick: 599, startsAtTick: 400, expiresAtTick: 600, rewardEventId: 'a:39' },
+  ];
+  assert.throws(() => auditState(x, seat(), season, roster), /score/);
+  x.player.score = x.standings[0].score = x.result.score = 77;
+  x.standings[1].rank = 2;
+  const p = seat();
+  auditState(x, p, season, roster);
+  auditState(x, p, season, roster);
+  assert.equal(summarize([p]).expand.total.objective, 22);
+  for (const patch of [{ rewardEventId: 'a:2' }, { completedAtTick: 600 }, { progress: 49 }]) {
+    const bad = structuredClone(x);
+    Object.assign(bad.objectives[2], patch);
+    assert.throws(() => auditState(bad, seat(), season, roster), /objectiveReward/);
+  }
+  assert.throws(() => auditState({ ...frame(), objectives: [] }, p, season, roster), /score/);
 });
 
 test('rejects invalid accounting, premature settlement and regressions', () => {

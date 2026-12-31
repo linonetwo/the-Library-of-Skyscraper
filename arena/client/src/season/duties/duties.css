@@ -1,0 +1,34 @@
+.sc .sd-entry {
+  border-block: var(--rim);
+  color: var(--gold);
+  background: #d7ac6410;
+}
+.sc-sheet.duties {
+  width: min(420px, 100%);
+  grid-template-columns: minmax(0, 1fr);
+}
+.sc-sheet.duties small {
+  line-height: 1.5;
+  font-size: 13px;
+}
+.sd-role b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.sc-sheet.duties .sd-role {
+  gap: 5px;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .sc:has(.sc-sheet.duties) :is(header, footer, .sc-squad, .sc-tools) {
+    display: none;
+  }
+  .sc .sc-sheet.duties {
+    grid-area: 1/1/-1/-1;
+    align-self: center;
+    margin: 0;
+    padding: 6px 14px;
+    gap: 4px;
+    max-height: 100%;
+  }
+}

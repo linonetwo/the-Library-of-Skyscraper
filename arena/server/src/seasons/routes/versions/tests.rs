@@ -17,7 +17,7 @@ fn publish(tag: &str) -> Change {
 
 #[test]
 fn history_survives_recovery_and_does_not_give_other_players_access() {
-    let dir = std::env::temp_dir().join(format!("versions-{}", Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!("versions-{}", uuid::Uuid::new_v4()));
     let disk = Disk::open(dir.clone()).unwrap();
     let mut world = World::new(Schedule::new("test", 16).unwrap().current(0), 0);
     world.join("a".into());

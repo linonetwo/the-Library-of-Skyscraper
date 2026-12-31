@@ -74,6 +74,8 @@ pub struct Team {
     pub report: Report,
     #[serde(default)]
     pub(super) ledger: super::score::Ledger,
+    #[serde(default)]
+    pub(super) objectives: [super::objectives::Progress; 3],
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub splits: Vec<super::archive::Split>,
     // Only protects in-flight compiles. No request survives a restart.
@@ -134,6 +136,8 @@ pub struct World {
     #[serde(default = "super::hall::Layout::legacy")]
     pub(super) layout: super::hall::Layout,
     #[serde(skip)]
+    pub(super) impacts: super::hall::impacts::Impacts,
+    #[serde(skip)]
     pub(super) halls: super::hall::Cache,
     pub tick: u64,
     pub teams: BTreeMap<String, Team>,
@@ -149,6 +153,7 @@ impl World {
         Self {
             tick: season.tick_at(now),
             layout: Default::default(),
+            impacts: Default::default(),
             halls: Default::default(),
             season,
             teams: Default::default(),
@@ -219,6 +224,7 @@ impl World {
             versions: VecDeque::new(),
             report: Report::default(),
             ledger: super::score::Ledger::new(self.tick),
+            objectives: Default::default(),
             splits: Vec::new(),
             publication: AtomicU64::new(0),
         };

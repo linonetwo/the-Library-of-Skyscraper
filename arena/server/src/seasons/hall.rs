@@ -11,6 +11,7 @@ mod cache;
 pub(super) use cache::Cache;
 mod cover;
 mod furnishing;
+pub(super) mod impacts;
 mod lines;
 #[cfg(test)]
 mod tests;
@@ -142,7 +143,8 @@ impl World {
             "width":a::WIDTH, "depth":a::DEPTH, "storey":a::STOREY,
             "well":rect(a::WELL), "bridge":rect(a::BRIDGE),
             "stairs":a::STAIRS.map(rect), "vent":rect(a::VENT),
-            "floors":plan.floors, "furniture":plan.furniture, "actors":actors
+            "floors":plan.floors, "furniture":plan.furniture, "actors":actors,
+            "events":self.impacts.view(self, id, owner)
         })
     }
 }

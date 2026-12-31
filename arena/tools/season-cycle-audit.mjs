@@ -52,6 +52,31 @@ export function auditBoard(board, roster) {
   check(seen.size === roster.size, 'roster');
 }
 
+// This poll is one authority snapshot. Fetching /report here could cross a tick.
+function objectiveScore({ objectives = [], season }) {
+  const paid = new Set();
+  const seen = new Set();
+  let score = 0;
+  check(Array.isArray(objectives), 'objectives');
+  for (const goal of objectives) {
+    check(!seen.has(goal.phase) && phases.slice(0, 3).includes(goal.phase), 'objectivePhase');
+    seen.add(goal.phase);
+    if (goal.state !== 'completed') {
+      check(['available', 'active', 'expired'].includes(goal.state) &&
+        goal.rewardEventId === null && goal.completedAtTick === null, 'objectiveState');
+      continue;
+    }
+    const { rewardEventId: id, completedAtTick: at, scoreValue } = goal;
+    check(typeof id === 'string' && id.length > 0 && !paid.has(id) &&
+      uint(at) && at >= goal.startsAtTick && at < goal.expiresAtTick && at < season.tick &&
+      uint(scoreValue) && scoreValue > 0 && uint(goal.progress) && goal.progress > 0 &&
+      goal.progress === goal.progressRequired, 'objectiveReward');
+    paid.add(id);
+    score += scoreValue;
+  }
+  return score;
+}
+
 export function auditState(x, p, season, roster, monitor, source) {
   const { player, season: s, standings, report, result, script } = x;
   check(s.id === season.id && player.id === p.id && player.home === p.home, 'identity');
@@ -67,8 +92,9 @@ export function auditState(x, p, season, roster, monitor, source) {
   auditBoard(standings, roster);
   const row = standings.find(r => r.id === p.id);
   check(fields.every(k => uint(report[k]) && report[k] >= (p.report?.[k] ?? 0)), 'report');
-  check(row.score === player.score &&
-    player.score === report.delivered + 5 * report.defeats + report.controlScore, 'score');
+  const objective = objectiveScore(x);
+  check(objective >= (p.objective ?? 0) && row.score === player.score &&
+    player.score === report.delivered + 5 * report.defeats + report.controlScore + objective, 'score');
   const spent = 12 + report.delivered - player.materials;
   check(uint(player.materials) && uint(spent) && spent % 2 === 0 && spent >= (p.spent ?? 0), 'spend');
   if (s.tick === 600) {
@@ -86,6 +112,7 @@ export function auditState(x, p, season, roster, monitor, source) {
   p.phases.add(s.phase);
   p.tick = s.tick;
   p.report = report;
+  p.objective = objective;
   p.spent = spent;
   if (script) check(script.lastError === null, /timeout/i.test(script.lastError) ? 'scriptTimeout' : 'scriptError');
 }
@@ -95,6 +122,7 @@ export function summarize(seats) {
     const group = seats.filter(p => p.strategy === strategy && p.final);
     const sum = fn => group.reduce((total, p) => total + fn(p), 0);
     const total = Object.fromEntries(fields.map(k => [k, sum(p => p.report[k])]));
+    total.objective = sum(p => p.objective);
     total.spent = sum(p => p.spent);
     total.materials = sum(p => p.final.player.materials);
     total.score = sum(p => p.final.result.score);

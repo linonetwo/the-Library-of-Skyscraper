@@ -12,6 +12,8 @@ pub async fn compile_project(project: &SourceProject) -> Result<Value, Error> {
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../script-toolchain/cli.mjs")
         });
     let mut child = Command::new("node")
+        .env_remove("ARENA_SEASON_EDGE_KEY")
+        .env_remove("ARENA_SEASON_SEAT_KEY")
         .arg(cli)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

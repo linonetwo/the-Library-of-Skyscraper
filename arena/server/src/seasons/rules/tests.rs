@@ -49,8 +49,12 @@ fn observation_preserves_plan_but_excludes_hidden_actors_and_private_data() {
     world.sites.get_mut(&home).unwrap().tower = 70;
     world.actors.get_mut("p2-scout").unwrap().room_id = home;
     let sight = world.sight("p1");
-    let request = job(&world).request(12, &sight);
+    let request = job(&world).request(&world, &sight);
     let ctx = &request["context"];
+    assert_eq!(
+        ctx["player"]["objective"],
+        world.state("p1")["objectives"][0]
+    );
     assert_eq!(ctx["player"]["home"], json!(home));
     assert_eq!(
         ctx["player"]["plan"],
@@ -76,6 +80,32 @@ fn observation_preserves_plan_but_excludes_hidden_actors_and_private_data() {
     for private in ["p2-guard", "ticket-", "private-map"] {
         assert!(!wire.contains(private));
     }
+}
+
+#[test]
+fn script_sees_only_its_current_goal_including_completion_until_phase_change() {
+    let mut world = world();
+    publish(&mut world, json!({}));
+    world.join("other".into());
+    let view = |world: &World| {
+        job(world).request(world, &world.sight("p1"))["context"]["player"]["objective"].clone()
+    };
+    for _ in 0..8 {
+        world.advance(Default::default());
+    }
+    let done = view(&world);
+    assert_eq!(done["state"], "completed");
+    assert_eq!(done, world.state("p1")["objectives"][0]);
+    assert_ne!(done, world.state("p2")["objectives"][0]);
+    for (tick, id) in [(200, "shelf"), (400, "core")] {
+        world.tick = tick;
+        let current = view(&world);
+        assert_eq!(current["objectiveId"], id);
+        assert_eq!(current["state"], "active");
+        assert!(current["rewardEventId"].is_null());
+    }
+    world.tick = 600;
+    assert!(view(&world).is_null());
 }
 
 #[test]
@@ -153,7 +183,7 @@ fn research_is_private_and_rejects_bad_decisions_before_memory() {
     world.teams.get_mut("p2").unwrap().economy.deposit(20);
     let sight = world.sight("p1");
     let job = job(&world);
-    let request = job.request(0, &sight);
+    let request = job.request(&world, &sight);
     let economy = &request["context"]["world"]["economy"];
     assert_eq!(*economy, world.state("p1")["economy"]);
     assert_eq!(economy["supplies"], 2);
@@ -263,6 +293,7 @@ async fn documented_typescript_gathers_delivers_and_remembers_in_v8() {
         assert_eq!(result.error, None);
         assert_eq!(result.intents.len(), 3);
         assert_eq!(result.memory.as_ref().unwrap()["ticks"], tick);
+        assert_eq!(result.memory.as_ref().unwrap()["goal"], "delivery");
         world.advance(results);
     }
     assert_eq!(world.teams[&owner].report.delivered, 30);
