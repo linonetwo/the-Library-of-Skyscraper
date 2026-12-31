@@ -83,7 +83,8 @@ fn move_player(
     } else if let Some(i) = state.target {
         let step = match &proof {
             Some(run) if run.frame == 0 => 0., // hold exactly at each screenshot waypoint
-            Some(_) => 1.,
+            // Skip intermediate renders only; advance still checks every 5 cm.
+            Some(_) => 16.,
             None => stride,
         };
         state
@@ -133,6 +134,9 @@ pub struct Cut {
     half: Vec3,
 }
 
+#[derive(Component)]
+pub struct Flight(pub i32);
+
 impl Cut {
     pub fn upright(base: Vec3, extent: Vec2, height: f32) -> Self {
         Self {
@@ -175,7 +179,7 @@ impl Cut {
 fn cutaway(
     state: Res<Walker>,
     camera: Single<&Transform, With<Camera3d>>,
-    mut parts: Query<(&Cut, &mut Visibility)>,
+    mut parts: Query<(&Cut, Option<&Flight>, &mut Visibility)>,
     mut previous: Local<Option<(Vec3, f32, bool)>>,
 ) {
     let feet = state.feet.world();
@@ -185,8 +189,9 @@ fn cutaway(
     }
     *previous = Some(key);
     let view = Mat3::from_quat(camera.rotation.inverse());
-    for (bounds, mut visibility) in &mut parts {
-        let hidden = state.cut && bounds.blocks(feet, state.zoom, view);
+    for (bounds, flight, mut visibility) in &mut parts {
+        let carrying = flight.is_some_and(|f| state.feet.support == Support::Flight(f.0));
+        let hidden = state.cut && !carrying && bounds.blocks(feet, state.zoom, view);
         visibility.set_if_neq(if hidden {
             Visibility::Hidden
         } else {
