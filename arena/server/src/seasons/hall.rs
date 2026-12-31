@@ -145,8 +145,7 @@ impl World {
         let rect = |r: a::Rect| json!({"x":r.x,"y":r.y});
         let spotted = self.spotter(owner);
         let actors: Vec<_> = self
-            .actors
-            .values()
+            .combatants()
             .filter(|actor| actor.hp > 0 && actor.room_id == id && spotted(actor))
             .map(|actor| {
                 let p = actor.hall_position();
@@ -157,7 +156,7 @@ impl World {
                 })
             })
             .collect();
-        json!({
+        let mut view = json!({
             "roomId":id, "tick":self.tick, "version":"atrium-v1", "layoutId":plan.digest,
             "width":a::WIDTH, "depth":a::DEPTH, "storey":a::STOREY,
             "well":rect(a::WELL), "bridge":rect(a::BRIDGE),
@@ -165,6 +164,10 @@ impl World {
             "floors":plan.floors, "furniture":plan.furniture, "actors":actors,
             "events":self.impacts.view(self, id, owner),
             "casts":self.spell_view(id,owner)
-        })
+        });
+        if let Some(warning) = self.resource_pve.as_ref().and_then(|p| p.warning(id)) {
+            view["pve"] = json!(warning);
+        }
+        view
     }
 }

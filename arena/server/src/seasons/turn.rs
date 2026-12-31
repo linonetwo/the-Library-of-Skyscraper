@@ -84,6 +84,9 @@ impl World {
         trace.after_combat(self, misses);
         let mut logistics = self.act(orders);
         self.tick += 1;
+        if let Some(point) = &mut self.resource_pve {
+            point.advance(self.tick);
+        }
         self.recover();
         self.accrue_into(&mut logistics);
         trace.finish(self, logistics);

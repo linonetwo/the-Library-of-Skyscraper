@@ -183,7 +183,7 @@ impl World {
     }
 
     pub fn orders(&self, scripts: &BTreeMap<String, Outcome>) -> BTreeMap<String, Order> {
-        let index = Index::new(self);
+        let index = Index::combat(self);
         let mut orders = BTreeMap::new();
         for (owner, team) in &self.teams {
             let script = scripts

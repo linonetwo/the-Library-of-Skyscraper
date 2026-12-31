@@ -185,6 +185,13 @@ impl Actor {
     // 16 columns × 16 groups of three role lanes. Bots use the half-column.
     // The first five steps converge on the first corner in the original time.
     pub fn hall_position(&self) -> Point {
+        if self.owner == super::super::pve::OWNER {
+            return Point {
+                x: 19_200,
+                y: 15_000,
+                z: 0,
+            };
+        }
         let (number, bot) = match self.owner.strip_prefix("bot-") {
             Some(id) => (id, true),
             None => (self.owner.trim_start_matches('p'), false),
