@@ -128,6 +128,11 @@ export function useLens(
     if (!art) return;
     const track = motion.current!;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const bars = canvas.current!.parentElement!.querySelectorAll(".sh-bar");
+    const hud = Array.from(bars, (bar) => {
+      const { x, y, width: w, height: h } = bar.getBoundingClientRect();
+      return { x, y, w, h };
+    });
     const reading = (turning.current = reduced
       ? undefined
       : nextReading(
@@ -190,6 +195,8 @@ export function useLens(
           scale: zoom,
           following: following?.id,
           hits: track.hits,
+          reduced,
+          hud,
           reading:
             reading && rack && eye.z === rack.z
               ? { ...reading, rack }

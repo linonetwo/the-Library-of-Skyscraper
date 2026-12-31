@@ -1,6 +1,6 @@
 import { glow, line, path, type Brush } from "./art";
 import { duration, type Impact } from "./combat";
-import { clamp, project, type Actor } from "./model";
+import { project, type Actor } from "./model";
 
 export type Reaction = { lean: number; facing?: number };
 
@@ -58,14 +58,20 @@ export function combatFrame(
   now: number,
   storey: number,
   sizes: ReadonlyMap<string, number>,
+  reduced: boolean,
 ) {
   const visible = new Map(actors.map((a) => [a.id, a]));
   const reactions = new Map<string, Reaction>();
   const cues: { target: Actor; draw: (c: Brush) => void }[] = [];
+  const damage = new Map<string, { amount: number; phase: number }>();
   for (const hit of hits) {
     const target = visible.get(hit.target);
     const age = now - hit.start;
     if (!target || age < 0 || age >= duration) continue;
+    if (reduced) {
+      damage.set(target.id, { amount: hit.damage, phase: 0.5 });
+      continue;
+    }
     const origin = project(target);
     const body = sizes.get(target.id) ?? 1;
     const chest = body * 84;
@@ -97,6 +103,7 @@ export function combatFrame(
     });
     const delay = strikes.length ? 135 : 0;
     const t = (age - delay) / (duration - delay);
+    if (t >= 0) damage.set(target.id, { amount: hit.damage, phase: t });
     if (t >= 0 && t < 0.42)
       reactions.set(target.id, { lean: -12 * Math.sin((Math.PI * t) / 0.42) });
     cues.push({
@@ -114,29 +121,9 @@ export function combatFrame(
         c.save();
         c.translate(origin.x, origin.y - chest);
         burst(c, t * 2.3);
-        // A second participant near the upper edge may have no headroom.
-        // Keep the number alongside their head, never pin offscreen hits.
-        const m = c.getTransform();
-        const room = m.f / m.d;
-        if (room < 117 && room > 0)
-          c.translate(
-            m.e < c.canvas.width / 2 ? 58 : -58,
-            Math.max(26 - room, -53 - 20 * Math.sqrt(t)),
-          );
-        else c.translate(16, -85 - 46 * Math.sqrt(t));
-        c.globalAlpha = clamp((1 - t) * 4, 0, 1);
-        c.lineJoin = "round";
-        c.textAlign = "center";
-        c.font = "bold 24px Georgia, serif";
-        c.strokeStyle = "#3b1419";
-        c.lineWidth = 5;
-        c.fillStyle = "#ffdf9d";
-        const label = `−${hit.damage}`;
-        c.strokeText(label, 0, 0);
-        c.fillText(label, 0, 0);
         c.restore();
       },
     });
   }
-  return { reactions, cues };
+  return { reactions, cues, damage };
 }

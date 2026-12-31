@@ -47,6 +47,8 @@ export type NetCue = Omit<BlinkCue, "skillId"> & { skillId: "slow-net" };
 // Wire and camera coordinates stay in mm. The library atlas uses a 128 × 64
 // diamond per metre, with vertical scale sqrt(64² + 64² - 32² - 32²).
 export const rise = Math.sqrt(6144) / 1000;
+export const bodyHeight = (role: string) =>
+  (role === "guard" ? 1850 : role === "scout" ? 1740 : 1800) * rise;
 export function project({ x, y, z }: Point) {
   return { x: (x - y) * 0.064, y: (x + y) * 0.032 - z * rise };
 }
