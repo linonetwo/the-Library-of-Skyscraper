@@ -3,7 +3,65 @@ const assert = require("node:assert/strict");
 const http = require("node:http");
 const { EventEmitter, once } = require("node:events");
 const { spawn } = require("node:child_process");
-const { waitReady, stopChild } = require("./server.cjs");
+const { waitReady, stopChild, uiState, track, drain } = require("./server.cjs");
+
+test("palette saves do not restart the wiki; actual palette definitions still reload", () => {
+  for (const name of ["$:/palette", "$__palette", "$__StoryList", "$:/state/sidebar"]) {
+    assert.equal(uiState.test(name), true, name);
+  }
+  for (const name of ["$:/palettes/Vanilla", "$__palettes_Vanilla", "竞技场读本问题"]) {
+    assert.equal(uiState.test(name), false, name);
+  }
+});
+
+test("a replacement can accept traffic while the old download finishes", async () => {
+  const previous=child(), current=child();
+  const page=new EventEmitter(), save=new EventEmitter(), fresh=new EventEmitter();
+  track(previous,page);
+  track(previous,save);
+  const retiring=drain(previous).then(()=>stopChild(previous));
+  track(current,fresh);
+  save.emit("close");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(previous.signalCode,null);
+  page.emit("close");
+  await retiring;
+  assert.equal(previous.signalCode,"SIGTERM");
+  assert.equal(current.signalCode,null);
+  fresh.emit("close");
+});
+
+test("drain only aborts stalled responses on the retiring child", { timeout: 2000 }, async () => {
+  const old = child(), active = child();
+  const done = new EventEmitter(), stuck = new EventEmitter(), fresh = new EventEmitter();
+  let destroyed = 0;
+  stuck.destroy = () => { destroyed++; stuck.emit("close"); };
+  track(old, done);
+  track(old, stuck);
+  track(active, fresh);
+  const retiring = drain(old, 10).then(() => stopChild(old));
+  done.emit("close");
+  await retiring;
+  assert.equal(destroyed, 1);
+  assert.equal(old.signalCode, "SIGTERM");
+  assert.equal(active.signalCode, null);
+  assert.equal(stuck.listenerCount("close"), 0);
+  await drain(old);
+  fresh.emit("close");
+});
+
+test("a child ignoring termination is forcibly retired", { timeout: 2000 }, async () => {
+  const proc = child(), signals = [];
+  const kill = proc.kill;
+  proc.kill = signal => {
+    signals.push(signal);
+    return signal === "SIGTERM" || kill(signal);
+  };
+  await stopChild(proc, 10);
+  assert.deepEqual(signals, ["SIGTERM", "SIGKILL"]);
+  assert.equal(proc.listenerCount("exit"), 0);
+  assert.equal(proc.listenerCount("error"), 0);
+});
 
 function child() {
   const proc = new EventEmitter();

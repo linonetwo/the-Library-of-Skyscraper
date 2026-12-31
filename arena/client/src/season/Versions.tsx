@@ -1,10 +1,12 @@
 import { useState } from "react";
 import type { Project, Seat } from "./api";
+import type { SavedProject } from "./project";
+import { readProject } from "./useProject";
 import { useSeasonRead } from "./useSeasonRead";
 import { changes, type History } from "./versionDiff";
 
 const path = "/scripts/versions";
-type Detail = { project: Project };
+type Detail = { project: SavedProject };
 const detail = (hash?: string) =>
   hash ? `${path}/${encodeURIComponent(hash)}` : undefined;
 
@@ -26,7 +28,7 @@ export function Versions({
   const { data: history, error } = useSeasonRead<History>(seat, path);
   const hash = choice || history?.versions[0]?.sourceHash;
   const selected = useSeasonRead<Detail>(seat, detail(hash));
-  const project = selected.data?.project;
+  const { project, error: projectError } = readProject(selected.data?.project);
   // Versions are sorted by use. Compare the original parent, not the next row.
   const parent = history?.versions.find(
     (v) => v.sourceHash === hash,
@@ -36,6 +38,7 @@ export function Versions({
     seat,
     detail(available ? parent : undefined),
   );
+  const before = readProject(previous.data?.project);
   if (!history) return <p>{error?.message || "读取版本中…"}</p>;
   if (!hash) return <p>尚未发布过规则。</p>;
   return (
@@ -67,10 +70,10 @@ export function Versions({
             <small>
               {!available
                 ? "上一版已不在最近版本中"
-                : previous.error
+                : previous.error || before.error
                   ? "上一版暂时无法比较"
-                  : previous.data
-                    ? changes(previous.data.project, project)
+                  : before.project
+                    ? changes(before.project, project)
                     : "正在比较…"}
             </small>
           )}
@@ -102,7 +105,7 @@ export function Versions({
           </div>
         </>
       ) : (
-        <p>{selected.error?.message || "读取版本源码中…"}</p>
+        <p>{selected.error?.message || projectError || "读取版本源码中…"}</p>
       )}
     </>
   );

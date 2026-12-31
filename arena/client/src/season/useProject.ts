@@ -1,18 +1,24 @@
 import { useState } from "react";
 import type { Project, Seat } from "./api";
-import { example } from "./example";
+import { editorProject, type SavedProject } from "./project";
 
-export const template: Project = {
-  entry: "main.ts",
-  files: { "main.ts": example },
-};
+export function readProject(data?: SavedProject | null): {
+  project?: Project;
+  error?: string;
+} {
+  if (data === undefined) return {};
+  try {
+    return { project: editorProject(data) };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
 
 function restore(key: string, base: Project): Project | undefined {
   try {
     const stored = localStorage.getItem(`${key}:project`);
     if (stored) {
-      const project: Project = JSON.parse(stored);
-      if (typeof project.files?.[project.entry] === "string") return project;
+      return editorProject(JSON.parse(stored));
     }
     // Legacy drafts contain just the entry text.
     const legacy = localStorage.getItem(key);

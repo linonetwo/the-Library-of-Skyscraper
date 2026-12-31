@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Project, Rollback, Seat, State } from "./api";
-import { template, useProject } from "./useProject";
+import { editorProject, type SavedProject } from "./project";
+import { readProject, useProject } from "./useProject";
 import { useSeasonRead } from "./useSeasonRead";
 import { selectStyle, Versions } from "./Versions";
 
@@ -14,9 +15,14 @@ type Props = {
 };
 
 export function Editor(props: Props) {
-  const { data, error } = useSeasonRead<Project | null>(props.seat, "/scripts");
-  if (data === undefined) return <p>{error?.message || "读取项目中…"}</p>;
-  return <ProjectEditor {...props} initial={data ?? template} />;
+  const { data, error } = useSeasonRead<SavedProject | null>(
+    props.seat,
+    "/scripts",
+  );
+  const initial = readProject(data);
+  if (!initial.project)
+    return <p>{error?.message || initial.error || "读取项目中…"}</p>;
+  return <ProjectEditor {...props} initial={initial.project} />;
 }
 
 function ProjectEditor({
@@ -85,7 +91,10 @@ function ProjectEditor({
             <button disabled={disabled || !draft} onClick={() => take()}>
               还原
             </button>
-            <button disabled={disabled} onClick={() => take(template)}>
+            <button
+              disabled={disabled}
+              onClick={() => take(editorProject(null))}
+            >
               采集示例
             </button>
           </div>
