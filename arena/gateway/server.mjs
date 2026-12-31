@@ -62,6 +62,11 @@ export function gateway(nodes, identity) {
         // Direct requests need not have visited the directory. Never send an
         // assertion to a legacy anonymous node, even after a node replacement.
         await listing(shard, target, joinMode);
+        // The authority checks the original quoted tag against the current
+        // account's sealed result. Never drop an empty or invalid condition.
+        if (settlement && req.method === "POST" && req.headers["if-match"] !== undefined) {
+          assertion["if-match"] = req.headers["if-match"];
+        }
       }
       await forward(req, res, url, target, assertion);
     } catch {

@@ -51,17 +51,30 @@ ARENA_SEASON_NODES='{"1":"http://127.0.0.1:8811","2":"http://127.0.0.1:8812"}' n
 原 `seasonId` 路由，不要求目录列出这场，也不用重新加入。匿名局仍使用原战报。
 
 **前端**：正式入口 `joinMode === "edge"` 下保存完整场次 ID。登录后同源调用，不传查询串、
-正文、玩家 ID 或票据。首次只查，用户明确点击领取再 POST：
+正文、玩家 ID 或票据。首次只查，用户明确点击领取后重查；确认仍是画面中的待领凭据，
+再将原 `receiptId` 和 `evidenceId` 用点拼接，保留两端的标准双引号：
 
 ```js
-async function settlement(seasonId, claim = false) {
+async function settlement(seasonId, shown) {
+  const headers = {};
+  if (shown) {
+    const fresh = await settlement(seasonId);
+    if (shown.state !== "pending" || fresh.state !== "pending" ||
+        ["seasonId", "playerId", "receiptId", "evidenceId"].some(k => !shown[k] || shown[k] !== fresh[k]))
+      throw Error("凭据已变化，请重新查询");
+    headers["If-Match"] = `"${shown.receiptId}.${shown.evidenceId}"`;
+  }
   const r = await fetch(`/api/seasons/${encodeURIComponent(seasonId)}/settlement`, {
-    method: claim ? "POST" : "GET", credentials: "same-origin", redirect: "error",
+    method: shown ? "POST" : "GET", headers, credentials: "same-origin", redirect: "error", cache: "no-store",
   });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();
 }
 ```
+
+网关只在已认证的结算 POST 转发 `If-Match`。由权威端按当前账号核对条件；
+不一致返回 `412` 且不写入。请重新查询并由用户确认，绝不移除条件重试。
+旧网关可能丢弃该头，旧节点可能忽略该头；先升级权威端和网关，再启用条件领取客户端。
 
 **MCP**：目前尚无结算工具。接入时仅传 `seasonId` 和显式领取意图；沿用
 [正式会话](../tools/README.md) 的 `ARENA_SEASON_AUTH_FILE`，在受信进程内确认
@@ -74,4 +87,5 @@ async function settlement(seasonId, claim = false) {
   **领取只确认成绩，不发放资产。**
 - `401` 重新认证，`404` 无本人凭据，`409` 等终局封存，`503` 稍后重查同一场，不能换分片补领。
 - `ARENA_TEST_AUTHORITY=/绝对路径/skyscraper-arena-server node --test *.test.mjs`：
-  仅本机模拟身份。双节点用例将隔离测试存档移到末拍前，节点自行结算、封存后验证重启和跨设备领取。
+  仅本机模拟身份，需支持条件领取的节点。双节点用例将隔离测试存档移到末拍前，
+  节点自行结算、封存后验证切号和证据不匹配均不落盘、重启和跨设备幂等领取。
