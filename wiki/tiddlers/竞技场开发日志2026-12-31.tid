@@ -1,5 +1,5 @@
 created: 20261231084900000
-modified: 20261231090400000
+modified: 20261231093600000
 tags: 竞技场开发日志 竞技场目录：日报
 title: 竞技场开发日志2026-12-31
 type: text/vnd.tiddlywiki
@@ -12,7 +12,7 @@ type: text/vnd.tiddlywiki
 
 [img[竞技场1231双队战区.jpg]]
 
-两个浏览器身份参加同一场。手机端 p2 使用扩张预制，桌面端 p1 发布采集示例。p1 在第 49 拍离开，第 57 拍回来，规则仍为 `9699cfaf`，累计交付从 42 到 74；p2 的交付从 40 到 52。上图为 p1 本队所见。服务器每整点开一场新的短赛，上一场继续运行。
+[[战略图与触控 #301|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/301]]：桌面端 p1 加入，三队 AI 补位后 390×844 手机端加入 p5。桌面队发布采集示例，第 27 拍离开，到第 42 拍回来，脚本仍为 `9699cfaf`，累计交付从 41 到 86；手机队用扩张预制，第 27 至 45 拍交付从 20 到 54。图为独立测试场 p1 的真实浏览器画面。此前在每整点开放的三小时试玩场，p1 关页期间第 49 至 57 拍交付 42→74，p2 交付 40→52。
 
 [img[竞技场1231规则实战.jpg]]
 
@@ -36,6 +36,18 @@ type: text/vnd.tiddlywiki
 |256 TS，0a9ed3c|约 60 秒，14,337 次请求，0 失败；移动、载货、入库 256/256；原席位重启恢复 256/256|常规查询 P95 106.62 ms，重启后 P95 137.64 ms；第 10 拍到第 69 拍|
 
 这一分钟的同机短测回答了单场多队采运、重连和恢复问题。持续多场、异构策略、跨机网络、正式身份和长期存储另列验收。
+
+!!! 72 队跑完整场，为什么要改计分
+
+[[整季工具 #296|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/296]]：旧版 0a9ed3c，六种策略各 12 队，真实运行 600 秒、43,028 次请求。第 300 拍重启，72 队恢复，18 个中途断开的席位也能重连；新场开出，上一场继续推进。最终排名和材料账核平，结算后保持冻结。36 个观测样本包含脚本超时，同一次故障可能连续出现。严格验收仍需重跑。
+
+12 支拓边队拿走全局 93.41% 的分数。旧规则允许扫过走廊、留下标记就一直拿分，敌人进驻也照算。[[驻防对照 #305|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/305]] 让新场只给实际驻员或有效防御塔维持的目标产出，敌人进驻时中断，走廊保留通行和建设作用。旧场从存档恢复时继续原计分。
+
+!!! 研究、回滚与运维
+
+* [[五资源与研究 #297|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/297]]、[[研究面板 #303|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/303]]：一队把材料送回据点换来补给，另一趟把实物送到已控制书架，消耗算力和模因流量研读。物流一级提高携带量。
+* [[MCP #298|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/298]]、[[版本与研究 #304|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/304]] 实玩：p1 三人各携 5 份，取回自己的历史项目、切预制后回滚，p2 物流升到一级。[[规则版本 #302|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/302]] 只切换本队下一拍的代码，世界继续前进。
+* [[准入与恢复 #299|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/299]]、[[AI 补位 #300|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/300]]：两场试玩旧档在副本连续推进 3 拍，四席和两份脚本保持。旧场保留原队伍；新短赛首队抵达 6 拍后补足四队。过期档损坏时记录场次，重启仍可恢复其他战区。
 
 !! 书厅里的视线
 
