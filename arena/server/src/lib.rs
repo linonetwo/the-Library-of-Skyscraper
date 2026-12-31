@@ -4,6 +4,7 @@ mod appearance;
 mod checkpoint;
 mod commands;
 mod economy;
+pub mod pcg;
 pub mod script_state;
 mod script_tasks;
 mod script_types;

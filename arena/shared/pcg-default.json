@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "fixed": [
+    { "floor": 0, "x": 0, "y": 0, "kind": "library", "floorHalfSize": 3 }
+  ],
+  "startRadius": 1,
+  "kinds": ["library", "energy", "habitat", "reading"]
+}
