@@ -10,7 +10,10 @@ use std::collections::BTreeMap;
 
 impl World {
     pub(super) fn reach(&self, caster: &Actor, target: &Actor) -> Result<(), &'static str> {
-        if target.hp == 0 || target.room_id != caster.room_id {
+        if target.hp == 0
+            || target.room_id != caster.room_id
+            || !self.spotter(&caster.owner)(target)
+        {
             return Err("targetGone");
         }
         if self.teams[&target.owner].player.home == target.room_id {
@@ -32,6 +35,9 @@ impl World {
         let tick = self.tick + 1;
         if actor.role != "guard" {
             return Err("staffRequired");
+        }
+        if tick + INK.release_delay_ticks > self.season.tick_at(self.season.ends_at) {
+            return Err("seasonEnding");
         }
         let ink = &self.teams[&actor.owner].ink;
         if tick < ink.ready {

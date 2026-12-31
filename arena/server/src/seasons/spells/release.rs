@@ -3,7 +3,7 @@ use super::{
     INK, json,
     view::Finish,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 impl World {
     pub(in crate::seasons) fn release_spells(
@@ -15,7 +15,7 @@ impl World {
         self.casts.0.retain(|r| tick - r.tick < 4);
         // Freeze interruptions before settling any spell so simultaneous
         // releases can't cancel each other through team iteration order.
-        let mut due = vec![];
+        let mut due = VecDeque::new();
         for team in self.teams.values_mut() {
             let ink = &mut team.ink;
             if ink.energy < INK.max_energy && tick >= ink.regen {
@@ -34,10 +34,10 @@ impl World {
                 None
             };
             if interruption.is_some() || tick >= current.start + INK.release_delay_ticks {
-                due.push((ink.pending.take().unwrap(), interruption));
+                due.push_back((ink.pending.take().unwrap(), interruption));
             }
         }
-        for (c, stop) in due {
+        while let Some((c, stop)) = due.pop_front() {
             let caster = &self.actors[&c.actor];
             let target = &self.actors[&c.target];
             let mut reason = stop
@@ -51,7 +51,14 @@ impl World {
             if reason.is_none() {
                 damage = volley.spell(caster, target, INK.damage);
                 if damage == 0 {
-                    reason = Some("targetGone")
+                    reason = Some("targetGone");
+                } else if volley.remaining(target) == 0 && target.role == "guard" {
+                    // This tick's simultaneous releases are already in `due`.
+                    // Only an unfinished wind-up can still be interrupted.
+                    let focus = &mut self.teams.get_mut(&target.owner).unwrap().ink;
+                    if let Some(pending) = focus.pending.take() {
+                        due.push_back((pending, Some("actorDowned")));
+                    }
                 }
             }
             let phase = match (stop, reason) {

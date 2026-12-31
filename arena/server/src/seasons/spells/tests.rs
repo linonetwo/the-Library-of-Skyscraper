@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 const ROOM: Hex = Hex(2, -1);
 const GUARD: &str = "p1-guard";
 const FOE: &str = "p2-scout";
+mod timing;
 mod worker;
 fn world() -> World {
     let mut game = World::new(Schedule::new("test", 8).unwrap().current(0), 0);
@@ -44,8 +45,12 @@ fn wait(w: &mut World) {
 }
 
 fn cast(tick: u64) -> Outcome {
-    Outcome{intents:vec![serde_json::from_value(json!({"actorId":GUARD,"priority":1,"type":"cast","skillId":"ink-strike","targetId":FOE})).unwrap()],
-        chants:vec![serde_json::from_value(json!({"intentIndex":0,"actorId":GUARD,"targetId":FOE,"observedTick":tick,"skillSourceHash":"proof",
+    aim(tick, GUARD, FOE)
+}
+
+fn aim(tick: u64, actor: &str, target: &str) -> Outcome {
+    Outcome{intents:vec![serde_json::from_value(json!({"actorId":actor,"priority":1,"type":"cast","skillId":"ink-strike","targetId":target})).unwrap()],
+        chants:vec![serde_json::from_value(json!({"intentIndex":0,"actorId":actor,"targetId":target,"observedTick":tick,"skillSourceHash":"proof",
         "steps":[{"op":"observe"},{"op":"channel","from":0},{"op":"seal","from":1}]})).unwrap()],..Default::default()}
 }
 
