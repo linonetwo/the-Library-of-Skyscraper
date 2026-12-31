@@ -53,7 +53,10 @@ node --test arena/tools/season-cycle.test.mjs arena/tools/season-load.test.mjs
   不算失败，也不抵消错误。历史事件不计入 HTTP 失败；同一错误可能同时命中采样和事件
   检查，不能相加。只统计服务端仍保留的事件，长时间断线可能错过已滚出窗口的记录。
 - 每次核对排行榜包含全员、无重复、降序、并列跳号（1、1、3）；个人得分必须等于
-  `delivered + controlScore + 5 × defeats`。只允许第 600 拍出现 `result`；
+  `delivered + controlScore + 5 × defeats + objective`。`objective` 只加同一份 `/state`
+  中本队已完成目标的 `scoreValue`，不写死分值，不合计未完成项目，也不依赖事件尾窗。
+  检查完成拍、进度和奖励凭据不重复；旧局没有目标按 0 分。`strategies` 和 `results`
+  分开列出 `objective`，总分已经含奖励。只允许第 600 拍出现 `result`；
   所有席位的最终排名表必须一致，且个人结果与排名表及个人 `report` 一致。
 - `strategies` 给出总量和每队均值。`spent` 为 `12 + delivered - materials`，
   由初始库存、交付和结余反推，不细分建造和维修。`captures` 含反复夺取；

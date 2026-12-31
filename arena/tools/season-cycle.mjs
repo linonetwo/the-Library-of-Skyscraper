@@ -168,7 +168,7 @@ async function cycle(binary, count, report) {
       !seats.some(p => p.report.captures)) issue('competition');
     report.results = seats.filter(p => p.final).map(p => ({
       strategy: p.strategy, rank: p.final.result.rank, score: p.final.result.score,
-      ...p.report, spent: p.spent, materials: p.final.player.materials,
+      ...p.report, objective: p.objective, spent: p.spent, materials: p.final.player.materials,
     })).sort((a, b) => a.rank - b.rank);
     if (low() === 600) {
       stage('readOnly');

@@ -76,6 +76,8 @@ pub struct Team {
     pub report: Report,
     #[serde(default)]
     pub(super) ledger: super::score::Ledger,
+    #[serde(default)]
+    pub(super) objectives: [super::objectives::Progress; 3],
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub splits: Vec<super::archive::Split>,
     // Only protects in-flight compiles. No request survives a restart.
@@ -225,6 +227,7 @@ impl World {
             versions: VecDeque::new(),
             report: Report::default(),
             ledger: super::score::Ledger::new(self.tick),
+            objectives: Default::default(),
             splits: Vec::new(),
             publication: AtomicU64::new(0),
         };

@@ -4,7 +4,24 @@ type ReadonlyView<T> = { readonly [K in keyof T]: ReadonlyView<T[K]> };
 
 export type EntityId = string;
 
+/** Only the authenticated team's current season objective. Not a task patch target. */
+export interface SeasonObjectiveView {
+  readonly objectiveId: 'delivery' | 'shelf' | 'core';
+  readonly phase: 'opening' | 'expansion' | 'conflict';
+  readonly state: 'active' | 'completed';
+  readonly metric: 'deliveries' | 'shelfScore' | 'coreScore';
+  readonly progress: number;
+  readonly progressRequired: number;
+  readonly scoreValue: number;
+  readonly startsAtTick: number;
+  readonly expiresAtTick: number;
+  readonly completedAtTick: number | null;
+  readonly rewardEventId: string | null;
+}
+
 export interface PlayerScriptView {
+  /** Available in seasonal matches even when no objective is configured. */
+  readonly phase?: 'opening' | 'expansion' | 'conflict' | 'settled';
   /** Current short-season spell reserve and exclusive end ticks. */
   readonly ink?: {
     readonly energy: number;
@@ -17,6 +34,7 @@ export interface PlayerScriptView {
   readonly name: string;
   readonly materials: number;
   readonly score: number;
+  readonly objective?: SeasonObjectiveView | null;
   readonly script?: {
     readonly sourceHash: string;
     readonly entry: string;

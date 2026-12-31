@@ -1,10 +1,14 @@
-use super::super::{sight::Sight, world::Preset};
+use super::super::{
+    sight::Sight,
+    world::{Preset, World},
+};
 use super::Job;
 use serde_json::{Value, json};
 use skyscraper_arena_server::script_state::MAX_MEMORY_BYTES;
 
 impl Job<'_> {
-    pub(super) fn request(self, tick: u64, sight: &Sight<'_>) -> Value {
+    pub(super) fn request(self, world: &World, sight: &Sight<'_>) -> Value {
+        let tick = world.tick;
         let bundle = &self.program.script.bundle;
         let preset = match self.team.player.plan.preset {
             Preset::Gather => "gather",
@@ -13,6 +17,8 @@ impl Job<'_> {
         };
         // Keep the season State fields, including home and the original plan.
         let mut player = json!(self.team.player);
+        player["objective"] = self.team.current_objective(&world.season, tick);
+        player["phase"] = json!(world.phase());
         player["name"] = json!(self.owner);
         player["ink"] = self.team.ink.status();
         player["rule"] = json!({"preset": preset, "retreatHp": 35});

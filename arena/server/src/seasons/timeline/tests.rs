@@ -263,8 +263,9 @@ fn chosen_priority_version_block_and_score_belong_to_that_turn_only() {
     assert_eq!(delivery["before"]["cargo"], 5);
     assert_eq!(delivery["after"]["cargo"], 0);
     assert_eq!(first["scoreBefore"], 0);
-    assert_eq!(first["scoreAfter"], 5);
-    assert_eq!(first["scoreDelta"], 5);
+    // The first delivery and its once-only opening reward both settle this turn.
+    assert_eq!(first["scoreAfter"], 10);
+    assert_eq!(first["scoreDelta"], 10);
     assert_eq!(first["actors"][2]["blockedReason"], "notAtTarget");
     assert_eq!(first["actors"][2]["intent"]["roomId"], "pcg:4:1");
     assert_eq!(frames[1]["source"]["sourceHash"], "v2");

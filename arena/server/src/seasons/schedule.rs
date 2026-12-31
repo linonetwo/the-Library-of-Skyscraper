@@ -29,6 +29,9 @@ pub struct Season {
     pub control: Control,
     #[serde(default)]
     pub minimum_teams: usize,
+    // Missing in already-running seasons. Never retrofit new scoring rules.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) objective_rules: Option<super::objectives::Rules>,
 }
 
 #[derive(Clone, Copy)]
@@ -100,6 +103,7 @@ impl Schedule {
             capacity: self.capacity,
             control: Control::Guarded,
             minimum_teams: self.minimum_teams,
+            objective_rules: Some(*super::objectives::DEFAULTS),
         }
     }
 
