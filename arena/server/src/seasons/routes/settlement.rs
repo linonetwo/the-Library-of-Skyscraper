@@ -121,12 +121,22 @@ fn publish(dir: &Directory, claim: &Claim) -> io::Result<()> {
     result
 }
 
-fn record(root: &Directory, seat: &str, current: Evidence, claim: bool) -> io::Result<Value> {
+fn record(
+    root: &Directory,
+    seat: &str,
+    current: Evidence,
+    claim: bool,
+    expected: Option<&header::HeaderValue>,
+) -> io::Result<Option<Value>> {
     // Stable across changes to content, rank, scoring and settlement version.
     let id = digest(&("arena-season-receipt", &current.season_id, seat))?;
     let dir = root.join(format!("{}.receipts", current.season_id));
     let path = dir.join(&id);
     let evidence_id = digest(&current)?;
+    // Compare inside the same operation that publishes this exact evidence.
+    if claim && expected.is_some_and(|tag| tag != format!("\"{id}.{evidence_id}\"").as_str()) {
+        return Ok(None);
+    }
     let bytes = match fs::read(&path) {
         Err(e) if e.kind() == ErrorKind::NotFound => {
             if !claim {
@@ -135,7 +145,7 @@ fn record(root: &Directory, seat: &str, current: Evidence, claim: bool) -> io::R
                 view["receiptId"] = json!(id);
                 view["evidenceId"] = json!(evidence_id);
                 view["claimedAt"] = Value::Null;
-                return Ok(view);
+                return Ok(Some(view));
             }
             publish(
                 &dir,
@@ -168,7 +178,7 @@ fn record(root: &Directory, seat: &str, current: Evidence, claim: bool) -> io::R
         view["state"] = json!("blocked");
         view["currentEvidenceId"] = json!(evidence_id);
     }
-    Ok(view)
+    Ok(Some(view))
 }
 
 pub(super) async fn receipt(
@@ -215,7 +225,20 @@ pub(super) async fn receipt(
         })?;
         let card = results.personal(&seat).ok_or_else(missing)?;
         let current = Evidence::from_card(season, card).ok_or_else(unavailable)?;
-        record(&hub.disk.root, &seat, current, claim).map_err(|_| unavailable())
+        record(
+            &hub.disk.root,
+            &seat,
+            current,
+            claim,
+            headers.get(header::IF_MATCH),
+        )
+        .map_err(|_| unavailable())?
+        .ok_or_else(|| {
+            error(
+                StatusCode::PRECONDITION_FAILED,
+                "账户或成绩已变化，请重新查询",
+            )
+        })
     })
     .await
     .map_err(|_| unavailable())??;
@@ -246,7 +269,7 @@ fn receipt_is_scoped_to_one_account_and_one_sealed_season() {
         for seat in ["first", "second"] {
             let card = disk.results(&season.id).unwrap().personal(seat).unwrap();
             let evidence = Evidence::from_card(season.clone(), card.clone()).unwrap();
-            let claimed = record(&root, seat, evidence, true).unwrap();
+            let claimed = record(&root, seat, evidence, true, None).unwrap().unwrap();
             assert_eq!(claimed["rank"], card["rank"]);
             assert_eq!(claimed["score"], card["score"]);
             assert!(ids.insert(claimed["receiptId"].as_str().unwrap().to_owned()));
