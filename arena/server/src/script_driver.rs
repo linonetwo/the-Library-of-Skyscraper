@@ -1,4 +1,4 @@
-use crate::{script_routes::rule_context, script_worker::ScriptWorkers};
+use crate::{script_routes::player_rule_context, script_worker::ScriptWorkers};
 use serde_json::json;
 use skyscraper_arena_server::{ScriptDecision, Session};
 
@@ -14,12 +14,13 @@ pub async fn advance(session: &mut Session, workers: &ScriptWorkers) {
     let mut decisions = Vec::new();
     let mut official_sources = Vec::new();
     for (owner, script) in &session.scripts {
-        let request =
-            json!({ "bundle": script.bundle, "context": rule_context(snapshot.clone(), owner) });
-        let mut request = request;
-        let state = session.rule_state(owner, script.bundle["sourceHash"].as_str());
-        request["context"]["memory"] = state["memory"].clone();
-        request["context"]["tasks"] = state["tasks"].clone();
+        let context = player_rule_context(
+            session,
+            snapshot.clone(),
+            owner,
+            script.bundle["sourceHash"].as_str(),
+        );
+        let request = json!({ "bundle": script.bundle, "context": context });
         let outcome = workers.execute(&request).await;
         let mut decision = ScriptDecision {
             chants: None,

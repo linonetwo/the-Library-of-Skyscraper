@@ -6,7 +6,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
 };
 use serde_json::{Value, json};
-use skyscraper_arena_server::{PublishedScript, Snapshot, SourceProject};
+use skyscraper_arena_server::{PublishedScript, Session, Snapshot, SourceProject};
 
 pub async fn compile(
     State(store): State<Store>,
@@ -37,11 +37,8 @@ pub async fn preview(
     let hash = compilation["bundle"]["sourceHash"].as_str();
     let context = store
         .with_player(&id, &headers, |session, owner| {
-            let state = session.rule_state(owner, hash);
-            let mut context = rule_context(session.snapshot(), owner);
-            context["memory"] = state["memory"].clone();
-            context["tasks"] = state["tasks"].clone();
-            Ok(context)
+            let snapshot = session.snapshot();
+            Ok(player_rule_context(session, snapshot, owner, hash))
         })
         .await?;
     let mut response =
@@ -54,6 +51,24 @@ pub async fn preview(
             .map_err(service_error)?;
     }
     Ok(Json(response))
+}
+
+/// The caller supplies the session at the decision boundary, including for
+/// historical previews. Private discoveries never enter the shared Snapshot.
+pub(crate) fn player_rule_context(
+    session: &Session,
+    snapshot: Snapshot,
+    owner: &str,
+    hash: Option<&str>,
+) -> Value {
+    let mut context = rule_context(snapshot, owner);
+    let mut state = session.rule_state(owner, hash);
+    context["memory"] = state["memory"].take();
+    context["tasks"] = state["tasks"].take();
+    if let Ok(shelf) = session.shelf_view(owner) {
+        context["world"]["shelf"] = json!(shelf);
+    }
+    context
 }
 
 pub(crate) fn rule_context(snapshot: Snapshot, owner: &str) -> Value {
@@ -138,6 +153,8 @@ pub async fn disable(
 mod history_tests;
 #[cfg(test)]
 mod publish_tests;
+#[cfg(test)]
+mod shelf_tests;
 #[cfg(test)]
 mod tests;
 

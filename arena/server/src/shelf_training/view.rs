@@ -1,5 +1,5 @@
 use super::{Knowledge, Page, Receipt, Rules, Shelf};
-use crate::{Mode, ScenarioId, Session};
+use crate::{Mode, Position, ScenarioId, Session};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -7,6 +7,8 @@ use serde::Serialize;
 pub struct ShelfView {
     tick: u64,
     shelf_id: String,
+    room_id: String,
+    position: Position,
     reach_milli: u64,
     experiment_cost: u32,
     candidate: Option<Page>,
@@ -41,8 +43,11 @@ impl Session {
 
     pub fn shelf_view(&self, owner: &str) -> Result<ShelfView, String> {
         let shelf = self.training_shelf()?;
+        let (room_id, position) = shelf.location(self)?;
         let knowledge = self.shelf_knowledge.get(owner);
         Ok(ShelfView {
+            room_id,
+            position,
             tick: self.tick,
             remaining_ticks: shelf.remaining_ticks(self, owner, &shelf.page),
             shelf_id: shelf.rules.shelf_id,
