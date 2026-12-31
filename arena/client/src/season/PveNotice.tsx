@@ -1,5 +1,5 @@
 import type { Room, State } from "./api";
-import { alternateStock, encounter } from "./pve";
+import { alternateStock, encounter, pveText } from "./pve";
 
 export function PveNotice({
   room,
@@ -14,22 +14,35 @@ export function PveNotice({
   escort: () => void;
   avoid: (next: Room) => void;
 }) {
-  const notice = encounter(room, state.actors);
+  const text = pveText();
+  const notice = encounter(room, state.actors, navigator.language);
   if (!notice) return null;
   const material = room.pve?.trigger === "resource_pressure";
   const alternate = material && alternateStock(state);
   return (
-    <div className="sc-row sc-pve" data-pve={notice.kind}>
+    <div className="sc-pve" data-pve={notice.kind}>
       <span role="status">{notice.label}</span>
       {material && (
-        <button disabled={disabled} onClick={escort}>
-          护送示例
-        </button>
-      )}
-      {alternate && (
-        <button disabled={disabled} onClick={() => avoid(alternate)}>
-          绕开
-        </button>
+        <div className="sc-row">
+          <button disabled={disabled} onClick={escort}>
+            {text.escort} · {text.en ? "Gatherer + scout" : "采集员与侦察员"}
+          </button>
+          {alternate && (
+            <button
+              disabled={disabled}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    `${text.detour} (${alternate.q}, ${alternate.r})\n${text.confirm}`,
+                  )
+                )
+                  avoid(alternate);
+              }}
+            >
+              {text.detour} ({alternate.q}, {alternate.r})
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

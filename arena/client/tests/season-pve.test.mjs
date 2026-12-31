@@ -1,10 +1,70 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { useProject } from "../src/season/useProject.ts";
 import { alternateStock, encounter, isPveGuard } from "../src/season/pve.ts";
 
 const stock = { id: "site", kind: "resource", resources: 10, q: 1, r: 0 };
 const pve = { trigger: "resource_pressure", threshold: 17 };
 const guard = { owner: "pve", role: "guard", roomId: stock.id, hp: 45 };
+
+test("visible guards supersede warnings in both languages", () => {
+  const site = { ...stock, pve: { ...pve, spawnAtTick: 40 } };
+  assert.match(encounter(site, [], "en-US").label, /due on tick 40/);
+  assert.match(encounter(site, [guard], "en").label, /present · HP 45/);
+  assert.match(encounter(site, [guard], "zh").label, /守卫已出现/);
+});
+
+test("legacy entry survives sample deployment and remount with its original imports", (t) => {
+  const key = "arena.season.draft:test-1:p1";
+  const source = "import './lib'";
+  const storage = new Map([[key, source]]);
+  const old = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  t.after(() => {
+    if (old) Object.defineProperty(globalThis, "localStorage", old);
+    else delete globalThis.localStorage;
+  });
+  let full = true;
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (k) => storage.get(k) ?? null,
+      removeItem: (k) => storage.delete(k),
+      setItem(k, v) {
+        if (full) throw new Error("quota");
+        storage.set(k, v);
+      },
+    },
+  });
+  function mount(initial, scope) {
+    let hook;
+    function Editor() {
+      hook = useProject({ seasonId: "test-1", playerId: "p1" }, initial, scope);
+      return null;
+    }
+    renderToStaticMarkup(createElement(Editor));
+    return hook;
+  }
+  const files = { "src/app.ts": "// live", "src/lib.ts": "export {}" };
+  const personal = mount({ entry: "src/app.ts", files });
+  assert.equal(personal.preserve(), false);
+  assert.equal(storage.get(key), source);
+  full = false;
+  assert.equal(personal.preserve(), true);
+  assert.equal(storage.has(key), false);
+  const sample = { entry: "main.ts", files: { "main.ts": "// escort" } };
+  mount(sample, "escort").edit("// edited escort");
+  personal.deployed(sample, true);
+  assert.deepEqual(mount(sample).project, {
+    entry: "src/app.ts",
+    files: { ...files, "src/app.ts": source },
+  });
+  assert.equal(
+    mount(sample, "escort").project.files["main.ts"],
+    "// edited escort",
+  );
+});
 
 test("trigger, warning, visible guard and cooldown are distinct observations", () => {
   const room = { ...stock, pve };

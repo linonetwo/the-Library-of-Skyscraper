@@ -37,7 +37,7 @@ import {
 } from "./api";
 import { Board } from "./Map";
 import { PveNotice } from "./PveNotice";
-import { isPveGuard } from "./pve";
+import { isPveGuard, pveText } from "./pve";
 import { Assignments } from "./duties/Assignments";
 import { TaskQueue } from "./tasks/TaskQueue";
 import { Editor } from "./Editor";
@@ -52,7 +52,15 @@ import "./season.css";
 import "./reports/objectives.css";
 
 type Panel =
-  "plan" | "duties" | "tasks" | "rank" | "events" | "code" | "escort" | "research" | null;
+  | "plan"
+  | "duties"
+  | "tasks"
+  | "rank"
+  | "events"
+  | "code"
+  | "escort"
+  | "research"
+  | null;
 function Battle({
   seat,
   leave,
@@ -163,6 +171,7 @@ function Battle({
       </div>
     );
   const { player, season, actors, script, rooms } = state;
+  const text = pveText();
   const room = rooms.find((r) => r.id === target);
   const squad = actors.filter((a) => a.owner === player.id);
   const study = player.plan.study;
@@ -396,67 +405,74 @@ function Battle({
                   }}
                 />
               )}
-              <div className={state.tasks ? "sp-actions" : "sq-legacy"}>
-                <button
-                  className="sd-entry"
-                  disabled={busy}
-                  onClick={() => show("duties", target)}
-                >
-                  <Swords /> 小队分工{" "}
-                  {!state.tasks && <small>逐人安排策略</small>}
-                </button>
-                {state.tasks && (
-                  <button disabled={busy} onClick={() => show("tasks")}>
-                    任务队列 · {state.tasks.items.length}
+              <div className="sc-plan-details" key={target}>
+                <div className={state.tasks ? "sp-actions" : "sq-legacy"}>
+                  <button
+                    className="sd-entry"
+                    disabled={busy}
+                    onClick={() => show("duties", target)}
+                  >
+                    <Swords /> 小队分工{" "}
+                    {!state.tasks && <small>逐人安排策略</small>}
                   </button>
+                  {state.tasks && (
+                    <button disabled={busy} onClick={() => show("tasks")}>
+                      任务队列 · {state.tasks.items.length}
+                    </button>
+                  )}
+                </div>
+                {room && (
+                  <>
+                    <p className="sc-row">
+                      <span>
+                        {room.owner === player.id
+                          ? "己方"
+                          : room.owner
+                            ? teamLabel(room.owner)
+                            : "无主"}
+                      </span>
+                      <span>材料 {room.resources}</span>
+                      <span>防御塔 {room.tower}/100</span>
+                    </p>
+                    {actors
+                      .filter((a) => a.roomId === room.id && !isPveGuard(a))
+                      .map((a) => (
+                        <p key={a.id} className="sc-member">
+                          {a.role === "guard" ? (
+                            <Shield />
+                          ) : a.role === "scout" ? (
+                            <Compass />
+                          ) : (
+                            <Package />
+                          )}
+                          <b>
+                            {a.owner === player.id
+                              ? "己方"
+                              : teamLabel(a.owner)}{" "}
+                            · {actorName(a)}
+                          </b>
+                          <span>{activity[a.state] ?? a.state}</span>
+                          <span>生命 {a.hp}</span>
+                          <span>携带 {a.cargo}</span>
+                        </p>
+                      ))}
+                  </>
                 )}
               </div>
-              {room && (
-                <>
-                  <p className="sc-row">
-                    <span>
-                      {room.owner === player.id
-                        ? "己方"
-                        : room.owner
-                          ? teamLabel(room.owner)
-                          : "无主"}
-                    </span>
-                    <span>材料 {room.resources}</span>
-                    <span>防御塔 {room.tower}/100</span>
-                  </p>
-                  {actors
-                    .filter((a) => a.roomId === room.id && !isPveGuard(a))
-                    .map((a) => (
-                      <p key={a.id} className="sc-member">
-                        {a.role === "guard" ? (
-                          <Shield />
-                        ) : a.role === "scout" ? (
-                          <Compass />
-                        ) : (
-                          <Package />
-                        )}
-                        <b>
-                          {a.owner === player.id ? "己方" : teamLabel(a.owner)}{" "}
-                          · {actorName(a)}
-                        </b>
-                        <span>{activity[a.state] ?? a.state}</span>
-                        <span>生命 {a.hp}</span>
-                        <span>携带 {a.cargo}</span>
-                      </p>
-                    ))}
-                </>
-              )}
-              <div className="sc-row">
-                目标 · {coordinates(target ?? "自动")}
+              <div className="sc-row sc-plan-summary">
+                <span>
+                  {text.plan} ·{" "}
+                  {coordinates(target ?? (text.en ? "Auto" : "自动"))}
+                  {script && <strong> · {text.stop}</strong>}
+                </span>
                 <button
                   disabled={busy || !target}
                   onClick={() => setTarget(null)}
                 >
-                  恢复自动
+                  {text.auto}
                 </button>
               </div>
-              <p>点击地图指定目标。{script && "下令将停用脚本。"}</p>
-              <div className="sc-row">
+              <div className="sc-row sc-plan-order">
                 {(Object.keys(presets) as Plan["preset"][]).map((k) => (
                   <button
                     key={k}
@@ -464,17 +480,25 @@ function Battle({
                     aria-pressed={preset === k}
                     onClick={() => setPreset(k)}
                   >
-                    {presets[k]}
+                    {(text.presets ?? presets)[k]}
                   </button>
                 ))}
+                <button
+                  className="sc-gold"
+                  disabled={busy || settled || (!!target && !room)}
+                  onClick={() => submit({ preset, target, study })}
+                >
+                  {settled
+                    ? text.en
+                      ? "Ended"
+                      : "已结算"
+                    : busy
+                      ? text.en
+                        ? "Sending…"
+                        : "下令中…"
+                      : text.order}
+                </button>
               </div>
-              <button
-                className="sc-gold"
-                disabled={busy || settled || (!!target && !room)}
-                onClick={() => submit({ preset, target, study })}
-              >
-                {settled ? "已结算" : busy ? "下令中…" : "下达指令"}
-              </button>
             </>
           )}
           {receipt && <p role="status">{receipt}</p>}

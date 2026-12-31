@@ -109,7 +109,7 @@ export function Board({
             const present = actors.filter(
               (a) => a.roomId === room.id && a.hp > 0,
             );
-            const notice = encounter(room, present);
+            const notice = encounter(room, present, navigator.language);
             const units = present.filter((a) => !isPveGuard(a));
             const team = units.filter((a) => a.owner === player.id);
             const allies = team.length;

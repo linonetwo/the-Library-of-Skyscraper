@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Project, Seat } from "./api";
-import { editorProject, type SavedProject } from "./project";
+import { editorProject, type SavedProject } from "./project.ts";
+import { pveText } from "./pve.ts";
 
 export function readProject(data?: SavedProject | null): {
   project?: Project;
@@ -41,6 +42,23 @@ export function useProject(
   const project = draft ?? current;
   const [file, setFile] = useState(project.entry);
   const [error, setError] = useState("");
+  // A legacy entry depends on the current published files. Snapshot them
+  // before a sample or rollback can replace that base.
+  function preserve() {
+    try {
+      if (draft) {
+        localStorage.setItem(`${key}:project`, JSON.stringify(draft));
+        localStorage.removeItem(key);
+      } else if (localStorage.getItem(key) !== null) {
+        throw new Error("Unread draft");
+      }
+      setError("");
+      return true;
+    } catch {
+      setError(pveText().failed);
+      return false;
+    }
+  }
   function save(next?: Project) {
     setDraft(next);
     try {
@@ -64,5 +82,15 @@ export function useProject(
   function edit(text: string) {
     save({ ...project, files: { ...project.files, [file]: text } });
   }
-  return { project, draft, file, setFile, edit, replace, deployed, error };
+  return {
+    project,
+    draft,
+    file,
+    setFile,
+    edit,
+    replace,
+    deployed,
+    error,
+    preserve,
+  };
 }

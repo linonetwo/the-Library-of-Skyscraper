@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { pveText } from "./pve";
 import { Preview, usePreview } from "./Preview";
 import type { Project, Rollback, Seat, State } from "./api";
 import { editorProject, type SavedProject } from "./project";
@@ -50,9 +51,9 @@ function ProjectEditor({
   initial,
 }: Props & { initial: Project }) {
   const [history, setHistory] = useState(false);
-  const [sample, setSample] = useState<"team" | "escort" | null>(
-    startEscort ? "escort" : null,
-  );
+  const text = pveText();
+  const [confirmEscort, setConfirmEscort] = useState(startEscort);
+  const [sample, setSample] = useState<"team" | "escort" | null>(null);
   const personal = useProject(seat, initial);
   const team = useProject(seat, teamExample, "team");
   const escort = useProject(seat, escortExample, "escort");
@@ -62,6 +63,29 @@ function ProjectEditor({
     : personal;
   const { entry, files } = project;
   const preview = usePreview(seat, project);
+  if (confirmEscort)
+    return (
+      <>
+        <strong>{text.escort}</strong>
+        <p>{text.purpose}</p>
+        <p>{text.separate}</p>
+        {personal.error && <p role="alert">{personal.error}</p>}
+        <button disabled={disabled} onClick={() => setConfirmEscort(false)}>
+          {text.cancel}
+        </button>
+        <button
+          className="sc-gold"
+          disabled={disabled}
+          onClick={() => {
+            if (!personal.preserve()) return;
+            setSample("escort");
+            setConfirmEscort(false);
+          }}
+        >
+          {text.open}
+        </button>
+      </>
+    );
   if (preview.trial)
     return (
       <Preview
@@ -73,12 +97,7 @@ function ProjectEditor({
     );
   const unavailable = disabled || settled || !files[entry]?.trim();
   function take(next?: Project) {
-    if (
-      history &&
-      draft &&
-      !window.confirm("取回此版本将替换未发布的本地草稿，是否继续？")
-    )
-      return;
+    if (draft && !window.confirm(text.replace)) return;
     replace(next);
     clearReceipt();
     setHistory(false);
@@ -115,7 +134,7 @@ function ProjectEditor({
           settled={settled}
           take={take}
           rollback={async (sourceHash, next) => {
-            if (await publish({ sourceHash })) {
+            if (personal.preserve() && (await publish({ sourceHash }))) {
               personal.deployed(next, true);
               setHistory(false);
             }
@@ -125,14 +144,14 @@ function ProjectEditor({
         <>
           <div className="sc-row sq-samples">
             <b>
-              {sample === "escort" ? "护送示例" : sample ? "队伍协作" : entry}
+              {sample === "escort" ? text.escort : sample ? "队伍协作" : entry}
               {!sample && draft && " · 草稿"}
             </b>
             <button disabled={disabled || !draft} onClick={() => take()}>
               {sample ? "还原示例" : "还原"}
             </button>
             {sample ? (
-              <small>单独保存，不覆盖原草稿</small>
+              <small>{text.separate}</small>
             ) : (
               <>
                 <button
@@ -144,6 +163,11 @@ function ProjectEditor({
                 <button
                   disabled={disabled}
                   onClick={() => {
+                    if (
+                      !window.confirm(text.switchTeam) ||
+                      !personal.preserve()
+                    )
+                      return;
                     clearReceipt();
                     setSample("team");
                   }}
@@ -153,27 +177,12 @@ function ProjectEditor({
               </>
             )}
             {!sample && tasksEnabled && (
-              <button
-                disabled={disabled}
-                onClick={() => {
-                  if (
-                    !draft ||
-                    window.confirm(
-                      "载入任务示例将替换未发布的本地草稿，是否继续？",
-                    )
-                  )
-                    take(taskExample());
-                }}
-              >
+              <button disabled={disabled} onClick={() => take(taskExample())}>
                 任务示例
               </button>
             )}
           </div>
-          {sample === "escort" && (
-            <small>
-              两人采运，守卫护送。预警时采运队员回据点，守卫留下反击。
-            </small>
-          )}
+          {sample === "escort" && <small>{text.purpose}</small>}
           {Object.keys(files).length > 1 && (
             <select
               className="room-select"
