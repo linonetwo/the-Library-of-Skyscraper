@@ -112,14 +112,13 @@ impl Sample {
         let stairs = STAIRS
             .into_iter()
             .enumerate()
-            .filter_map(move |(index, r)| {
-                self.in_rect(r).then(|| {
-                    let rise = self.y - r.y[0] * self.d;
-                    (
-                        Surface::Stair(index as u8),
-                        2 * (self.z - index as i64 * STOREY * self.d) - rise,
-                    )
-                })
+            .filter(move |(_, r)| self.in_rect(*r))
+            .map(move |(index, r)| {
+                let rise = self.y - r.y[0] * self.d;
+                (
+                    Surface::Stair(index as u8),
+                    2 * (self.z - index as i64 * STOREY * self.d) - rise,
+                )
             });
         floors.chain(stairs)
     }
