@@ -66,11 +66,6 @@ void main() {
     color=vec4(0.);
     return;
   }
-  if(uPhase>2.5){
-    vec4 glyph=texture(uCel,uv);
-    color=vec4(glyph.rgb*glyph.a,glyph.a)*uStrength;
-    return;
-  }
   float d=uPhase<.5 ? quill(uv) : shards(uv);
   float aa=clamp(fwidth(d),.4,1.8);
   float alpha=(1.-smoothstep(1.25-aa,1.25+aa,d))*uStrength;

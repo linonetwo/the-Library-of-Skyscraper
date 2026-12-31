@@ -87,11 +87,6 @@ function program(gl: WebGL2RenderingContext) {
     to = uniform("uTo"),
     time = uniform("uT");
   const textures = new WeakMap<Piece["image"], WebGLTexture>();
-  const digits = document.createElement("canvas");
-  digits.width = 128;
-  digits.height = 64;
-  const pen = digits.getContext("2d")!;
-  let lastDamage = 0;
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.enableVertexAttribArray(0);
@@ -196,49 +191,6 @@ function program(gl: WebGL2RenderingContext) {
       flight.phase === "flight" ? 1 : 1 - flight.age * flight.age,
     );
     mesh(ribbon(flight, v), true);
-    if (flight.phase === "hit") {
-      // Actual debit only. A billboard through the recorded contact, not
-      // the current actor, and still behind all foreground geometry.
-      const value = flight.cue.damage;
-      if (lastDamage !== value) {
-        pen.clearRect(0, 0, 128, 64);
-        pen.font = "bold 44px Georgia, serif";
-        pen.textAlign = "center";
-        pen.strokeStyle = "#211526";
-        pen.fillStyle = "#fff2ba";
-        pen.lineWidth = 8;
-        pen.strokeText(`−${value}`, 64, 47);
-        pen.fillText(`−${value}`, 64, 47);
-        const texture = textures.get(digits);
-        if (texture) {
-          gl.bindTexture(gl.TEXTURE_2D, texture);
-          gl.texSubImage2D(
-            gl.TEXTURE_2D,
-            0,
-            0,
-            0,
-            gl.RGBA,
-            gl.UNSIGNED_BYTE,
-            digits,
-          );
-        }
-        lastDamage = value;
-      }
-      const vertices: number[] = [];
-      for (const u of [0, 1])
-        for (const y of [0, 1]) {
-          const side = ((u - 0.5) * 64) / 0.128;
-          vertices.push(
-            side,
-            -side,
-            (49 + flight.age * 14 - y * 32) / rise,
-            u,
-            y,
-          );
-        }
-      gl.uniform1f(phase, 3);
-      cel({ image: digits, vertices: new Float32Array(vertices) });
-    }
     c.drawImage(
       gl.canvas as HTMLCanvasElement,
       0,

@@ -66,6 +66,9 @@ try {
     await frame("flight", 44, 0.65);
     await frame("hit", 46, 0.22);
     await frame("impact", 45, 0.22, true);
+    const follow = { camera: { following: "p1-guard" } };
+    await frame("follow-hit", 46, 0.22, false, follow);
+    await frame("follow-board", 45, 0.22, true, follow);
     const probe = async (name, ...args) => {
       const count = await page.evaluate((args) => window.probe(...args), args);
       if (out)

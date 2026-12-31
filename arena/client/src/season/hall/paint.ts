@@ -9,6 +9,7 @@ import { nock } from "./bolt/rod";
 import { sampleBolt, type Flight } from "./bolt/segments";
 import { silhouettes, type Cut } from "./bolt/depth";
 import { quillPass } from "./bolt/pass";
+import { contactMark } from "./bolt/contact";
 import { actor, furnishing } from "./sprites";
 import { cover } from "./bookcase";
 import { actorDepth, isCover, type Cover } from "./cover";
@@ -334,5 +335,13 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
         },
         f,
       );
+  for (const flight of flights) {
+    if (
+      flight.phase !== "flight" &&
+      flight.cue.source === following &&
+      flight.head.z < (active + 1) * v.storey
+    )
+      contactMark(c, flight, camera.hud);
+  }
   c.resetTransform();
 }
