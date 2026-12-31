@@ -78,7 +78,6 @@ export function Assignments({
         changed={changed}
         busy={busy}
         room={room}
-        conflict={phase === "conflict"}
         edit={edit}
       />
       <small>

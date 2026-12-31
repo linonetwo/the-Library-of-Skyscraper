@@ -10,18 +10,16 @@ export function DutyPicker({
   changed,
   busy,
   room,
-  conflict,
   edit,
 }: {
   jobs: Duties;
   changed: boolean;
   busy: boolean;
   room?: Room;
-  conflict: boolean;
   edit: (next: Duties) => void;
 }) {
   const expand = roles.some((role) => jobs[role] === "expand");
-  const eligible = room && room.kind !== "base" && (room.kind !== "core" || conflict);
+  const eligible = room && room.kind !== "base";
   return (
     <>
       <div className="sc-row">

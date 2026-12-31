@@ -54,9 +54,7 @@ const jobs: Duties = ${config};
 
 export function decide(ctx: RuleContext): RuleDecisionResult {
   const { world, squad } = ctx;
-  const { home, objective } = ctx.player as RuleContext["player"] & {
-    home: string; objective?: { phase: string } | null;
-  };
+  const { home } = ctx.player as RuleContext["player"] & { home: string };
   const base = world.rooms.find(r => r.id === home)!;
   type Room = typeof world.rooms[number];
   function distance(r: Room) {
@@ -68,8 +66,7 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
     ["shelf", "resource"].includes(r.kind) && distance(r) <= 3);
   const rank = (r: Room) => (String(r.kind) === "shelf" ? 0 : 4) + distance(r);
   nearby.sort((a, b) => rank(a) - rank(b));
-  const target = world.rooms.find(r => r.id === jobs.target && r.kind !== "base" &&
-    (String(r.kind) !== "core" || objective?.phase === "conflict"));
+  const target = world.rooms.find(r => r.id === jobs.target);
   const intents: ActionIntentDraft[] = [];
   const workers: typeof squad.actors[number][] = [];
   for (const a of squad.actors) {
@@ -87,7 +84,8 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
     } else if (a.cargo > 0 || job === "defend") {
       if (here !== home) intents.push({ type: "move", actorId, roomId: home, priority: 70 });
     } else {
-      const goal = target ?? nearby.shift();
+      // 指定地点暂不可见就等待，不改道。能否占领由服务器判定。
+      const goal = jobs.target === null ? nearby.shift() : target;
       if (!goal) continue;
       if (here !== goal.id) intents.push({ type: "move", actorId, roomId: goal.id, priority: 40 });
       else if (goal.owner !== a.owner) intents.push({ type: "claim", actorId, roomId: here, priority: 50 });

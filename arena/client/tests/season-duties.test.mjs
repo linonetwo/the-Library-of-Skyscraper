@@ -4,12 +4,13 @@ import test from "node:test";
 import { defaults, readDuties, template } from "../src/season/duties/template.ts";
 
 const source = (s) => `data:text/javascript,${encodeURIComponent(stripTypeScriptTypes(s))}`;
-async function decide(jobs, actors, rooms = [], enemies = []) {
+async function decide(jobs, actors, rooms = [], enemies = [], player = {}) {
   const { files } = template({ ...defaults, ...jobs });
   const main = files["main.ts"].replace("./gather", source(files["gather.ts"]));
   const rule = await import(source(main));
   const result = rule.decide({
-    player: { id: "p1", home: "base" },
+    tick: 420,
+    player: { id: "p1", home: "base", ...player },
     squad: { actors },
     world: { rooms: [room("base", 0), ...rooms], actors: [...actors, ...enemies] },
   });
@@ -57,6 +58,25 @@ test("a reassigned worker returns cargo, then claims and holds the selected room
   assert.equal((await issue({ cargo: 2 })).type, "deliver");
   assert.equal((await issue({ roomId: "hall" })).type, "claim");
   assert.equal(await issue({ roomId: "hall" }, "p1"), undefined);
+});
+
+test("explicit core orders never depend on objective or phase; the server adjudicates claims", async () => {
+  const core = { ...room("core", 0), id: "pcg:0:0" };
+  const shelf = { ...room("shelf", 1), id: "pcg:4:1" };
+  const jobs = { target: core.id };
+  const atCore = actor("scout", { roomId: core.id });
+  for (const player of [
+    {}, { objective: null }, { phase: "conflict" }, { phase: "opening" },
+    { objective: { phase: "expansion" } }, { objective: { phase: "conflict" } },
+  ]) {
+    const [claim] = await decide(jobs, [atCore], [core, shelf], [], player);
+    assert.deepEqual([claim.type, claim.roomId], ["claim", core.id]);
+    const [move] = await decide(jobs, [actor("scout")], [core, shelf], [], player);
+    assert.deepEqual([move.type, move.roomId], ["move", core.id]);
+  }
+  assert.deepEqual(await decide(jobs, [atCore], [{ ...core, owner: "p1" }, shelf]), []);
+  assert.deepEqual(await decide(jobs, [actor("scout")], [shelf]), []);
+  assert.equal((await decide({}, [atCore], [core, shelf]))[0].roomId, shelf.id);
 });
 
 test("guard retreats when hurt, attacks a visible opponent and skips downed members", async () => {
