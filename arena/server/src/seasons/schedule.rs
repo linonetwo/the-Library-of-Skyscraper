@@ -34,6 +34,7 @@ pub struct Season {
 #[derive(Clone, Copy)]
 pub struct Schedule {
     pub name: &'static str,
+    shard: u16,
     pub interval: u64,
     duration: u64,
     tick_seconds: u64,
@@ -42,14 +43,29 @@ pub struct Schedule {
 }
 
 impl Schedule {
+    pub fn on_shard(mut self, shard: u16) -> Self {
+        self.shard = shard;
+        self
+    }
+
+    pub fn namespace(self) -> String {
+        if self.shard == 0 {
+            self.name.into()
+        } else {
+            format!("{}-{}", self.name, self.shard)
+        }
+    }
+
+    pub fn opened(self, id: &str) -> Option<u64> {
+        let (profile, timestamp) = id.rsplit_once('-')?;
+        (profile == self.namespace())
+            .then(|| timestamp.parse().ok())
+            .flatten()
+    }
+
     pub fn past_retention(self, id: &str, time: u64) -> bool {
-        let Some((profile, opened)) = id.rsplit_once('-') else {
-            return false;
-        };
-        profile == self.name
-            && opened
-                .parse::<u64>()
-                .is_ok_and(|at| time.saturating_sub(at) >= self.duration + self.interval)
+        self.opened(id)
+            .is_some_and(|at| time.saturating_sub(at) >= self.duration + self.interval)
     }
 
     pub fn new(name: &str, capacity: usize) -> Result<Self, &'static str> {
@@ -61,6 +77,7 @@ impl Schedule {
         };
         Ok(Self {
             name,
+            shard: 0,
             interval,
             duration,
             tick_seconds,
@@ -76,7 +93,7 @@ impl Schedule {
     pub fn current(self, now: u64) -> Season {
         let opens_at = now - now % self.interval;
         Season {
-            id: format!("{}-{opens_at}", self.name),
+            id: format!("{}-{opens_at}", self.namespace()),
             opens_at,
             ends_at: opens_at + self.duration,
             tick_seconds: self.tick_seconds,

@@ -1,13 +1,22 @@
 import { glow, line, path, type Art, type Brush } from "./art";
-import { project, rise, type Actor, type Furniture } from "./model";
+import { project, rise, type Furniture } from "./model";
+import type { Pose } from "./motion";
 
 // Atlas furniture shares a 64,172 foot pivot. Keep detail inside each
 // furnishing rather than filling the server's empty slots or walkways.
-export function furnishing(c: Brush, art: Art, f: Furniture) {
+export function furnishing(c: Brush, art: Art, f: Furniture, depth: number) {
   const { x, y } = project(f);
   c.save();
   c.translate(x, y);
-  glow(c, 0, 0, 111, 44, "#120c18ec");
+  const north = f.y < depth / 2;
+  const bay = Math.floor(f.x / 6000);
+  const detail = (bay + Number(north)) % 3;
+  if (north && f.kind !== "SteamWall") c.scale(-1, 1);
+  c.save();
+  c.transform(1, -0.35, 0, 1, 0, 0);
+  glow(c, 0, 2, 110, 41, "#120c18e0");
+  glow(c, 0, 0, 76, 23, "#120c18ef");
+  c.restore();
   function sprite(n: number, size: number, x = 0, y = 0) {
     c.drawImage(
       art.atlas,
@@ -23,11 +32,21 @@ export function furnishing(c: Brush, art: Art, f: Furniture) {
   }
   switch (f.kind) {
     case "Archive":
-      sprite(7, 1.48);
+      sprite(7, detail === 1 ? 1.35 : 1.53);
+      if (detail !== 2) {
+        glow(c, -42, 30, 44, 14, "#150e15f0");
+        sprite(detail === 0 ? 1 : 5, 0.85, -42, 28);
+      }
       break;
     case "WritingDesk":
       sprite(0, 1.34);
-      sprite(1, 0.8, -45, -61);
+      if (detail === 1) {
+        glow(c, 54, 32, 42, 16, "#130c16ed");
+        sprite(3, 0.93, 54, 32);
+      } else {
+        // Keep the book pile inside the front corner of the desktop.
+        sprite(1, 0.61, -39, -59);
+      }
       break;
     case "Settle":
       sprite(3, 1.25);
@@ -69,6 +88,29 @@ export function furnishing(c: Brush, art: Art, f: Furniture) {
           );
         }
       }
+      for (const dx of [-33, 0, 33]) {
+        for (const y of [-12, -25])
+          line(c, "#ddad72", 5, dx - 13, y, dx + 13, y);
+      }
+      c.beginPath();
+      c.arc(-33, -49, 17, 0, Math.PI * 2);
+      c.fillStyle = "#ba8248";
+      c.fill();
+      c.strokeStyle = "#42232a";
+      c.lineWidth = 4;
+      c.stroke();
+      for (let i = 0; i < 6; i++) {
+        const angle = (i * Math.PI) / 3;
+        line(
+          c,
+          "#663035",
+          3,
+          -33,
+          -49,
+          -33 + Math.cos(angle) * 15,
+          -49 + Math.sin(angle) * 15,
+        );
+      }
       break;
   }
   c.restore();
@@ -77,26 +119,85 @@ export function furnishing(c: Brush, art: Art, f: Furniture) {
 export function actor(
   c: Brush,
   art: Art,
-  a: Actor,
+  a: Pose,
   own: boolean,
   focus: boolean,
 ) {
   const { x, y } = project(a);
   c.save();
   c.translate(x, y);
-  glow(c, 0, 1, 66, 23, "#110916ef");
+  const walking = a.stride !== undefined;
+  const phase =
+    ((a.stride ?? 0) +
+      (a.role === "guard" ? 0.36 : a.role === "scout" ? 0.68 : 0)) *
+    2 *
+    Math.PI;
+  const slope = a.surface === "stair";
+  const bob = walking ? 3 * Math.abs(Math.sin(phase)) : 0;
+  const turn = a.facing ?? (own ? 1 : -1);
+  c.save();
+  if (slope) c.transform(1, 0.31, 0, 0.54, 0, 0);
+  glow(c, 0, 0, 42, 14, "#100e1bcb");
   const color = own ? "#7cffe4" : "#ff9980";
   c.beginPath();
-  c.ellipse(0, 0, focus ? 45 : 33, focus ? 20 : 15, 0, 0, 2 * Math.PI);
+  c.ellipse(0, 0, focus ? 33 : 27, focus ? 13 : 10, 0, 0.55, Math.PI - 0.55);
   c.strokeStyle = color;
-  c.lineWidth = focus ? 3 : 1.5;
+  c.lineWidth = focus ? 2 : 1;
   c.stroke();
-  const h = 1820 * rise;
+  c.restore();
+  const h =
+    (a.role === "guard" ? 1850 : a.role === "scout" ? 1740 : 1800) * rise;
   const figure = a.role === "guard" ? art.guard : art.scout;
   const w = (h * figure.width) / figure.height;
-  if (!own) c.scale(-1, 1);
-  c.drawImage(figure, -w / 2, -h, w, h);
-  if (a.role === "gatherer") c.drawImage(art.cape, -w / 2, -h, w, h);
+  c.scale(turn, 1);
+  const lean = walking ? (slope ? 6 : 3) : a.role === "scout" ? 2 : 0;
+  const joint = h * 0.34;
+  // The sheet includes the entire silhouette; keep its upper body and cape
+  // together. Shear each leg about the same seam, lifting only the swing leg.
+  for (const side of [-1, 1]) {
+    const sign = side * Math.cos(phase);
+    const swing = walking ? sign * 11 : 0;
+    const lift = walking
+      ? Math.max(0, side * Math.sin(phase)) * (slope ? 11 : 6)
+      : 0;
+    const center = figure === art.guard ? 0.55 : 0.54;
+    const x = side < 0 ? 0 : center,
+      fraction = side < 0 ? center : 1 - center;
+    const toe = side * w * 0.224 + swing;
+    const support = slope ? turn * toe * 0.305 : 0;
+    const sole = support - lift + 1;
+    glow(c, toe, support, 14, 4.8, lift > 3 ? "#100b1950" : "#0a0711fa");
+    c.save();
+    c.translate(0, -joint - bob);
+    c.transform(1, 0, swing / joint, (joint + sole + bob) / joint, 0, 0);
+    c.drawImage(
+      figure,
+      x * figure.width,
+      figure.height * 0.66,
+      figure.width * fraction,
+      figure.height * 0.34,
+      (x - 0.5) * w,
+      0,
+      w * fraction,
+      joint,
+    );
+    c.restore();
+  }
+  c.translate(0, -joint - bob);
+  c.transform(1, 0, -lean / (h - joint), 1, 0, 0);
+  c.drawImage(
+    figure,
+    0,
+    0,
+    figure.width,
+    figure.height * 0.66,
+    -w / 2,
+    -h + joint,
+    w,
+    h - joint + 0.75,
+  );
+  if (a.role === "gatherer") c.drawImage(art.cape, -w / 2, -h + joint, w, h);
+  c.translate(0, joint);
   if (focus) {
     path(c, -10, -h - 21, 0, -h - 9, 10, -h - 21);
     c.fillStyle = "#ffe098";

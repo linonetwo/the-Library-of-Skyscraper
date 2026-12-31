@@ -6,6 +6,7 @@ export type Actor = Point & {
   role: string;
   hp: number;
   state: string;
+  surface?: "floor" | "stair" | "bridge";
 };
 export type Furniture = Point & {
   kind: "Archive" | "WritingDesk" | "Settle" | "SteamWall" | "Lamp";

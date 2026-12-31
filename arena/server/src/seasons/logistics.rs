@@ -2,6 +2,7 @@ use super::{
     economy::{LOAD, Tech},
     hex::Hex,
     orders::Order,
+    score::{Reason, SiteIncome},
     sight::{Index, Kind},
     world::World,
 };
@@ -48,6 +49,7 @@ impl World {
             let team = self.teams.get_mut(&a.owner).unwrap();
             let at_home = pos == team.player.home;
             a.state = match order {
+                Order::Climb(goal) => a.walk_to(goal),
                 Order::Move(to) if to != pos => {
                     a.room_id = pos.step(to);
                     "moving"
@@ -77,8 +79,13 @@ impl World {
                     }
                     team.player.materials += a.cargo;
                     team.economy.deposit(a.cargo);
-                    team.report.delivered += a.cargo;
-                    team.player.score += a.cargo;
+                    team.award(
+                        &self.season,
+                        self.tick,
+                        Reason::Delivery,
+                        a.cargo,
+                        Some(id.clone()),
+                    );
                     team.record(
                         self.tick,
                         "deliver",
@@ -163,7 +170,7 @@ impl World {
             return;
         }
         let index = Index::new(self);
-        let mut income = BTreeMap::<String, (u32, u32, u32)>::new();
+        let mut income = BTreeMap::<&str, (SiteIncome, u32, u32)>::new();
         for (&hex, site) in &self.sites {
             let Some(owner) = &site.owner else { continue };
             let kind = self.kind(hex);
@@ -183,22 +190,26 @@ impl World {
                 Kind::Hall if guarded => 0,
                 Kind::Hall => 2,
             };
-            let (score, compute, flow) = income.entry(owner.clone()).or_default();
-            *score += points;
+            let (score, compute, flow) = income.entry(owner).or_default();
+            score.add(kind, hex, points);
             if contested {
                 continue;
             }
             *compute += u32::from(kind == Kind::Base) + u32::from(site.tower > 0);
             if matches!(kind, Kind::Shelf | Kind::Core) {
                 *flow += if kind == Kind::Core { 3 } else { 1 };
-                *score += 2 * self.teams[owner].economy.level(Tech::Catalog);
+                score.add(
+                    kind,
+                    hex,
+                    2 * self.teams[owner].economy.level(Tech::Catalog),
+                );
             }
         }
         for (owner, (points, compute, flow)) in income {
-            let team = self.teams.get_mut(&owner).unwrap();
+            let team = self.teams.get_mut(owner).unwrap();
             team.economy.income(compute, flow);
-            team.player.score += points;
-            team.report.control_score += points;
+            // Income closes the decision tick, even at a phase boundary.
+            points.settle(team, &self.season, self.tick.saturating_sub(1));
         }
     }
 }

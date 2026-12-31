@@ -1,4 +1,5 @@
 import { roleNames } from "../roleTerms";
+import type { Objective } from "./reports/objectives";
 
 export const phases = {
   opening: "开局期",
@@ -17,6 +18,7 @@ export const kinds = {
 export const activity: Record<string, string> = {
   studying: "研读",
   moving: "行进",
+  climbing: "上下楼梯",
   gathering: "采集",
   delivering: "交付",
   attacking: "攻击",
@@ -110,6 +112,7 @@ export type Project = { entry: string; files: Record<string, string> };
 export type Rollback = { sourceHash: string };
 export type State = {
   season: Season;
+  objectives?: Objective[];
   economy?: Economy;
   player: {
     id: string;

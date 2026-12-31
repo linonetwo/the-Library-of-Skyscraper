@@ -10,7 +10,8 @@ use std::{
 /// One writer per schedule. An acknowledged admission or rule edit survives even
 /// when the process exits between two simulation ticks.
 pub struct Disk {
-    root: PathBuf,
+    pub(super) root: PathBuf,
+    pub(super) repair: std::sync::Mutex<()>,
     _lock: File,
 }
 
@@ -31,7 +32,11 @@ impl Disk {
         fs::create_dir_all(&root)?;
         let lock = File::create(root.join("writer.lock"))?;
         lock.try_lock().map_err(io::Error::other)?;
-        Ok(Self { root, _lock: lock })
+        Ok(Self {
+            root,
+            repair: Default::default(),
+            _lock: lock,
+        })
     }
 
     pub fn ids(&self) -> io::Result<Vec<String>> {
@@ -45,9 +50,24 @@ impl Disk {
         Ok(ids)
     }
 
-    pub fn load(&self, id: &str) -> io::Result<Game> {
+    pub(super) fn snapshot(&self, id: &str) -> io::Result<Game> {
         let mut game: Game =
             serde_json::from_slice(&fs::read(self.root.join(format!("{id}.json")))?)?;
+        if game.world.season.id != id {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "checkpoint ID mismatch",
+            ));
+        }
+        // Both normal replay and read-only archive repair need the legacy baseline.
+        for team in game.world.teams.values_mut() {
+            team.resume_scoring(game.world.tick);
+        }
+        Ok(game)
+    }
+
+    pub fn load(&self, id: &str) -> io::Result<Game> {
+        let mut game = self.snapshot(id)?;
         let log = self.root.join(format!("{id}.log"));
         if log.exists() {
             let data = fs::read(&log)?;
@@ -126,16 +146,20 @@ impl Disk {
     }
 
     pub fn save(&self, game: &Game) -> io::Result<()> {
-        let id = &game.world.season.id;
+        self.store(&game.world.season.id, &serde_json::to_vec(game)?)?;
+        self.seal(&game.world)
+    }
+
+    pub fn store(&self, id: &str, bytes: &[u8]) -> io::Result<()> {
         let pending = self.root.join(format!("{id}.pending"));
         let mut file = File::create(&pending)?;
-        file.write_all(&serde_json::to_vec(game)?)?;
+        file.write_all(bytes)?;
         file.sync_all()?;
         fs::rename(pending, self.root.join(format!("{id}.json")))?;
         #[cfg(unix)]
         File::open(&self.root)?.sync_all()?;
         let log = self.root.join(format!("{id}.log"));
-        if log.exists() {
+        if log.exists() && fs::metadata(&log)?.len() > 0 {
             File::create(log)?.sync_all()?;
         }
         Ok(())

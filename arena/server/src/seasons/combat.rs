@@ -1,4 +1,4 @@
-use super::{economy::Tech, orders::Order, sight::Index, world::World};
+use super::{economy::Tech, orders::Order, score::Reason, sight::Index, world::World};
 use std::collections::BTreeMap;
 
 impl World {
@@ -22,6 +22,8 @@ impl World {
                 blocked.insert(id.clone(), "outOfRange");
             } else if b.room_id == self.teams[&b.owner].player.home {
                 blocked.insert(id.clone(), "baseProtected");
+            } else if !self.clear_shot(a, b) {
+                blocked.insert(id.clone(), "cover");
             } else {
                 let power = if a.role == "guard" { 25 } else { 15 };
                 let power = power + 2 * self.teams[&a.owner].economy.level(Tech::Combat);
@@ -39,12 +41,7 @@ impl World {
             let Some(owner) = site.owner.as_ref() else {
                 continue;
             };
-            if let Some(target) = index
-                .at(*room)
-                .iter()
-                .filter(|a| &a.owner != owner)
-                .min_by_key(|a| a.hp)
-            {
+            if let Some(target) = index.weakest_enemy(*room, owner, |a| self.tower_shot(a)) {
                 *hits
                     .entry(target.id.clone())
                     .or_default()
@@ -61,8 +58,7 @@ impl World {
                 a.cargo = 0;
                 let source = damage.iter().max_by_key(|(_, power)| *power).unwrap().0;
                 let winner = self.teams.get_mut(source).unwrap();
-                winner.report.defeats += 1;
-                winner.player.score += 5;
+                winner.award(&self.season, self.tick, Reason::Defeat, 5, Some(id.clone()));
                 winner.record(self.tick, "defeat", format!("击倒 {id}，得 5 分"));
                 let team = self.teams.get_mut(&a.owner).unwrap();
                 if a.role == "scout" {
@@ -79,6 +75,7 @@ impl World {
             let home = self.teams[&a.owner].player.home;
             if a.revive_at == Some(self.tick) {
                 a.room_id = home;
+                a.hall_step = None;
                 a.hp = a.max_hp;
                 a.revive_at = None;
                 a.state = "idle".into();
