@@ -336,7 +336,11 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
         f,
       );
   for (const flight of flights) {
-    if (flight.phase !== "flight" && flight.head.z < (active + 1) * v.storey)
+    if (
+      flight.phase !== "flight" &&
+      flight.cue.source === following &&
+      flight.head.z < (active + 1) * v.storey
+    )
       contactMark(c, flight, camera.hud);
   }
   c.resetTransform();

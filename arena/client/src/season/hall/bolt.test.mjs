@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { advance } from "./motion.ts";
 import { sampleBolt } from "./bolt/segments.ts";
+import { caption } from "./bolt/contact.ts";
 import {
   board,
   cue,
@@ -15,6 +16,16 @@ import {
 
 const step = (n, prev, changes, viewer = "p1", season = "s") =>
   advance({ ...hall(n), ...changes }, prev, n * 1000, 1000, viewer, season);
+
+test("contact labels start at impact and distinguish bridge from real debit", () => {
+  const blocked = hall(44, true).casts.at(-1);
+  const hit = hall(45).casts.at(-1);
+  assert.equal(caption(sampleBolt(blocked, 43.9, false)), undefined);
+  assert.equal(caption(sampleBolt(blocked, 44.1, false), false), "桥板阻挡");
+  assert.equal(caption(sampleBolt(blocked, 44.1, true), true), "Bridge");
+  assert.equal(caption(sampleBolt(hit, 45.1, false)), "PvE −12");
+  assert.equal(caption(sampleBolt({ ...hit, damage: 4 }, 45.1, true)), "PvE −4");
+});
 
 test("release has no projectile, adjacent observations play only the swept segment", () => {
   const windup = step(42);
