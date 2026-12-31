@@ -1,5 +1,6 @@
 use super::{
     hub::{Hub, now},
+    identity::Identity,
     ops::Admission,
     schedule::Phase,
     turn::Change,
@@ -9,13 +10,13 @@ use crate::store::{Error, error};
 use axum::{
     Json, Router,
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header},
+    response::IntoResponse,
     routing::{get, post},
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use skyscraper_arena_server::{PublishedScript, SourceProject};
-use uuid::Uuid;
 
 type Reply = Result<Json<Value>, Error>;
 
@@ -54,9 +55,11 @@ async fn list(State(hub): State<Hub>) -> Json<Value> {
         summary["locksAt"] = json!(game.world.season.locks_at());
         seasons.push(summary);
     }
-    Json(
-        json!({"now":time, "nextOpen":hub.schedule.current(time).opens_at+hub.schedule.interval, "seasons":seasons}),
-    )
+    let mut list = json!({"now":time, "nextOpen":hub.schedule.current(time).opens_at+hub.schedule.interval, "seasons":seasons});
+    if matches!(hub.identity, Identity::Edge { .. }) {
+        list["joinMode"] = json!("edge");
+    }
+    Json(list)
 }
 
 async fn metrics(State(hub): State<Hub>) -> String {
@@ -88,16 +91,21 @@ async fn project(State(hub): State<Hub>, Path(id): Path<String>, headers: Header
     )))
 }
 
-async fn join(State(hub): State<Hub>, Path(id): Path<String>) -> Reply {
-    let token = Uuid::new_v4().to_string();
+async fn join(
+    State(hub): State<Hub>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+) -> Result<impl IntoResponse, Error> {
+    let token = hub.identity.issue(&id, &headers, now())?;
     let change = Change::Join(ticket(&token));
-    mutate(
+    let credentials = mutate(
         hub,
         id,
         move |_| Ok(change),
         move |world, player| json!({"playerId":player,"seasonId":world.season.id,"token":token}),
     )
-    .await
+    .await?;
+    Ok(([(header::CACHE_CONTROL, "no-store")], credentials))
 }
 
 async fn strategy(
@@ -170,10 +178,17 @@ async fn mutate(
     let mut game = table.game.write_owned().await;
     tokio::task::spawn_blocking(move || {
         let _writer = writer;
+        let update = change(&game.world)?;
+        // A retry or a second device is a read, not an admission. Keep the
+        // lookup and the first durable Join in the same writer critical section.
+        if let Change::Join(ticket) = &update
+            && let Some(player) = game.world.tickets.get(ticket)
+        {
+            return Ok(Json(reply(&game.world, player)));
+        }
         if time >= game.world.season.ends_at || game.world.phase() == Phase::Settled {
             return Err(error(StatusCode::CONFLICT, "本场已结算"));
         }
-        let update = change(&game.world)?;
         let admission = table.ops.lock().unwrap().admission(&game.world, time);
         if admission == Admission::Recovering {
             return Err(error(

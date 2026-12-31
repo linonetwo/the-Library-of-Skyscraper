@@ -1,5 +1,6 @@
 use super::{
     disk::{Disk, Game},
+    identity::Identity,
     ops::Operations,
     rules,
     schedule::{Phase, Schedule},
@@ -31,6 +32,7 @@ pub struct Table {
 #[derive(Clone)]
 pub struct Hub {
     tables: Arc<RwLock<BTreeMap<String, Table>>>,
+    pub identity: Identity,
     pub disk: Arc<Disk>,
     pub schedule: Schedule,
     pub compiler: Arc<super::compiler::Compiler>,
@@ -51,8 +53,10 @@ impl Hub {
         schedule: Schedule,
         shutdown: watch::Receiver<bool>,
     ) -> io::Result<Self> {
-        let disk = Disk::open(directory.join("seasons").join(schedule.name))?;
+        let root = directory.join("seasons").join(schedule.name);
+        let disk = Disk::open(root.clone())?;
         let hub = Self {
+            identity: Identity::open(&root)?,
             tables: Default::default(),
             disk: Arc::new(disk),
             schedule,

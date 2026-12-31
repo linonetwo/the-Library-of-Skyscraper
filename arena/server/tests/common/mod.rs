@@ -14,8 +14,15 @@ pub struct Server {
 
 impl Server {
     pub fn start(directory: &Path) -> Self {
+        Self::with_env(directory, &[])
+    }
+
+    pub fn with_env(directory: &Path, env: &[(&str, &str)]) -> Self {
         let mut server = Self {
             child: Command::new(env!("CARGO_BIN_EXE_skyscraper-arena-server"))
+                .env_remove("ARENA_SEASON_EDGE_KEY")
+                .env_remove("ARENA_SEASON_SEAT_KEY")
+                .envs(env.iter().copied())
                 .env("ARENA_DATA_DIR", directory)
                 .env("ARENA_PORT", "0")
                 .stdout(Stdio::piped())
@@ -41,13 +48,28 @@ impl Server {
     }
 
     pub fn request(&self, method: &str, path: &str, token: &str, body: Value) -> (u16, Value) {
+        self.request_with_headers(method, path, token, body, &[])
+    }
+
+    pub fn request_with_headers(
+        &self,
+        method: &str,
+        path: &str,
+        token: &str,
+        body: Value,
+        headers: &[(&str, &str)],
+    ) -> (u16, Value) {
         let body = body.to_string();
         let mut stream = TcpStream::connect(self.address).unwrap();
         stream
             .set_read_timeout(Some(Duration::from_secs(5)))
             .unwrap();
+        write!(stream, "{method} {path} HTTP/1.1\r\n").unwrap();
+        for (name, value) in headers {
+            write!(stream, "{name}: {value}\r\n").unwrap();
+        }
         write!(stream,
-            "{method} {path} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            "Host: {}\r\nAuthorization: Bearer {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
             self.address, body.len()).unwrap();
         let mut response = String::new();
         stream.read_to_string(&mut response).unwrap();

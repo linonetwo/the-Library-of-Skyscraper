@@ -1,0 +1,200 @@
+#![cfg(unix)]
+mod common;
+
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as B64};
+use common::Server;
+use hmac::{Hmac, Mac};
+use serde_json::{Value, json};
+use sha2::Sha256;
+use std::{
+    fs,
+    path::Path,
+    sync::Barrier,
+    thread,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+const ACCOUNT: &str = "test-issuer:private-subject-17";
+
+fn edge(dir: &Path, signing: u8) -> Server {
+    Server::with_env(
+        dir,
+        &[
+            ("ARENA_SEASON_PROFILE", "test"),
+            ("ARENA_SEASON_CAPACITY", "2"),
+            ("ARENA_SEASON_EDGE_KEY", &B64.encode([signing; 32])),
+            ("ARENA_SEASON_SEAT_KEY", &B64.encode([2; 32])),
+        ],
+    )
+}
+
+fn current(server: &Server) -> String {
+    let (_, list) = server.request("GET", "/api/seasons", "", Value::Null);
+    list["seasons"][0]["id"].as_str().unwrap().to_owned()
+}
+
+fn signed_join(server: &Server, season: &str, signing: u8, account: &str) -> (u16, Value) {
+    let path = format!("/api/seasons/{season}/join");
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        .to_string();
+    let mut mac = Hmac::<Sha256>::new_from_slice(&[signing; 32]).unwrap();
+    mac.update(format!("arena-season-join-v1\nPOST\n{path}\n{timestamp}\n{account}").as_bytes());
+    let signature = B64.encode(mac.finalize().into_bytes());
+    server.request_with_headers(
+        "POST",
+        &path,
+        "",
+        Value::Null,
+        &[
+            ("X-Arena-Account", account),
+            ("X-Arena-Timestamp", &timestamp),
+            ("X-Arena-Signature", &signature),
+        ],
+    )
+}
+
+#[test]
+fn anonymous_short_season_still_assigns_independent_seats() {
+    let dir = std::env::temp_dir().join(format!("arena-anon-{}", uuid::Uuid::new_v4()));
+    let server = Server::start(&dir);
+    assert!(
+        server
+            .request("GET", "/api/seasons", "", Value::Null)
+            .1
+            .get("joinMode")
+            .is_none()
+    );
+    let path = format!("/api/seasons/{}/join", current(&server));
+    let join = || server.request("POST", &path, "", json!({"account":ACCOUNT}));
+    let (a, first) = join();
+    let (b, second) = join();
+    assert_eq!((a, b), (200, 200));
+    assert_ne!(first["playerId"], second["playerId"]);
+    assert_ne!(first["token"], second["token"]);
+    server.stop();
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn locked_and_retained_results_allow_recovery_not_new_admission() {
+    let dir = std::env::temp_dir().join(format!("arena-lock-{}", uuid::Uuid::new_v4()));
+    let server = edge(&dir, 1);
+    assert_eq!(
+        server.request("GET", "/api/seasons", "", Value::Null).1["joinMode"],
+        "edge"
+    );
+    let season = current(&server);
+    let original = signed_join(&server, &season, 1, ACCOUNT);
+    assert_eq!(original.0, 200);
+    server.stop();
+
+    // Advance only this fixture's clock, preserving the actual Join log and ticket.
+    let file = dir.join(format!("seasons/test/{season}.json"));
+    for tick in [470u64, 600] {
+        let opened = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            - tick;
+        let mut game: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        game["world"]["season"]["opensAt"] = json!(opened);
+        game["world"]["season"]["endsAt"] = json!(opened + 600);
+        game["world"]["tick"] = json!(tick);
+        fs::write(&file, serde_json::to_vec(&game).unwrap()).unwrap();
+        let server = edge(&dir, 1);
+        assert_eq!(signed_join(&server, &season, 1, ACCOUNT), original);
+        let refused = signed_join(&server, &season, 1, "newcomer");
+        assert_eq!(refused.0, 409);
+        if tick == 470 {
+            assert_eq!(refused.1["admission"], "locked");
+        }
+        server.stop();
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn repeated_edge_join_is_atomic_private_and_recovers_through_crash_and_key_rotation() {
+    let dir = std::env::temp_dir().join(format!("arena-edge-{}", uuid::Uuid::new_v4()));
+    let server = edge(&dir, 1);
+    let season = current(&server);
+    let path = format!("/api/seasons/{season}/join");
+    let state = format!("/api/seasons/{season}/state");
+    assert_eq!(
+        server
+            .request(
+                "POST",
+                &path,
+                "",
+                json!({"account":ACCOUNT,"playerId":"p1"})
+            )
+            .0,
+        401
+    );
+    assert_eq!(
+        server
+            .request_with_headers(
+                "POST",
+                &path,
+                "",
+                Value::Null,
+                &[("X-Arena-Account", ACCOUNT)]
+            )
+            .0,
+        401
+    );
+    assert_eq!(signed_join(&server, &season, 3, ACCOUNT).0, 401);
+
+    let start = Barrier::new(12);
+    let replies = thread::scope(|s| {
+        let jobs: Vec<_> = (0..12)
+            .map(|_| {
+                s.spawn(|| {
+                    start.wait();
+                    signed_join(&server, &season, 1, ACCOUNT)
+                })
+            })
+            .collect();
+        jobs.into_iter()
+            .map(|job| job.join().unwrap())
+            .collect::<Vec<_>>()
+    });
+    let (status, first) = &replies[0];
+    assert_eq!(*status, 200);
+    assert!(replies.iter().all(|r| r == &replies[0]));
+    assert_eq!(first["playerId"], "p1");
+    assert!(!first.to_string().contains(ACCOUNT));
+    let token = first["token"].as_str().unwrap();
+    let (_, before) = server.request("GET", &state, token, Value::Null);
+    assert_eq!(before["season"]["players"], 1);
+    assert_eq!(before["actors"].as_array().unwrap().len(), 3);
+    assert!(!before.to_string().contains(ACCOUNT));
+    assert_eq!(server.request("GET", &state, ACCOUNT, Value::Null).0, 401);
+
+    let (status, second) = signed_join(&server, &season, 1, "other");
+    assert_eq!(status, 200);
+    assert_ne!(second["token"], first["token"]);
+    assert_eq!(second["playerId"], "p2");
+    assert_eq!(
+        signed_join(&server, &season, 1, "third").1["admission"],
+        "full"
+    );
+    server.crash();
+    let server = edge(&dir, 3);
+    assert_eq!(signed_join(&server, &season, 1, ACCOUNT).0, 401);
+    assert_eq!(signed_join(&server, &season, 3, ACCOUNT), replies[0]);
+    let (_, after) = server.request("GET", &state, token, Value::Null);
+    assert_eq!(after["player"]["id"], "p1");
+    assert_eq!(after["season"]["players"], 2);
+    server.stop();
+    for file in fs::read_dir(dir.join("seasons/test")).unwrap() {
+        let saved = fs::read_to_string(file.unwrap().path()).unwrap();
+        for secret in [ACCOUNT, token, &B64.encode([2; 32])] {
+            assert!(!saved.contains(secret));
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
+}

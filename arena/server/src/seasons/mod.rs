@@ -5,6 +5,7 @@ mod compiler;
 mod disk;
 mod hex;
 mod hub;
+mod identity;
 mod logistics;
 mod ops;
 mod orders;

@@ -86,6 +86,8 @@ impl ScriptWorkers {
 impl Worker {
     fn spawn(mut command: Command) -> Result<Self, String> {
         let mut child = command
+            .env_remove("ARENA_SEASON_EDGE_KEY")
+            .env_remove("ARENA_SEASON_SEAT_KEY")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
