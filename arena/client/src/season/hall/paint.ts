@@ -8,6 +8,8 @@ import { cover } from "./bookcase";
 import { actorDepth, isCover, type Cover } from "./cover";
 import type { Impact } from "./combat";
 import { combatFrame } from "./effects";
+import { bodySizes, railLayer, type Silhouette } from "./framing";
+import { footing } from "./footing";
 
 export type Camera = {
   focus: Point;
@@ -24,11 +26,13 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
   const { width, height, clientWidth, clientHeight } = c.canvas;
   const eye = project(focus);
   const active = Math.floor(focus.z / v.storey);
+  const sizes = bodySizes(v.actors, following);
   const { reactions, cues } = combatFrame(
     v.actors,
     camera.hits,
     camera.now,
     v.storey,
+    sizes,
   );
   const progress = focus.z / v.storey - active;
   c.resetTransform();
@@ -40,8 +44,24 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
 
   const stair = v.stairs[active];
   const climbing = progress > 0 && !!stair;
+  const followed = following && v.actors.find((a) => a.id === following);
+  const peel = followed
+    ? v.actors
+        .filter(
+          (a) =>
+            a.owner === followed.owner &&
+            Math.abs(a.z - followed.z) < v.storey / 2,
+        )
+        .map(project)
+    : [eye];
   function person(a: Actor) {
-    const cast = ink && held(ink, art, a, v);
+    const size = sizes.get(a.id) ?? 1;
+    const foot = project(a);
+    c.save();
+    c.transform(size, 0, 0, size, foot.x * (1 - size), foot.y * (1 - size));
+    const cast = ink && held(ink, art, a, v, size);
+    const flight =
+      a.surface === "stair" && v.stairs[Math.floor(a.z / v.storey)];
     cast?.underneath(c);
     actor(
       c,
@@ -49,9 +69,13 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
       a,
       a.owner === player,
       a.id === following,
+      flight
+        ? footing(a.z, v.storey, flight.y[1] - flight.y[0], size)
+        : undefined,
       cast?.reaction ?? reactions.get(a.id),
     );
     cast?.above(c);
+    c.restore();
   }
   function layer(c: Brush, level: number) {
     const z = level * v.storey;
@@ -67,8 +91,8 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
       run: () => void;
       height: number;
       depth?: number;
+      opacity?: number;
     }[] = [];
-    rails(v, level, (p, run) => queue.push({ p, run, height: 80 }), c);
     for (const f of v.furniture) {
       if (f.z !== z) continue;
       if (isCover(f)) {
@@ -81,18 +105,37 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
           height: 215,
         });
     }
+    const silhouettes: Silhouette[] = [];
     for (const a of v.actors) {
-      if (
-        Math.floor(a.z / v.storey) === level &&
-        !(level === active && climbing && a.surface === "stair")
-      )
+      if (Math.floor(a.z / v.storey) !== level) continue;
+      const depth = actorDepth(a, covers);
+      silhouettes.push({ ...project(a), depth, size: sizes.get(a.id) ?? 1 });
+      if (!(level === active && climbing && a.surface === "stair"))
         queue.push({
           p: a,
-          depth: actorDepth(a, covers),
+          depth,
           run: () => person(a),
           height: 0,
         });
     }
+    rails(
+      v,
+      level,
+      (p, a, b, run) => {
+        if (
+          Math.abs(a.x - eye.x) > clientWidth / (2 * scale) + 96 ||
+          Math.abs(a.y - eye.y) > clientHeight / (2 * scale) + 128
+        )
+          return;
+        queue.push({
+          p,
+          run,
+          height: 0,
+          ...railLayer(a, b, p.x + p.y, silhouettes),
+        });
+      },
+      c,
+    );
     queue.sort(
       (a, b) => (a.depth ?? a.p.x + a.p.y) - (b.depth ?? b.p.x + b.p.y),
     );
@@ -105,20 +148,22 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
         Math.abs(dy) > clientHeight / (2 * scale) + 250
       )
         continue;
-      // Peel foreground spans near the focus, without clipping a whole rail
-      // or moving any authoritative foot position.
-      if (
-        level === active &&
-        item.height &&
-        dy >= -30 &&
-        dy < item.height + 40 &&
-        (following || item.height > 80)
-      )
-        c.globalAlpha = clamp(
-          Math.max((dx - 32) / 180, (dy - item.height) / 40, -dy / 30),
-          0.42,
-          1,
-        );
+      c.globalAlpha = item.opacity ?? 1;
+      if (level === active && item.height) {
+        for (const foot of peel) {
+          const x = Math.abs(point.x - foot.x),
+            y = point.y - foot.y;
+          if (x > 220 || y < -30 || y > item.height + 40) continue;
+          c.globalAlpha = Math.min(
+            c.globalAlpha,
+            clamp(
+              Math.max((x - 32) / 180, (y - item.height) / 40, -y / 30),
+              0.42,
+              1,
+            ),
+          );
+        }
+      }
       item.run();
       c.globalAlpha = 1;
     }

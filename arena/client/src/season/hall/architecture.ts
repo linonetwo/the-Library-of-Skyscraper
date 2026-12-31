@@ -1,5 +1,6 @@
 import { glow, line, path, plane, type Brush, type Art } from "./art";
 import { project, rise, type HallView, type Point, type Rect } from "./model";
+import { steps } from "./footing";
 
 export function section(c: Brush, v: HallView, level: number) {
   const z = level * v.storey;
@@ -98,7 +99,7 @@ export function walls(c: Brush, v: HallView, level: number) {
 }
 
 export function stairs(c: Brush, art: Art, r: Rect, z: number, storey: number) {
-  const n = Math.ceil(storey / 200);
+  const n = steps(storey);
   const dy = (r.y[1] - r.y[0]) / n;
   const start = project({ x: r.x[1], y: r.y[0], z });
   const end = project({ x: r.x[1], y: r.y[1], z: z + storey });
@@ -158,10 +159,29 @@ export function stairs(c: Brush, art: Art, r: Rect, z: number, storey: number) {
 export function rails(
   v: HallView,
   level: number,
-  add: (p: Point, paint: () => void) => void,
+  add: (
+    p: Point,
+    start: ReturnType<typeof project>,
+    end: ReturnType<typeof project>,
+    paint: () => void,
+  ) => void,
   c: Brush,
 ) {
   const z = level * v.storey;
+  // Adjacent spans (and corners) share one upright. Painting both copies
+  // made even a faded post much darker than its handrail.
+  const posts = new Set<string>();
+  function post(base: Point) {
+    const key = `${base.x}:${base.y}:${base.z}`;
+    if (posts.has(key)) return;
+    posts.add(key);
+    const p = project(base);
+    add(base, p, p, () => {
+      line(c, "#34242a", 7, p.x, p.y, p.x, p.y - 76);
+      line(c, "#edb765", 2, p.x - 1, p.y, p.x - 1, p.y - 78);
+      line(c, "#b37a3e", 12, p.x, p.y, p.x, p.y - 9);
+    });
+  }
   function rail(x: number, y: number, endX: number, endY: number, dz = 0) {
     const n = Math.ceil(Math.hypot(endX - x, endY - y) / 1000);
     const at = (t: number) => ({
@@ -169,15 +189,11 @@ export function rails(
       y: y + t * (endY - y),
       z: z + dz * t,
     });
+    for (let i = 0; i <= n; i++) post(at(i / n));
     for (let i = 0; i < n; i++) {
       const a = project(at(i / n)),
         b = project(at((i + 1) / n));
-      add(at((i + 0.5) / n), () => {
-        for (const p of [a, b]) {
-          line(c, "#34242a", 7, p.x, p.y, p.x, p.y - 76);
-          line(c, "#edb765", 2, p.x - 1, p.y, p.x - 1, p.y - 78);
-          line(c, "#b37a3e", 12, p.x, p.y, p.x, p.y - 9);
-        }
+      add(at((i + 0.5) / n), a, b, () => {
         for (const d of [22, 71]) {
           line(c, "#261f29", 9, a.x, a.y - d, b.x, b.y - d);
           line(c, "#e6af65", 3, a.x, a.y - d - 2, b.x, b.y - d - 2);

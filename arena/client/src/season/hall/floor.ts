@@ -1,6 +1,7 @@
 import { glow, line, path, plane, rect, type Art, type Brush } from "./art";
 import { holes, type HallView } from "./model";
 import { seals, type Ink } from "./ink/marks";
+import { inlay, bridgeTrim, stoneJoints } from "./inlay";
 
 const brass = "#cd9d56";
 
@@ -19,6 +20,7 @@ function compass(c: Brush, art: Art) {
   ring(4090, brass, 36);
   ring(4380, "#f0ca7d", 34);
   ring(3820, "#191822", 60);
+  ring(3655, "#b78e55", 21);
   c.fillStyle = art.stone("sandstone");
   c.fill();
   ring(3710, brass, 20);
@@ -44,6 +46,15 @@ function compass(c: Brush, art: Art) {
     c.rotate(Math.PI / 48);
   }
   for (let i = 0; i < 8; i++) {
+    c.save();
+    c.rotate(Math.PI / 8);
+    path(c, 0, 3180, -205, 2750, 0, 1790, 205, 2750);
+    c.fillStyle = "#5945379c";
+    c.fill();
+    path(c, 0, 3080, -132, 2740, 0, 2100, 132, 2740);
+    c.fillStyle = "#cca36baa";
+    c.fill();
+    c.restore();
     const length = i % 2 ? 2970 : 3630;
     path(c, 0, length, -580, 1390, 0, 0, 580, 1390);
     c.fillStyle = "#263d42";
@@ -133,6 +144,12 @@ export function floor(
       well.y[1] - well.y[0],
     );
   }
+  c.save();
+  c.beginPath();
+  c.rect(0, well.y[0], width, well.y[1] - well.y[0]);
+  c.clip();
+  stoneJoints(c, width, depth);
+  c.restore();
   trim(-580, "#253238", 1160);
   for (const d of [-1080, -920, -100]) trim(d, brass, 30);
   const runner = (start: number, end: number, length: number) => {
@@ -156,6 +173,8 @@ export function floor(
     c.restore();
   }
   runner(bridge.y[0], bridge.y[1], width);
+  inlay(c, art, v, level);
+  if (level === 1) bridgeTrim(c, v);
   if (!level) {
     c.save();
     c.translate(width / 2, depth / 2);

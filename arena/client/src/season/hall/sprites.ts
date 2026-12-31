@@ -2,6 +2,7 @@ import { glow, line, path, type Art, type Brush } from "./art";
 import { project, rise, type Furniture } from "./model";
 import type { Pose } from "./motion";
 import type { Reaction } from "./effects";
+import type { footing } from "./footing";
 
 // Atlas furniture shares a 64,172 foot pivot. Keep detail inside each
 // furnishing rather than filling the server's empty slots or walkways.
@@ -123,6 +124,7 @@ export function actor(
   a: Pose,
   own: boolean,
   focus: boolean,
+  stair?: ReturnType<typeof footing>,
   reaction?: Reaction,
 ) {
   const { x, y } = project(a);
@@ -135,18 +137,22 @@ export function actor(
       (a.role === "guard" ? 0.36 : a.role === "scout" ? 0.68 : 0)) *
     2 *
     Math.PI;
-  const slope = a.surface === "stair";
+  const slope = !!stair;
   const bob = walking ? 3 * Math.abs(Math.sin(phase)) : 0;
   const turn = reaction?.facing ?? a.facing ?? (own ? 1 : -1);
   c.save();
-  if (slope) c.transform(1, 0.31, 0, 0.54, 0, 0);
-  glow(c, 0, 0, 42, 14, "#100e1bcb");
-  const color = own ? "#7cffe4" : "#ff9980";
-  c.beginPath();
-  c.ellipse(0, 0, focus ? 33 : 27, focus ? 13 : 10, 0, 0.55, Math.PI - 0.55);
-  c.strokeStyle = color;
-  c.lineWidth = focus ? 2 : 1;
-  c.stroke();
+  if (stair) c.transform(1, stair.tilt, 0, 1 - 2 * stair.tilt, 0, 0);
+  // A broad pool softens the inlay underneath the stance; the two
+  // narrower contact shadows below follow the planted and swinging boots.
+  glow(c, -5, 1, 51, 23, "#2415218c");
+  glow(c, 0, 0, 37, 15, "#180e209e");
+  if (focus) {
+    c.beginPath();
+    c.ellipse(0, 0, 34, 17, 0, 0, 2 * Math.PI);
+    c.strokeStyle = own ? "#90ead2ab" : "#ffac89cb";
+    c.lineWidth = 1.35;
+    c.stroke();
+  }
   c.restore();
   const h =
     (a.role === "guard" ? 1850 : a.role === "scout" ? 1740 : 1800) * rise;
@@ -162,6 +168,14 @@ export function actor(
     reaction?.lean ?? (walking ? (slope ? 6 : 3) : a.role === "scout" ? 2 : 0);
   const cut = figure === art.scout ? 0.774 : 0.66;
   const joint = h * (1 - cut);
+  // Boot centres measured from each existing full-height cel, relative to
+  // its centre pivot. The carrying and lantern poses aren't symmetric.
+  const heel =
+    figure === art.guard
+      ? [-0.2, 0.25]
+      : figure === art.scout
+        ? [-0.275, 0.225]
+        : [-0.25, 0.275];
   // The sheet includes the entire silhouette; keep its upper body and cape
   // together. Shear each leg about the same seam, lifting only the swing leg.
   for (const side of [-1, 1]) {
@@ -174,10 +188,15 @@ export function actor(
       figure === art.guard ? 0.55 : figure === art.scout ? 0.49 : 0.54;
     const x = side < 0 ? 0 : center,
       fraction = side < 0 ? center : 1 - center;
-    const toe = side * w * 0.224 + swing;
-    const support = slope ? turn * toe * 0.305 : 0;
-    const sole = support - lift + 1;
-    glow(c, toe, support, 14, 4.8, lift > 3 ? "#100b1950" : "#0a0711fa");
+    const toe = w * heel[side < 0 ? 0 : 1] + swing;
+    const support = stair?.toe(turn * toe) ?? 0;
+    const sole = support - lift;
+    c.save();
+    c.translate(toe, support);
+    if (slope) c.transform(1, turn * 0.35, 0, 1, 0, 0);
+    glow(c, 0, 1, 21, 8, lift > 3 ? "#11081565" : "#100716c8");
+    glow(c, 0, 0, 15, 4.8, lift > 3 ? "#100b1950" : "#06030af0");
+    c.restore();
     c.save();
     c.translate(0, -joint - bob);
     c.transform(1, 0, swing / joint, (joint + sole + bob) / joint, 0, 0);

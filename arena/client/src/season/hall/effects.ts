@@ -57,6 +57,7 @@ export function combatFrame(
   hits: Impact[],
   now: number,
   storey: number,
+  sizes: ReadonlyMap<string, number>,
 ) {
   const visible = new Map(actors.map((a) => [a.id, a]));
   const reactions = new Map<string, Reaction>();
@@ -66,6 +67,8 @@ export function combatFrame(
     const age = now - hit.start;
     if (!target || age < 0 || age >= duration) continue;
     const origin = project(target);
+    const body = sizes.get(target.id) ?? 1;
+    const chest = body * 84;
     const strikes = hit.strikes.flatMap((s) => {
       const source = visible.get(s.source);
       if (
@@ -74,14 +77,15 @@ export function combatFrame(
       )
         return [];
       const foot = project(source);
+      const size = sizes.get(source.id) ?? 1;
       const facing = Math.sign(origin.x - foot.x);
       // Tip of the scout's registered ready cel, or the forward hand.
       const a = {
-        x: foot.x + facing * (source.role === "scout" ? 31 : 25),
-        y: foot.y - (source.role === "scout" ? 95 : 65),
+        x: foot.x + facing * (source.role === "scout" ? 31 : 25) * size,
+        y: foot.y - (source.role === "scout" ? 95 : 65) * size,
       };
       const dx = origin.x - a.x,
-        dy = origin.y - 84 - a.y;
+        dy = origin.y - chest - a.y;
       const length = Math.hypot(dx, dy);
       if (length < 1) return [];
       if (age < 290 && !reactions.has(source.id))
@@ -108,7 +112,7 @@ export function combatFrame(
         }
         if (t < 0) return;
         c.save();
-        c.translate(origin.x, origin.y - 84);
+        c.translate(origin.x, origin.y - chest);
         burst(c, t * 2.3);
         // A second participant near the upper edge may have no headroom.
         // Keep the number alongside their head, never pin offscreen hits.
