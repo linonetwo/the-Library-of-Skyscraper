@@ -18,6 +18,7 @@ mod tests;
 #[derive(Debug, Default)]
 pub struct Outcome {
     pub intents: Vec<ScriptIntent>,
+    pub chants: Vec<skyscraper_arena_server::ChantRecord>,
     pub study: Option<Study>,
     /// Full replacement after a valid patch; `None` leaves previous memory intact.
     pub memory: Option<Map<String, Value>>,

@@ -57,6 +57,13 @@ impl Preview {
             "memoryBytes":serde_json::to_vec(outcome.memory.as_ref().unwrap_or(&program.memory)).unwrap().len(),
         });
         if outcome.error.is_none() {
+            if !outcome.chants.is_empty() {
+                result["chants"] = json!(outcome.chants.iter().map(|c|json!({
+                    "actorId":c.actor_id,"targetId":c.target_id,"intentIndex":c.intent_index,
+                    "skillSourceHash":c.skill_source_hash,"reason":c.failure(),
+                    "steps":c.steps,
+                })).collect::<Vec<_>>());
+            }
             result["orders"] = json!(self.frame.orders(&[(self.player.clone(), outcome)].into()));
         }
         result

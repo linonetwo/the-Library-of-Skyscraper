@@ -27,14 +27,14 @@ pub enum ChantOp {
     Seal,
 }
 impl ChantRecord {
-    pub(crate) fn is_bound(&self, index: usize, actor: &str, target: &str, tick: u64) -> bool {
+    pub fn is_bound(&self, index: usize, actor: &str, target: &str, tick: u64) -> bool {
         self.intent_index == index
             && self.actor_id == actor
             && self.target_id == target
             && self.observed_tick == tick
             && !self.skill_source_hash.is_empty()
     }
-    pub(crate) fn failure(&self) -> Option<&str> {
+    pub fn failure(&self) -> Option<&str> {
         if let Some(reason) = &self.reason_code {
             return Some(reason);
         }

@@ -95,6 +95,14 @@ impl World {
                     "delivering"
                 }
                 Order::Attack(_) => "attacking",
+                Order::Cast(_) if !team.ink.locked(a, self.tick + 1) => "blocked",
+                Order::Cast(_) | Order::Channel => {
+                    if team.ink.casting() {
+                        "casting"
+                    } else {
+                        "recovering"
+                    }
+                }
                 Order::Claim if can_claim => {
                     let site = self.sites.entry(pos).or_default();
                     if site.owner.as_ref() == Some(&a.owner) {

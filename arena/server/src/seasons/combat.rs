@@ -41,6 +41,7 @@ impl World {
                 volley.tower(owner, target);
             }
         }
+        self.release_spells(&mut volley, &mut blocked);
         for (id, damage) in self.impacts.finish(self.tick + 1, volley) {
             let a = self.actors.get_mut(&id).unwrap();
             a.hp = a.hp.saturating_sub(damage.values().sum());

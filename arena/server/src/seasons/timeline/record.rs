@@ -38,6 +38,8 @@ pub(super) struct Frame {
     score_before: u32,
     score_after: u32,
     score_delta: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    spell: Option<serde_json::Value>,
     actors: [Member; 3],
 }
 
@@ -91,6 +93,8 @@ enum Intent {
     Gather,
     Deliver,
     Attack { target_id: String },
+    Cast { target_id: String },
+    Channel,
     Claim { room_id: Hex },
     Build { room_id: Hex },
     Repair { building_id: Hex },
@@ -109,6 +113,10 @@ impl Intent {
             Order::Attack(id) => Self::Attack {
                 target_id: id.clone(),
             },
+            Order::Cast(id) => Self::Cast {
+                target_id: id.clone(),
+            },
+            Order::Channel => Self::Channel,
             Order::Claim => Self::Claim { room_id: here },
             Order::Build => Self::Build { room_id: here },
             Order::Repair => Self::Repair { building_id: here },
@@ -204,6 +212,7 @@ impl Turn {
                     score_before: team.player.score,
                     score_after: 0,
                     score_delta: 0,
+                    spell: None,
                     actors,
                 },
             ));
@@ -215,7 +224,10 @@ impl Turn {
         for (_, frame) in &mut self.0 {
             for a in &mut frame.actors {
                 a.hp_after_combat = world.actors[&a.actor_id].hp;
-                if matches!(a.intent, Some(Intent::Attack { .. })) {
+                if matches!(
+                    a.intent,
+                    Some(Intent::Attack { .. } | Intent::Cast { .. } | Intent::Channel)
+                ) {
                     // A fatal hit does not cancel the victim's simultaneous attack.
                     a.blocked_reason = blocked.get(&a.actor_id).map(|&r| r.into());
                 } else if a.before.hp > 0 && a.hp_after_combat == 0 {
@@ -236,6 +248,7 @@ impl Turn {
             }
             let team = world.teams.get_mut(&owner).unwrap();
             frame.settled = settled;
+            frame.spell = team.ink.receipt(world.tick);
             frame.score_after = team.player.score;
             frame.score_delta = i64::from(frame.score_after) - i64::from(frame.score_before);
             team.timeline.push(frame);

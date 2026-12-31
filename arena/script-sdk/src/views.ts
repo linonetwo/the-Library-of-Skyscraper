@@ -20,6 +20,16 @@ export interface SeasonObjectiveView {
 }
 
 export interface PlayerScriptView {
+  /** Available in seasonal matches even when no objective is configured. */
+  readonly phase?: 'opening' | 'expansion' | 'conflict' | 'settled';
+  /** Current short-season spell reserve and exclusive end ticks. */
+  readonly ink?: {
+    readonly energy: number;
+    readonly maxEnergy: number;
+    readonly castReadyTick: number;
+    readonly busyUntil: number;
+    readonly releaseTick: number | null;
+  };
   readonly id: string;
   readonly name: string;
   readonly materials: number;

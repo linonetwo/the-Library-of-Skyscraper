@@ -144,7 +144,8 @@ impl World {
             "well":rect(a::WELL), "bridge":rect(a::BRIDGE),
             "stairs":a::STAIRS.map(rect), "vent":rect(a::VENT),
             "floors":plan.floors, "furniture":plan.furniture, "actors":actors,
-            "events":self.impacts.view(self, id, owner)
+            "events":self.impacts.view(self, id, owner),
+            "casts":self.spell_view(id,owner)
         })
     }
 }

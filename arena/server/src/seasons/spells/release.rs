@@ -1,0 +1,88 @@
+use super::{
+    super::{hall::impacts::Volley, world::World},
+    INK, json,
+    view::Finish,
+};
+use std::collections::{BTreeMap, VecDeque};
+
+impl World {
+    pub(in crate::seasons) fn release_spells(
+        &mut self,
+        volley: &mut Volley,
+        blocked: &mut BTreeMap<String, &'static str>,
+    ) {
+        let tick = self.tick + 1;
+        self.casts.0.retain(|r| tick - r.tick < 4);
+        // Freeze interruptions before settling any spell so simultaneous
+        // releases can't cancel each other through team iteration order.
+        let mut due = VecDeque::new();
+        for team in self.teams.values_mut() {
+            let ink = &mut team.ink;
+            if ink.energy < INK.max_energy && tick >= ink.regen {
+                ink.energy += 1;
+                ink.regen = tick + INK.regeneration_ticks;
+            }
+            let Some(current) = &ink.pending else {
+                continue;
+            };
+            let caster = &self.actors[&current.actor];
+            let interruption = if volley.remaining(caster) == 0 {
+                Some("actorDowned")
+            } else if volley.staggered(&caster.id) {
+                Some("heavyHit")
+            } else {
+                None
+            };
+            if interruption.is_some() || tick >= current.start + INK.release_delay_ticks {
+                due.push_back((ink.pending.take().unwrap(), interruption));
+            }
+        }
+        while let Some((c, stop)) = due.pop_front() {
+            let caster = &self.actors[&c.actor];
+            let target = &self.actors[&c.target];
+            let mut reason = stop
+                .or(match c.failure.as_deref() {
+                    Some("chant-error") => Some("chantError"),
+                    Some(_) => Some("chantMismatch"),
+                    None => None,
+                })
+                .or_else(|| self.reach(caster, target).err());
+            let mut damage = 0;
+            if reason.is_none() {
+                damage = volley.spell(caster, target, INK.damage);
+                if damage == 0 {
+                    reason = Some("targetGone");
+                } else if volley.remaining(target) == 0 && target.role == "guard" {
+                    // This tick's simultaneous releases are already in `due`.
+                    // Only an unfinished wind-up can still be interrupted.
+                    let focus = &mut self.teams.get_mut(&target.owner).unwrap().ink;
+                    if let Some(pending) = focus.pending.take() {
+                        due.push_back((pending, Some("actorDowned")));
+                    }
+                }
+            }
+            let phase = match (stop, reason) {
+                (Some(_), _) => "interrupted",
+                (_, Some(_)) => "rejected",
+                _ => "released",
+            };
+            if let Some(reason) = reason {
+                blocked.insert(c.actor.clone(), reason);
+            }
+            let impact = (damage > 0).then(|| target.hall_position());
+            let team = self.teams.get_mut(&caster.owner).unwrap();
+            team.ink.last = Some(
+                json!({"skillId":"ink-strike","tick":tick,"startedTick":c.start,
+                "actorId":c.actor,"targetId":c.target,"skillSourceHash":c.source,
+                "phase":phase,"reason":reason,"damage":damage,"origin":c.origin,"impact":impact}),
+            );
+            self.casts.0.push_back(Finish {
+                cast: c,
+                tick,
+                phase,
+                impact,
+                damage,
+            });
+        }
+    }
+}

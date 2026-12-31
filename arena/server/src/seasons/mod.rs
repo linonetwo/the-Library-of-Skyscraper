@@ -21,6 +21,7 @@ mod rules;
 mod schedule;
 mod score;
 mod sight;
+mod spells;
 #[cfg(test)]
 mod tests;
 mod timeline;
