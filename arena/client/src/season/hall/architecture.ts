@@ -1,4 +1,4 @@
-import { line, path, plane, type Brush } from "./art";
+import { glow, line, path, plane, type Brush, type Art } from "./art";
 import { project, rise, type HallView, type Point, type Rect } from "./model";
 
 export function section(c: Brush, v: HallView, level: number) {
@@ -97,24 +97,60 @@ export function walls(c: Brush, v: HallView, level: number) {
   }
 }
 
-export function stairs(c: Brush, r: Rect, z: number, storey: number) {
+export function stairs(c: Brush, art: Art, r: Rect, z: number, storey: number) {
   const n = Math.ceil(storey / 200);
   const dy = (r.y[1] - r.y[0]) / n;
+  const start = project({ x: r.x[1], y: r.y[0], z });
+  const end = project({ x: r.x[1], y: r.y[1], z: z + storey });
+  c.save();
+  plane(c, z);
+  glow(
+    c,
+    (r.x[0] + r.x[1]) / 2,
+    (r.y[0] + r.y[1]) / 2,
+    3600,
+    8000,
+    "#0c0817c9",
+  );
+  c.restore();
+  // The open side of the flight has a single continuous stringer. Its
+  // columns run from the lower floor to the exact slope, not to a tread.
+  for (const t of [1, 0.6, 0.2]) {
+    const y = r.y[0] + (r.y[1] - r.y[0]) * t;
+    const foot = project({ x: r.x[1] - 160, y, z });
+    const h = t * storey * rise;
+    glow(c, foot.x, foot.y, 46, 15, "#1a1218f0");
+    line(c, "#302129", 23, foot.x, foot.y, foot.x, foot.y - h);
+    line(c, "#814e35", 11, foot.x - 2, foot.y, foot.x - 2, foot.y - h);
+    for (const d of [4, 22, h - 23])
+      line(c, "#b4844a", 7, foot.x - 15, foot.y - d, foot.x + 15, foot.y - d);
+  }
   for (let i = 0; i < n; i++) {
     const y = r.y[0] + dy * i;
-    const top = z + (storey * (i + 1)) / n;
+    const top = z + (storey * (i + 0.5)) / n;
     const a = project({ x: r.x[1], y, z: top });
     const b = project({ x: r.x[1], y: y + dy, z: top });
-    path(c, a.x, a.y, b.x, b.y, b.x, b.y + 25, a.x, a.y + 25);
+    path(c, a.x, a.y, b.x, b.y, b.x, b.y + 12, a.x, a.y + 18);
     c.fillStyle = "#41292b";
     c.fill();
     c.save();
     plane(c, top);
-    c.fillStyle = "#866250";
+    c.fillStyle = art.stone("timber");
     c.fillRect(r.x[0], y, r.x[1] - r.x[0], dy + 6);
-    line(c, "#e4b978", 34, r.x[0], y, r.x[1], y);
+    c.fillStyle = art.stone("jade");
+    c.fillRect(r.x[0] + 430, y, r.x[1] - r.x[0] - 860, dy + 6);
+    for (const x of [r.x[0] + 480, r.x[1] - 480])
+      line(c, "#cb9c5a", 42, x, y, x, y + dy);
+    line(c, "#34222a", 54, r.x[0], y, r.x[1], y);
+    line(c, "#dcb079", 17, r.x[0], y + 30, r.x[1], y + 30);
     c.restore();
   }
+  for (const [offset, color, w] of [
+    [13, "#422834", 24],
+    [5, "#d59c59", 3],
+    [19, "#94643e", 3],
+  ] as const)
+    line(c, color, w, start.x, start.y + offset, end.x, end.y + offset);
 }
 
 // Break railings into spans so they sort with people, rather than treating

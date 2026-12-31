@@ -17,6 +17,7 @@ import {
   type Point,
 } from "./model";
 import { paint } from "./paint";
+import { advance, sample, type Motion, type Pose } from "./motion";
 import type { Art } from "./art";
 
 type XY = Omit<Point, "z">;
@@ -32,8 +33,17 @@ function gesture(points: Map<number, XY>) {
   };
 }
 
-export function useLens(v: HallView, player: string, art?: Art) {
+export function useLens(
+  v: HallView,
+  player: string,
+  tickMs: number,
+  art?: Art,
+) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const motion = useRef<Motion | undefined>(undefined);
+  const display = useRef<{ focus: Point; actors: Pose[] } | undefined>(
+    undefined,
+  );
   const pointers = useRef(new Map<number, XY>()).current;
   const moved = useRef(false);
   const [size, setSize] = useState({ w: innerWidth, h: innerHeight });
@@ -48,7 +58,7 @@ export function useLens(v: HallView, player: string, art?: Art) {
       : undefined;
   const focus = "id" in target ? (following ?? center(v, 0)) : target;
   const floor = Math.floor(focus.z / v.storey);
-  const near = clamp(Math.min(size.w / 970, size.h / 630), 0.85, 1.68);
+  const near = clamp(Math.min(size.w / 905, size.h / 560), 1.03, 1.8);
   const fit = Math.min(
     (size.w - 36) / ((v.width + v.depth) * 0.064),
     (size.h - 166) /
@@ -69,19 +79,32 @@ export function useLens(v: HallView, player: string, art?: Art) {
     return () => resize.disconnect();
   }, []);
   useLayoutEffect(() => {
+    motion.current = advance(v, motion.current, performance.now(), tickMs);
+  }, [v, tickMs]);
+  useLayoutEffect(() => {
     if (!art) return;
-    const frame = requestAnimationFrame(() => {
+    const track = motion.current!;
+    let frame: number;
+    const draw = (now: number) => {
       const c = canvas.current?.getContext("2d");
-      if (c && c.canvas.width && c.canvas.height)
-        paint(c, art, v, {
-          focus,
-          player,
-          scale: zoom,
-          following: following?.id,
-        });
-    });
+      if (!c || !c.canvas.width || !c.canvas.height) return;
+      const actors = sample(track, now);
+      const eye = following
+        ? (actors.find((a) => a.id === following.id) ?? focus)
+        : focus;
+      display.current = { focus: eye, actors };
+      paint(
+        c,
+        art,
+        { ...v, actors },
+        { focus: eye, player, scale: zoom, following: following?.id },
+      );
+      if (now < track.start + track.duration)
+        frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [art, v, lens, size, player]);
+  }, [art, v, lens, size, player, tickMs]);
 
   const follow = (a?: Actor) =>
     setLens({ target: a ? { id: a.id } : center(v, 0), scale: 1 });
@@ -103,7 +126,9 @@ export function useLens(v: HallView, player: string, art?: Art) {
         from && to
           ? pan(
               v,
-              "id" in prev.target ? focus : prev.target,
+              "id" in prev.target
+                ? (display.current?.focus ?? focus)
+                : prev.target,
               from.x / old - to.x / next,
               from.y / old - to.y / next,
             )
@@ -119,9 +144,13 @@ export function useLens(v: HallView, player: string, art?: Art) {
     };
   }
   function pick(p: XY) {
-    const eye = project(focus);
-    const hit = v.actors
-      .filter((a) => Math.floor(a.z / v.storey) === floor)
+    const current = display.current ?? { focus, actors: v.actors };
+    const eye = project(current.focus);
+    const hit = current.actors
+      .filter(
+        (a) =>
+          Math.floor(a.z / v.storey) === Math.floor(current.focus.z / v.storey),
+      )
       .map((a) => {
         const foot = project(a);
         const dx = (foot.x - eye.x) * zoom - p.x;
