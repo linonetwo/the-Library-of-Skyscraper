@@ -37,14 +37,22 @@ values from previous results; keep the MCP process running):
    neither survives an MCP restart.
 3. `Season.state({handle})` → poll at `season.tickSeconds`. Filter `actors`
    by `owner === player.id` to follow your squad.
-4. `Season.plan({handle, preset:"expand", target:null})` → updated state.
+4. `Season.plan({handle, preset:"expand", target:null, study:"logistics"})` → updated state.
    Choose `gather`, `expand` or `defend`; target a visible room ID or omit for
    automatic selection. This replaces any active script and clears its memory.
+   `study` accepts `logistics`, `construction`, `catalog`, `combat` or `chant`.
+   Omit it or pass `null` to stop research. Check `economy.tech` and `economy.lastStudy`.
 5. `Season.publish({handle, files:{"main.ts":source}})` → updated state.
    `entry` defaults to `main.ts`. Use the [season example](../season-script.md);
    check `script.sourceHash` and subsequent `script.lastError`.
 6. `Season.source({handle})` → active project or `null`. After a write timeout
    inspect state and source before retrying.
+7. `Season.versions({handle})` → `activeSourceHash` and up to 12 distinct
+   versions, most recently used first. Presets retain history with no active hash.
+8. `Season.version({handle, sourceHash})` → read `{version, project}` without
+   activating it. Use a hash from this seat's `versions`, not another player's.
+9. `Season.rollback({handle, sourceHash})` → state. The rule runs next tick;
+   switching hashes clears script memory but does not rewind the world.
 
 Run the two-seat stdio smoke from `arena/tools` with real local binaries:
 
@@ -55,7 +63,8 @@ node season-mcp-smoke.mjs /absolute/path/to/season-authority
 ```
 
 It starts its own loopback authority on an ephemeral port with temporary data,
-publishes the example and checks gathering, seat isolation and preset fallback.
+requires season economy and version history, and checks gathering, research,
+two revisions, seat isolation, preset fallback and rollback.
 
 ### Session scripts
 

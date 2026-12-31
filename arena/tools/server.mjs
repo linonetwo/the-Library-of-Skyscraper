@@ -97,14 +97,22 @@ tool('Season.join', 'Take a new seat. Reuse the returned handle after a connecti
   });
 tool('Season.state', 'Read this seat’s visible rooms, actors, standings, events and script status. Poll at season.tickSeconds.',
   seatSchema, ({ handle }) => seasonRequest(handle, 'state'), true);
-tool('Season.plan', 'Switch from script to preset. Target a visible room or omit for automatic selection. Returns state.',
-  { ...seatSchema, preset: z.enum(['gather', 'expand', 'defend']), target: identifier.nullable().optional() },
-  ({ handle, preset, target = null }) => seasonRequest(handle, 'plan', { preset, target }));
+tool('Season.plan', 'Switch from script to preset. Target a visible room or omit for automatic selection. Omit study or pass null to stop research. Returns state including economy.',
+  { ...seatSchema, preset: z.enum(['gather', 'expand', 'defend']), target: identifier.nullable().optional(),
+    study: z.enum(['logistics', 'construction', 'catalog', 'combat', 'chant']).nullable().optional() },
+  ({ handle, preset, target = null, study }) => seasonRequest(handle, 'plan', { preset, target, study }));
 tool('Season.publish', 'Compile and activate a TypeScript decide(ctx) rule for subsequent ticks. Returns state; check script.lastError.',
   { ...seatSchema, files: z.record(z.string(), z.string()), entry: z.string().optional() },
   ({ handle, files, entry = 'main.ts' }) => seasonRequest(handle, 'scripts', { files, entry }, { timeout: 45000 }));
 tool('Season.source', 'Read this seat’s active TypeScript project or null.',
   seatSchema, ({ handle }) => seasonRequest(handle, 'scripts'), true);
+const versionSchema = { ...seatSchema, sourceHash: identifier.regex(/^[\w-]+$/).describe('A sourceHash from Season.versions for this seat.') };
+tool('Season.versions', 'List this seat’s 12 most recently used distinct rules and activeSourceHash (null on preset).',
+  seatSchema, ({ handle }) => seasonRequest(handle, 'scripts/versions'), true);
+tool('Season.version', 'Read metadata and the original TypeScript project for a retained rule, without activating it.',
+  versionSchema, ({ handle, sourceHash }) => seasonRequest(handle, `scripts/versions/${encodeURIComponent(sourceHash)}`), true);
+tool('Season.rollback', 'Activate a retained rule next tick without rewinding the season. Switching versions resets script memory. Returns state.',
+  versionSchema, ({ handle, sourceHash }) => seasonRequest(handle, 'scripts/rollback', { sourceHash }));
 
 tool('Session.create', 'Create an isolated training session or an online room. Credentials stay in MCP process memory; returned handle expires when this process exits.',
   { mode: z.enum(['training', 'online']), scenarioId:z.enum(['first-expedition','seal-contest']).optional(), seed: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional() },

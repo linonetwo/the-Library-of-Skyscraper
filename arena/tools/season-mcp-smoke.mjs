@@ -40,9 +40,9 @@ try {
     env: { ...process.env, ARENA_BASE_URL: origin },
   }));
   const { tools } = await client.listTools();
-  for (const name of ['list', 'join', 'state', 'plan', 'publish', 'source']) {
+  for (const name of ['list', 'join', 'state', 'plan', 'publish', 'source', 'versions', 'version', 'rollback']) {
     assert.equal(tools.find(t => t.name === `Season.${name}`).annotations.readOnlyHint,
-      ['list', 'state', 'source'].includes(name));
+      ['list', 'state', 'source', 'versions', 'version'].includes(name));
   }
   const { seasons } = await call('list');
   const seasonId = seasons.sort((a, b) => b.opensAt - a.opensAt)[0].id;
@@ -52,9 +52,11 @@ try {
   assert.notEqual(a.playerId, b.playerId);
   assert.equal((await client.callTool({ name: 'Session.getState', arguments: { handle: a.handle } })).isError, true);
   await assert.rejects(call('join', { seasonId }), /HTTP 409/);
-  const second = await call('plan', { handle: b.handle, preset: 'expand' });
+  const second = await call('plan', { handle: b.handle, preset: 'expand', study: 'logistics' });
   assert.equal(second.player.id, b.playerId);
   assert.equal(second.player.plan.preset, 'expand');
+  assert.equal(second.player.plan.study, 'logistics');
+  assert.equal(second.economy.tech.logistics, 0);
   const handle = a.handle;
   const files = { 'main.ts': source };
   const published = await call('publish', { handle, files });
@@ -75,11 +77,37 @@ try {
     previous = state;
     assert(i < 19, 'No gathering observed');
   }
+  const sourceHash = published.script.sourceHash;
+  const next = await call('publish', { handle, files: { 'main.ts': `${source}\n// revision 2` } });
+  assert.notEqual(next.script.sourceHash, sourceHash);
+  const history = await call('versions', { handle });
+  assert.equal(history.activeSourceHash, next.script.sourceHash);
+  assert.deepEqual(history.versions.map(v => v.sourceHash), [next.script.sourceHash, sourceHash]);
+  assert.equal(history.versions[0].parentSourceHash, sourceHash);
+  for (const name of ['version', 'rollback']) {
+    await assert.rejects(call(name, { handle: b.handle, sourceHash }), /HTTP 404/);
+  }
   const reset = await call('plan', { handle, preset: 'defend', target: published.player.home });
   assert.equal(reset.script, null);
   assert.equal(await call('source', { handle }), null);
-  assert.equal((await call('state', { handle: b.handle })).player.plan.preset, 'expand');
-  console.log('Season MCP OK:', seasonId, a.playerId, b.playerId, published.script.sourceHash);
+  assert.equal((await call('versions', { handle })).activeSourceHash, null);
+  const archived = await call('version', { handle, sourceHash });
+  assert.deepEqual(archived.project, { files, entry: 'main.ts' });
+  const restored = await call('rollback', { handle, sourceHash });
+  assert.equal(restored.script.sourceHash, sourceHash);
+  assert(restored.season.tick >= reset.season.tick);
+  assert.deepEqual(await call('source', { handle }), archived.project);
+  let other = await call('state', { handle: b.handle });
+  for (let i = 0; i < 40 && !other.economy.tech.logistics; i++) {
+    await delay(other.season.tickSeconds * 1000);
+    other = await call('state', { handle: b.handle });
+  }
+  assert(other.economy.tech.logistics > 0, 'No logistics upgrade observed');
+  assert.equal(other.player.plan.preset, 'expand');
+  assert.equal(other.player.plan.study, 'logistics');
+  const stopped = await call('plan', { handle: b.handle, preset: 'expand', study: null });
+  assert.equal(stopped.player.plan.study ?? null, null);
+  console.log('Season MCP OK:', seasonId, a.playerId, b.playerId, sourceHash, other.economy.tech);
 } finally {
   await client.close();
   if (authority.kill()) await once(authority, 'exit');
