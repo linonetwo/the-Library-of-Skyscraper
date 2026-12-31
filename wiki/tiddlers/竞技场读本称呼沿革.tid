@@ -1,0 +1,64 @@
+created: 20261229154300000
+modified: 20261229154300000
+title: $:/arena/reader/names.js
+type: application/javascript
+module-type: library
+
+"use strict";
+const key = "arena:discussion:names:v1";
+const fields = [
+  ["subject","指的是谁、哪一群人，或哪件事？","用普通话描述一次具体行动，可以暂时空着名字。"],
+  ["beginnings","起因与前身","当时靠什么谋生，哪一次变故使他们聚在一起，或使几个动作连成一种做法？"],
+  ["first","最早能找到的说法","大约何时、哪一层、谁对谁说了什么？他当时能知道多少？原话和后来人的转述分开写。"],
+  ["voices","同时代的其他叫法","写下当事人、雇主或对手各自的一句话。谁把两件事叫成同一个词？谁介意这种叫法？"],
+  ["journey","谁把这个词带去了别处？","后来的一封信、旧账、一场误听或一次迁徙，怎样让它缩短、分岔、改指或消失？"],
+  ["today","今天怎样用？","谁还在用老说法？哪种场合会换一个说法？哪些只出现在玩家聊天或操作界面里？"],
+  ["translation","图书馆语、对白与玩家用语","记录音义关系、译法或界面短语。书页的原始字符和程序标识各自保留。"],
+  ["evidence","留下的证据和空白","可以填前提题号、当事人证言或遗物。分别标出已知、争议和留给后来作者的余地。"]
+];
+
+exports.mount = function(parent, store, add, button) {
+  const records=JSON.parse(store.getItem(key)||"[]");
+  const wrap=add(parent,"div");
+  wrap.className="ar-names";
+  add(wrap,"h3","称呼沿革 · 一个对象一份记录");
+  add(wrap,"p","可从 U1–U3 的人和 Y4 的做法分别开始。最早留存的一句话，可能已经离发端很远。不同人记得的版本可以并排保存。");
+  const cards=add(wrap,"div");
+  const entries=()=>records.filter(r=>fields.some(([id])=>r[id]?.trim()));
+  function card(item) {
+    const panel=add(cards,"details");
+    const heading=add(panel,"summary");
+    function rename() {
+      heading.textContent=item.kind+" · "+(item.subject?.trim().split("\n")[0]||"待写来历");
+    }
+    rename();
+    for(const [id,title,example] of fields) {
+      const label=add(panel,"label",title);
+      const box=add(label,"textarea");
+      box.rows=id==="subject"?1:3;
+      box.placeholder=example;
+      box.value=item[id]||"";
+      box.oninput=()=>{
+        item[id]=box.value;
+        store.setItem(key,JSON.stringify(entries()));
+        if(id==="subject")rename();
+      };
+    }
+    return panel;
+  }
+  records.forEach(card);
+  for(const kind of ["战斗单位","玩法或做法","地点或器物"]) {
+    button(wrap,"＋ "+kind,()=>{
+      const item={kind};
+      records.push(item);
+      const panel=card(item);
+      panel.open=true;
+      panel.querySelector("textarea").focus();
+    });
+  }
+  const markdown=()=>entries().map(item=>[
+    "## 称呼沿革 · "+item.kind,
+    ...fields.filter(([id])=>item[id]?.trim()).map(([id,title])=>`### ${title}\n\n${item[id]}`)
+  ].join("\n\n"));
+  return {entries,markdown};
+};

@@ -1,0 +1,163 @@
+created: 20261231084900000
+modified: 20261231154200000
+tags: 竞技场开发日志 竞技场目录：日报
+title: 竞技场开发日志2026-12-31
+type: text/vnd.tiddlywiki
+
+[[需求书|通天书苑：竞技场]] · [[里程碑|竞技场v0.8.0版本计划]] · [[官方服方案|竞技场服务器与赛季系统]]
+
+!! v0.8 · 多支队伍在同一片书库里继续行动
+
+!!! 23:42 · 向左上移 1.811 米；七队轮换；同时九场
+
+[img[竞技场1231步法.jpg]]
+
+手机实机连续取样，第 144、149、152 拍。看蓝衣队友和地面罗盘：镜头跟随红衣守卫，右侧书页合拢，左上方为落点。西架鉴定后第 147 拍起咏，149 拍从 (16800,15600,0) 到 (14989,15600,0)，耗能 1。桌面第 150 拍才收到 149 拍的释放，补画真实落点图集格 122；第二次故意漏写一步，158 拍原地回折。另场双重启跨过起咏和释放。[[咏唱 #369|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/369]]、[[特效 #370|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/370]]、[[服务端 #371|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/371]]、[[教学 #374|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/374]] 为组合候选。
+
+* [[协作队 #373|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/373]]：同图七队，正反两圈，每队每出生位两次。14 局 × 600 拍 × 4 个 TS 队，33,600 次脚本决策，零异常。协作队 14 胜、86,877 分，控制 81,491；扩张预制 16,214 分。这个样本固定六个对手，下一轮提高同类对手密度。
+* 正式节奏九窗，各 64 队，实际本机 HTTP 124 秒。15,729 请求全部 200；13,824 次 TS 决策和存档写入均零错误。状态/战报/轨迹 p95 15/14/14 ms，试跑/发布 923/901 ms（13/12 次），模拟 1,185 ms，最大落后 1 拍。原始九份均能重读。合成新队伍，每队每 5 秒查一次，采用书架单文件脚本。
+* 21:00 长局在构建期曾出现 15 拍落后，后半场脚本错误累计 22，分开安排构建与压力。[[执行池交接 #372|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/372]]、[[故障分片隔离 #367|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/367]] 已合入，长局仍跑原版。
+
+!!! 23:01 · 第一场三小时短赛封榜
+
+20:00 开的 short-1798718400 在第 5400 拍结束；进程在第 428 拍后重启过。72 份个人报告均能从盘上取回，分项、总分、排名和三段履历吻合。72 队中 36 队使用 TS。共运回 111,492 份，控制点易手 32,291 次，击倒 13,351 次。全场控制得分 114,025。前三名 p9、p3、p15 分别为 13,468、13,236、10,911 分。
+
+每种策略 12 队。扩张预制合计 113,777（控制 64,180，交付 32,027，战斗 17,360，任务 210），采集和防守预制合计分别为 55,208、42,064。只送货、只打击、只占地的三套 TS 分别为 25,518、29,100、27,065。下一步固定地图、轮换出生位置，对比多角色协作和单项策略；保留现行计分。这些是同机本地席位和真实时钟，正式场三天运营另测。
+
+!!! 22:56 · 书页调用与九场重叠
+
+[img[竞技场1231书页.jpg]]
+
+[[工作区赛季预览|https://p-01a1f0905fd57ba3b683403662df0d63.workspace.k3s.onetwo.website/?view=season]] 已切到组合版。两种视口同席位进入 (4,1) 西架，第 137 拍查阅，144 拍调用，扣 1 材料和 1 算力，实得 2 补给。图为 145 拍桌面动效和 147 拍手机回执。[[西架 #359|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/359]] 和 [[桥上辨队 #361|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/361]] 经 Kimi 独审。另一局同桥六人交错，95 拍穿过、99 拍归列，手机逐人点选双方归属正确。两份旧局副本均读到终拍。
+
+* [[参赛对手 #362|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/362]]：视野内截运、回防、夺塔。[[设施回执 #358|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/358]]、[[个人脚本履历 #360|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/360]] 可解释攻防收支与私有决策异常。开发候选的步法已接书架、独立冷却、可走表面和同拍判定，109 项赛季回归通过，托管执行器与专用折页着色器继续联调。
+* [[成绩领取 #350|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/350]]，先升级[[权威 #363|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/363]]与[[网关 #364|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/364]]。同浏览器查询后切号，两旧端各能复现另一席误确认；组合版在写入前返回 412，双方仍待领。此处仅确认成绩。
+* [[九场压力用例 #365|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/365]]：10 CPU 同一主机，八个 V8 共用。按正式 72h/8h 的各场时钟，开新队运行同一份书架 TS，逐轮加速并等落盘，结束回读。无 HTTP 客户端流量，无跨机网络。每场 96 队×72 拍共 62,208 次，零错，p95 3.487 秒，最慢 3.686 秒；128 队×68 拍零错但有 5 拍超 5 秒；192 队十拍最慢 4.661 秒；256 队十拍全部超时并有一次脚本失败。混合负载从 96 队档以下测试。
+* 21:00 长场：预定第 2700 拍停服时，测试清单放在存档目录被识别成旧局，启动失败。把清单移到目录外并修复测试工具，原卷第 2751 拍全部 72 席重连，36 脚本一致。2581 拍 p24、3302 拍 p58 捕获执行器响应超时；后者一度落后 4 拍，3310 拍追平。跟踪至终局。
+
+!!! 22:13 · 同一页书，两支队伍各自试出用途
+
+[img[竞技场1231步桥.jpg]]
+
+桌面第 168 拍、手机第 148 拍，双席分别在两间材料点从西梯走到三层。[[新版栏杆 #351|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/351]] 经 Kimi 复看十张图，人物穿栏、脚底接触和镜头已改善，手机并排仍略挤。相同候选在 390、1440 两种宽度实玩[[任务与编辑器 #353|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/353]]，第 73、80 拍两席分别运回 5 份。
+
+* [[书页 #355|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/355]] 已合入。36 队首轮出现一次脚本预算超时；复跑第 113 拍重启，至第 123 拍 36 队全部从采集走到书架、鉴定、按原文调用，各消耗 1 份货、1 算力换 2 补给。[[独立双席 MCP #356|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/356]]：甲已鉴定，乙照抄原文仍需亲自实验。错误调用保留提交原文和已知原文，扣费为零。
+* 桥心守卫脚点 x=17400、18600 mm。第 79 拍起咏并重启，81 拍释放，再重启至 89 拍仍为 84 血。共享卷预演超时，换同一摘要的本机执行器交错复跑六轮：本机 3/3 命中并重启，共享卷 3/3 预演达 350 ms 上限。预览服已优先用本机执行器，V8 预算保持 100 ms。
+* 21:00 场至第 2120 拍 76,284 次 TS 执行、一次异常、零存档错误，抽样积压为零。该错误已超出短回放，成因仍待定位。[[私有脚本记录 #357|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/357]] 在本队战报保留版本、连续错误起止拍和恢复情况，101 项赛季测试通过。两场真实时长长测继续。
+
+!!! 21:43 · 从全屏入口到离线行动
+
+[img[竞技场1231主菜单.jpg]]
+
+[[试玩入口|https://p-01a1f0905fd57ba3b683403662df0d63.workspace.k3s.onetwo.website/]] · [[主菜单 #347|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/347]]。同包桌面 p1 与手机 p5 各发一份爬梯规则，实走中桥、上层、全厅和战略图。Kimi 看了 15 张实拍，主菜单与地面通过，桥面、东梯竖杆穿人和接触影继续修。两敌对守卫桥心仅相距 146 mm，[[队形修订 #352|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/352]] 另处理真实站位。
+
+* [[咏唱 #344|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/344]] · [[墨印特效 #343|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/343]] · [[三席实测 #348|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/348]]。双人对局第 63 拍读条、此时停进程，原席位恢复，65 拍命中；再重启至 73 拍目标仍为 84 血。独立三席改稿后旧技能照常命中 16；缺步骤、重击打断均为零伤。终拍可释放，超出终拍的起咏保留能量。
+* [[队伍计划 #349|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/349]]。试跑未写入；75 拍选择 (3,0)，关客户端至 88 拍交付 15。换脚本保留任务与原版本，89 拍读档，91 拍移除，另一席私有任务为零。[[书页 #355|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/355]] 在独立候选接入采运、沿西梯上二层、实验、调用和真实补给收支。参数供短赛试算。
+* [[本人结算凭据 #342|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/342]] 与 [[网关 #345|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/345]] 按签名身份重复领取返回同一凭据，独立两节点实测跨设备、重启和账号隔离。奖励具体兑换仍待经济设计。[[新整局工具 #346|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/346]]。21:00 新开 72 席三小时场，18 席在第 700 拍断开观察，余额、代码与排名持续由权威服推进。
+
+!!! 20:56 · 同一局第 64 拍，两座连桥
+
+[img[竞技场1231桥头实战.jpg]]
+
+桌面 p1 和 390px 手机 p5 在不同厅，分别由 TS 选择队员上桥。[[三种职业 #341|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/341]]：上次手机端难辨的两人现可凭发色、外套与轮廓区分。近看仍有脚部贴得过紧、远处地面空的问题。[[职责分配示例 #338|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/338]]。
+
+* [[实机控制 #337|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/337]] 跑守卫对侦察：西侧书架后隐蔽，队友上桥后能看见目标，射线仍被书架挡住。第 91 拍离开掩体后交换攻击，生命 100→85、100→75；第 92 拍失去接触，仅知自己受击，第 94 拍反馈消退。[[受击 #339|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/339]] · [[书架和遮挡 #340|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/340]]。去掉家具的对照局另测了试跑与正式发布。
+* 20:14 测试终端退出，20:15 恢复三小时场（原第 428 拍）。20:52 存档读到第 1589 拍，72 队、36 份脚本仍在。新开独立场将全程留存会话用于核对个人结果。
+* [[托管咏唱 #344|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/344]] 进入联调；技能源码、读条凭据留给本人，战场传递可见效果。
+
+!!! 20:08 · 从入场、交战到结算
+
+[img[竞技场1231跨层双端.jpg]]
+
+[[镜头跟随 #336|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/336]] 实机：同局桌面 p1 到了三层，390px 手机 p5 停在二层连桥。两组分别在 (3,0) 和 (-5,4)。手机上两名队员发型和轮廓过近，待分开。角色迈步仍是立绘分段形变。[[上下楼与挡射回放 #333|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/333]]；[[阶段目标 #335|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/335]] 可点开看凭据。
+
+* 双队短测：p1 程序按阶段改决策，p2 守据点。第 115、209、409 拍各记一笔奖励，第 600 拍冻结 1335＝控制 1290＋交付 15＋目标 30；中途重启保留原席位。[[计分账本 #325|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/325]] · [[目标 #330|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/330]]。
+* 预览服升级副本：旧场 5400→5400、进行中 5026→5030，四席和两份脚本延续。北京时间 20 点，后者封榜，另一场进入扩张期，新局准时开放。[[开局冻结 #334|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/334]] 保留首人加入前的赛历、容量和配方。
+* 独立 3 小时短赛 20:01 入场 72 队，36 份 TS、36 个预制，按六种策略均分；运行中。独立评审发现旧队形会因隐蔽的第三人入厅而改变守卫弹道，修正权威站位后再合并挡射规则。
+
+[[进入网页版持续赛季|https://p-01a1f0905fd57ba3b683403662df0d63.workspace.k3s.onetwo.website/?view=season]] · [[实机交互与采运示例 #294|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/294]]
+
+[img[竞技场1231双队战区.jpg]]
+
+[[战略图与触控 #301|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/301]]：桌面端 p1 加入，三队 AI 补位后 390×844 手机端加入 p5。桌面队发布采集示例，第 27 拍离开，到第 42 拍回来，脚本仍为 `9699cfaf`，累计交付从 41 到 86；手机队用扩张预制，第 27 至 45 拍交付从 20 到 54。图为独立测试场 p1 的真实浏览器画面。此前在每整点开放的三小时试玩场，p1 关页期间第 49 至 57 拍交付 42→74，p2 交付 40→52。
+
+[img[竞技场1231规则实战.jpg]]
+
+[[战区美术 #309|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/309]]、[[规则版本 #310|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/310]]、[[决策轨迹 #316|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/316]] 和 [[试跑 #319|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/319]]／[[界面 #320|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/320]] 联调：第 44 拍，线上两人采集、一人行进，草稿让三人待命。试跑后线上版本仍是 `9699cfaf`。离开网页再回来，第 50 至 63 拍已交付 71→86。手机同队列第 70 拍物流一级，携带上限 10→15。第 66 拍回看发现两人同时争取最后一份材料，采集员拿到一份，侦察员的指令显示「受阻 · 材料已采完」。这是下一轮改进代码分工的依据。
+
+第一次试玩发现小队空手向西走到 (-22, 4)。示例按观测列表里的首个资源点行动，每走一步就会发现更西的点。改为就近采集，选点先按离据点的距离、再按队员距离排序。已有草稿可用「规则 → 采集示例 → 发布并启用」切换；玩家自行编辑的规则保留。预制队的后续改动：换岗前先送回随身材料，开局优先控制书架，扩张后转前线，最后争夺核心。
+
+[[持续战区 #293|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/293]] 使用独立房间级时钟，保留原训练局与回放。一个战区共享资源、建筑、控制权和攻击结算。队伍从不同据点出发，浏览器关闭后继续运行。预制规则与 TS 都在同一拍读观测、提交意图，再由服务器结算。脚本可用本队记忆，地图与脚本只读据点和在场队员附近。分数目前来自运回材料、控制收益和击倒。
+
+|!配方|!开服间隔|!持续时间|!战区一拍|
+|官方赛程参数|8 小时|72 小时|5 秒|
+|开发短赛|1 小时|3 小时|2 秒|
+|本机快速测试|120 秒|600 秒|1 秒|
+
+!!! 从超时到复测
+
+[[负载工具 #292|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/292]] 在本机回环启动独立 Rust 进程，加入、换策、发布，半数队伍断开查询，再重连、停服和重启。单机 10 核配额，优化构建；每支队伍三人。以下为同一份采运脚本、独立 V8 执行、各队独立记忆。请求包括状态查询，人数是模拟席位。
+
+|!试验|!观察|!处理|
+|256 预制，调试构建|3,841 次请求全成功，查询 P95 1.26 秒|读写分开，脚本计算和存档期间可查完整帧|
+|64 TS＋192 预制|首轮 22 次脚本超时；修正后 5,441 次请求成功，64 队均移动、采集、入库|替换双槽成对等待，按空闲位调度；相同源码合并编译|
+|256 TS|重启时出现 1 秒级连接等待；忙时后排队伍先耗尽整拍预算|扩大监听队列；分开计算排队时间和每队执行时间|
+|256 TS，0a9ed3c|约 60 秒，14,337 次请求，0 失败；移动、载货、入库 256/256；原席位重启恢复 256/256|常规查询 P95 106.62 ms，重启后 P95 137.64 ms；第 10 拍到第 69 拍|
+
+这一分钟的同机短测回答了单场多队采运、重连和恢复问题。持续多场、异构策略、跨机网络、正式身份和长期存储另列验收。
+
+!!! 72 队跑完整场，为什么要改计分
+
+[[整季工具 #296|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/296]]：旧版 0a9ed3c，六种策略各 12 队，真实运行 600 秒、43,028 次请求。第 300 拍重启，72 队恢复，18 个中途断开的席位也能重连；新场开出，上一场继续推进。最终排名和材料账核平，结算后保持冻结。36 个观测样本包含脚本超时，同一次故障可能连续出现。严格验收仍需重跑。
+
+12 支拓边队拿走全局 93.41% 的分数。旧规则允许扫过走廊、留下标记就一直拿分，敌人进驻也照算。[[驻防对照 #305|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/305]] 让新场只给实际驻员或有效防御塔维持的目标产出，敌人进驻时中断，走廊保留通行和建设作用。旧场从存档恢复时继续原计分。
+
+!!! 研究、回滚与运维
+
+* [[五资源与研究 #297|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/297]]、[[研究面板 #303|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/303]]：一队把材料送回据点换来补给，另一趟把实物送到已控制书架，消耗算力和模因流量研读。物流一级提高携带量。
+* [[MCP #298|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/298]]、[[版本与研究 #304|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/304]] 实玩：p1 三人各携 5 份，取回自己的历史项目、切预制后回滚，p2 物流升到一级。[[规则版本 #302|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/302]] 只切换本队下一拍的代码，世界继续前进。
+* [[准入与恢复 #299|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/299]]、[[AI 补位 #300|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/300]]：两场试玩旧档在副本连续推进 3 拍，四席和两份脚本保持。旧场保留原队伍；新短赛首队抵达 6 拍后补足四队。过期档损坏时记录场次，重启仍可恢复其他战区。
+
+!!! 复测与封存
+
+[[排队和发布次序 #308|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/308]] 与 [[逐拍记录 #313|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/313]]：把排队、冷启动和执行分开计时，改用逐拍事件统计轮询间已恢复的脚本故障。09df20d 版 256 份 TS 复测 14,337 次请求，256 队重启前后都能运回材料，状态查询 P95 分别 100.56／121.09 ms。另跑完 72 队 600 拍，42,524 次请求、0 HTTP 失败、0 单拍脚本故障；中途重启 72 队全恢复，18 个离线席位重连。驻防版 26a27bf 拓边队占分降至 9.22%，两次地图和策略组合也有差异，数值仅作定位。
+
+[[阶段归档 #307|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/307]] 与 [[轨迹 #306|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/306]]：个人测试场开局发布两版、换预制、重启取回原席位再回滚；第 147 拍物流二级、交付 88。第 200、400、600 拍冻结分项，最后 239 分、第 4 名。赛后 120 秒移出活跃列表，再启动仍凭原席位取回相同战报。[[慢盘保存 #314|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/314]] 将周期写合并到后台；实测一份存档写入耗时 7.88 秒时，两场仍跟上时钟。进程停机故障演练客户端和最终磁盘同为 1037 拍。
+
+[[战区网关 #315|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/315]]：同机两个独立权威进程，每个 64 支 TS 队与 192 支预制队。两轮 94,390 次请求，512 个原席位恢复。停掉一台时另一台推进 30 拍并可改策。首轮节点一第 34 拍出现一次脚本超时，下一拍恢复；同配置复跑通过。[[签名席位 #312|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/312]] 与 [[身份网关 #318|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/318]] 用本机模拟身份端点演练满员后换设备恢复。跨主机与真实身份接入单独验收。
+
+!! 进入战区书厅
+
+[img[竞技场1231实战书厅.jpg]]
+
+[[可见书厅 #326|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/326]] · [[跨层行动 #328|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/328]] · [[双端镜头 #329|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/329]] · [[视线与挡射 #331|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/331]]
+
+从网页版选一个带「己方」的房间 → 进入书厅。图左是 1440×900 的桌面队进入二层，右边是 390×844 手机队停在中桥。同局不同处，分别由脚本前往三层和桥上，手动切层、整厅和返回战略图均跑通。服务器随开局固定生成配方，提供同一间三层大厅内的楼板、梯段、灯具和驻留队员。镜头根据队员高度选择主层。站姿、栏杆质感、家具遮挡继续打磨。
+
+在「规则」的 `main.ts` 里用下面的指令即可复现上楼。`hall:bridge` 停在桥中，`hall:ground` 走回底层。该示例只控制侦察员。
+
+```ts
+import type { RuleContext, RuleDecisionResult } from '@skyscraper/arena-script-sdk';
+export function decide(ctx: RuleContext): RuleDecisionResult {
+  const scout = ctx.squad.actors.find(a => a.role === "scout")!;
+  return { intents: [{ type: "climb", actorId: scout.id, edgeId: "hall:upper", priority: 50 }] };
+}
+```
+
+实测塔梯：程序发布时，侦察员已从 (4,0) 走到 (3,0)。西梯第 13 拍进入，重启后第 14 拍继续，第 26 拍进入中桥，第 47 拍到三层；改规则后第 77 拍再过桥，第 98 拍返回底层。另在集成版 3b31406 重跑两席，往返同样成功。桥下射手、桥上目标的模拟结算：同伴到达桥上时目标可观察，下面射手仍被桥板挡住，射手上桥后敌人生命 100→75。
+
+!! 线上与排位准备
+
+* 第一场开发短赛在第 5400 拍自然结算，后续重启仍保持 5400，另一场继续 4396→4399。[[同拍试跑 MCP #323|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/323]] 实测线上三人采集、草稿三人待命；[[书厅 MCP #327|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/327]] 读取两席不同房间。
+* [[采运改进 #324|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/324]] 按本拍剩余材料预留额度。同起点、库存与队伍，两个 45 拍采样：旧例采集受阻 22/76，新例 0/75；每轮交付 92→133。其他队仍可争抢。
+* [[双节点工具 #322|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/322]] 和模拟身份联调：512 席强杀恢复 512/512，20,642 次请求，0 脚本超时。另做约 3 秒慢盘重连，读锁恢复已存在的签名席位耗时从 3029 ms 降到 7 ms，战区仍前进 3 拍。正式运营仍需跨主机与长期观测。
+
+!! 书厅里的视线
+
+[img[竞技场1231动态剖切.jpg]]
+
+[[三层书厅 #290|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/290]]：同一机位、同一角色位置，左图完整楼板遮住角色，右图局部剖切。可沿西梯、中桥和东梯走到三层。该原生样件用于打磨厅内观察；战区目前按房间结算。
+
+!! 书页与脚本
+
+[[书架规则 #291|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/291]]：训练局脚本能根据本队可见的原文、材料成本和剩余效力决定扫描和实验。样例第 13 拍随身物资 4→1，第 24 拍剩余效力 96，第 121 拍归零。实时预览、历史对照与重启沿用同一队伍的知识。

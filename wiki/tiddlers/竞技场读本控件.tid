@@ -1,0 +1,159 @@
+created: 20261227083900000
+modified: 20261229154300000
+title: $:/arena/reader/widget.js
+type: application/javascript
+module-type: widget
+
+"use strict";
+const Widget = require("$:/core/modules/widgets/widget.js").widget;
+const source = "$:/arena/reader/questions";
+const topics = "$:/arena/reader/topics";
+const prefix = "arena:discussion:v1:";
+
+class Reader extends Widget {
+  render(parent, next) {
+    this.parentDomNode = parent;
+    const doc = this.document;
+    const root = doc.createElement("div");
+    root.className = "arena-reader";
+    this.domNodes.push(root);
+    parent.insertBefore(root, next);
+    if (!$tw.browser) return;
+    const win = doc.defaultView;
+    if (win.matchMedia("(max-width: 580px)").matches &&
+        win.location.hash.replace(/^#:?/,"") === encodeURIComponent("竞技场设计讨论读本")) {
+      this.wiki.setText("$:/state/sidebar", "text", null, "no");
+    }
+    const questions = this.wiki.getTiddlerData(source, []).slice();
+    const chapterCount = questions.length;
+    questions.push(...this.wiki.getTiddlerData(topics, []));
+    const ids = new Set(questions.flatMap(([,items]) => items.map(([id]) => id)));
+    const previous = this.wiki.getTiddlerData("$:/arena/reader/20261227", [])
+      .flatMap(([,items]) => items)
+      .filter(([id]) => !ids.has(id) && win.localStorage.getItem(prefix + id)?.trim());
+    if (previous.length) questions.push(["上版留存 · 仅显示已有答复",previous]);
+    const add = (container, tag, text) => {
+      const node = doc.createElement(tag);
+      if (text) node.textContent = text;
+      container.appendChild(node);
+      return node;
+    };
+    const button = (parent, title, click) => {
+      const b = add(parent, "button", title);
+      b.type = "button";
+      b.onclick = click;
+      return b;
+    };
+    const fields = [];
+    let names;
+    const byId = new Map();
+    const links = [];
+    const appendix = doc.createElement("details");
+    add(appendix, "summary", "玩法专题 · 原有问题和已保存的意见");
+    const jump = f => {
+      if (appendix.contains(f.card)) appendix.open = true;
+      f.card.scrollIntoView({block:"center"});
+      f.box.focus({preventScroll:true});
+    };
+    const toolbar = add(root, "div");
+    toolbar.className = "ar-tools";
+    const status = add(toolbar, "span");
+    const nav = add(root, "div");
+    nav.className = "ar-chapters";
+    const update = () => {
+      const answered = f => f.box.value.trim();
+      const main = fields.filter(f => !appendix.contains(f.card));
+      const n = main.filter(answered).length;
+      status.textContent = `正文 ${n}/${main.length} · 专题已答 ${fields.filter(answered).length-n} · 本机存稿`;
+      for (const {card, box} of fields) card.classList.toggle("ar-done", !!box.value.trim());
+      for (const [label, parent] of links) label.textContent = parent.box.value.trim() || parent.question;
+    };
+    const entries = () => fields.filter(f => f.box.value.trim()).map(
+      ({id, section, question, proposal, reference, box, parents}) => ({
+        id, section, question, proposal, reference, answer:box.value,
+        premises: parents.map(key => ({id:key, question:byId.get(key).question, answer:byId.get(key).box.value}))
+      })
+    );
+    const markdown = () => ["# 通天书苑：竞技场 · v0.8 讨论意见", ...entries().map(
+      e => `## ${e.id} · ${e.section}｜${e.question}\n\n${e.reference ? "依据：《"+e.reference+"》" : "上版留存"}\n\n${e.premises.map(p=>`前提 ${p.id}：${p.answer.trim()||"待讨论 · "+p.question}\n\n`).join("")}背景：${e.proposal}\n\n我的意见：\n${e.answer}`
+    ), ...names.markdown()].join("\n\n");
+    const download = json => {
+      const body = json ? JSON.stringify({version:4, milestone:"v0.8", answers:entries(), histories:names.entries()}, null, 2) : markdown();
+      const a = doc.createElement("a");
+      a.href = win.URL.createObjectURL(new win.Blob([body], {type:json?"application/json":"text/markdown;charset=utf-8"}));
+      a.download = `竞技场讨论意见-v0.8.${json?"json":"md"}`;
+      a.click();
+      win.setTimeout(() => win.URL.revokeObjectURL(a.href), 1000);
+    };
+    button(toolbar, "导出 Markdown", () => download(false));
+    button(toolbar, "导出 JSON", () => download(true));
+    button(toolbar, "复制已答", async event => {
+      const btn = event.currentTarget;
+      try {
+        await win.navigator.clipboard.writeText(markdown());
+        btn.textContent = "已复制";
+      } catch {
+        const text = add(toolbar, "textarea");
+        text.value = markdown();
+        text.select();
+        text.onblur = () => text.remove();
+      }
+      win.setTimeout(() => btn.textContent = "复制已答", 1600);
+    });
+    button(nav, "下一道未答", () => {
+      const gaps = fields.filter(f => !f.box.value.trim() && (!appendix.contains(f.card) || appendix.open));
+      const gap = gaps.find(f => f.card.getBoundingClientRect().top > 140) || gaps[0];
+      if (gap) jump(gap);
+      else if (!appendix.open) {appendix.open=true;appendix.scrollIntoView();}
+    });
+    for (const [idx,[section, items]] of questions.entries()) {
+      if (idx === chapterCount) {
+        root.appendChild(appendix);
+        button(nav, "玩法专题", () => {appendix.open=true;appendix.scrollIntoView();});
+      }
+      const heading = add(idx < chapterCount ? root : appendix, "h3", section);
+      if (idx < chapterCount) button(nav, section, () => heading.scrollIntoView({block:"start"}));
+      for (const [id, question, proposal, reference, parents=[]] of items) {
+        const card = add(idx < chapterCount ? root : appendix, "section");
+        add(card, "strong", `${id}　${question}`);
+        for (const key of parents) {
+          const parent = byId.get(key);
+          const row = add(card,"div");
+          row.className="ar-premise";
+          button(row, "前提 "+key, () => jump(parent));
+          links.push([add(row,"span"),parent]);
+        }
+        add(card, "p", proposal);
+        if (reference) {
+          const link = add(card, "a", "原文 · "+reference);
+          link.href = "#"+encodeURIComponent(reference);
+          link.target = "_blank";
+          link.rel = "noopener";
+        }
+        const box = add(card, "textarea");
+        box.rows = 3;
+        box.placeholder = "写下你的意见、疑问或替代方案…";
+        box.setAttribute("aria-label", `${id} ${question}`);
+        box.value = win.localStorage.getItem(prefix + id) || "";
+        const field={id, question, proposal, reference, section, card, box, parents};
+        fields.push(field);
+        byId.set(id,field);
+        box.oninput = () => {
+          win.localStorage.setItem(prefix + id, box.value);
+          update();
+        };
+      }
+      if (byId.has("Y5") && !names) {
+        names = require("$:/arena/reader/names.js").mount(root,win.localStorage,add,button);
+        const ledger=root.querySelector(".ar-names");
+        button(nav,"称呼沿革",()=>ledger.scrollIntoView({block:"start"}));
+      }
+    }
+    update();
+  }
+  refresh(changed) {
+    if (changed[source] || changed[topics]) {this.refreshSelf(); return true;}
+    return false;
+  }
+}
+exports["arena-reader"] = Reader;

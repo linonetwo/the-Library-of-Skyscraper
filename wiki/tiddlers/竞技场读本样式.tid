@@ -1,0 +1,39 @@
+created: 20261227083900000
+modified: 20261229154300000
+title: $:/arena/reader/style
+tags: $:/tags/Stylesheet
+type: text/css
+
+.arena-reader { --accent: #18726c; line-height: 1.65; }
+.arena-reader .ar-tools, .arena-reader .ar-chapters {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: .6em 0;
+}
+.arena-reader .ar-tools {
+  position: sticky; top: 0; z-index: 2; background: #183c40; color: #fff5dc;
+  border-radius: 8px; padding: .65em .8em; font-size: .94em;
+}
+.arena-reader .ar-tools span { margin-right: auto; font-variant-numeric: tabular-nums; }
+.arena-reader button { padding: .32em .6em; background: none; color: inherit; border: 1px solid #849e9a; border-radius: 5px; cursor: pointer; }
+.arena-reader button:hover, .arena-reader button:focus-visible { background: var(--accent); color: white; }
+.arena-reader h3 { scroll-margin-top: 8em; padding-bottom: .5em; border-bottom: 1px solid #83989266; }
+.arena-reader section { margin: 1.4em 0; padding-left: 1em; border-left: 3px solid #9a896549; }
+.arena-reader section.ar-done { border-color: var(--accent); }
+.arena-reader .ar-premise { display:flex; gap:.65em; align-items:baseline; margin:.55em 0; font-size:.92em; padding:.45em; background:#789e9220; border-radius:5px; }
+.arena-reader .ar-premise button { flex:none; }
+.arena-reader .ar-premise span { white-space:pre-wrap; overflow-wrap:anywhere; }
+.arena-reader details { scroll-margin-top:8em; }
+.arena-reader summary { cursor:pointer; padding:1em 0; font-weight:600; }
+.arena-reader .ar-names { scroll-margin-top:7em; padding:1em; background:#789e9217; border-radius:8px; }
+.arena-reader .ar-names label { display:block; margin-bottom:1.2em; }
+.arena-reader .ar-names textarea { margin-top:.4em; min-height:3em; }
+.arena-reader .ar-names summary { overflow-wrap:anywhere; }
+.arena-reader .ar-names button { margin:.5em .5em 0 0; }
+.arena-reader section p { margin: .45em 0 .7em; }
+.arena-reader section a { display: inline-block; font-size: .9em; margin-bottom: .6em; }
+.arena-reader textarea { width: 100%; display: block; min-height: 6em; padding: .7em; box-sizing: border-box; border: 1px solid #879b9899; background: #f8faf6; color: #1c3235; font: inherit; border-radius: 5px; resize: vertical; }
+.arena-reader textarea:focus { outline: 2px solid var(--accent); }
+@media(max-width: 580px) {
+  .arena-reader .ar-tools { position: static; }
+  .arena-reader .ar-tools span { flex-basis: 100%; }
+  .arena-reader textarea { font-size: 16px; }
+}

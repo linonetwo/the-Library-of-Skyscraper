@@ -1,0 +1,69 @@
+created: 20261227161200000
+creator: Codex
+modified: 20261228153000000
+modifier: Codex
+tags: 竞技场开发日志 竞技场目录：日报
+title: 竞技场开发日志2026-12-28
+type: text/vnd.tiddlywiki
+
+[[需求书|通天书苑：竞技场]] · [[v0.8 里程碑|竞技场v0.8.0版本计划]] · [[逐题反馈|竞技场设计讨论读本]] · [[上日实机与角色原画|竞技场开发日志2026-12-27]]
+
+!! v0.8 · Sunburst 参考图实验
+
+[[五组施法、同图受击与六格慢放|竞技场整身动作对照]]。本次 MTC 显式请求 GPT Image 2.6 Sunburst。最影响场景比例的是传入待机精灵；施法选双图作为修稿底稿。下方实机仍为早先版本，便于和新原画比较。CI 已经通过 SSH 推送至 [[PR #283|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/283]]，交由维护者手动合并。
+
+!! v0.8 · 这次是手握杖，受击者也换了全身动作
+
+[img[竞技场1228持杖命中.jpg]]
+
+[[打开浏览器时间轴|https://p-01a1f0905fd57ba3b683403662df0d63.workspace.k3s.onetwo.website/spells/spells.html]] · [[看 H3 动画与 GPT Image 关键姿势|竞技场整身动作对照]]
+
+旧样件的杖由图形指令单独画，杖尖距脚点固定为右 66、上 151 像素，受者仅转动整张图。新样件各用一张 3×2 的整身图集，手指和握柄同帧，杖尖逐格登记。施法者收杖、压膝、送肩、前刺、下压、回正。受击者先缩身，随后单脚失衡、仰身、踏稳屈膝，再回到站姿。演示在接触时停留 96 毫秒，正式对局按实际事件采样，短停时长仍需在实战节奏里调整。
+
+本日从 5173 的同一入口抓取 96 帧，依次看命中和中断，浏览器实际加载 `cast-cels` 和 `hit-cels` 两张 WebP。第 10.25 拍两条分支分别为 64/80 和 80/80，打断分支没有受击。局部姿势、杖尖、时间倒放、减动态和事件共 6 项测试通过。此处为单方向独立动画样件；权威训练服、Bevy 跨层实战分别跟踪。
+
+[[动作 PR #282|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/282]] 已独立复审和合入，提交 `7ad7564`。在空目录使用 Node 24、sharp 0.34.5 和本批画格标注重新制作，两张 WebP 均与提交版本逐字节相同。可复建的是从已选原稿到图集的加工过程；下一批生成图仍需逐格确认身份、表情、握持与脚点。
+
+!! v0.8 · 剧情对话和整套皮肤
+
+[img[竞技场1228剧情对话.jpg]]
+
+[[试演立绘|https://p-01a1f0905fd57ba3b683403662df0d63.workspace.k3s.onetwo.website/portrait/index.html]]。用同一张剧情原画制作分层图集，眼帘、视线、口型和三种表情分别控制。上身呼吸以腰带为固定线，发尾延迟跟随，静态模式保留人物表情。第一版抠掉了肩头的浅色衣料，现已恢复。试演稿的对白仅供试口型。浏览器插件通过 108 组参数组合；主代理另外实际操作换句、看向、说话与静态切换。Bevy 客户端待接。
+
+* [[皮肤工单 #280|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/280]]、[[对话插件 #281|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/281]] 已合入。日常、雨天两套完整造型各有四类八向动作工单、立绘和宣传画工单，共 68 条。工单数与已制作的图集数量分开记录。
+* H3 的两段素材分别由现有同伴站姿、GPT Image 的握杖首帧生成。受击的原图身份保持较好，闭眼表情需修，极端帧的发尾需要额外画幅。GPT Image 2 的屈膝和后仰轮廓更明确，初稿头身偏长，离线按标尺修形。下一批沿用身份稿和同一武器轮廓，补方向与过渡。
+* 立绘工具调研：[[Inochi Creator|https://github.com/Inochi2D/inochi-creator]]、[[Inochi2D 运行库|https://github.com/Inochi2D/inochi2d]]、[[Rust 实验移植|https://github.com/Inochi2D/inox2d]]、[[Cubism Native Framework|https://github.com/Live2D/CubismNativeFramework]]。当前浏览器插件采用项目自有图集，另有矩形和仿射矩阵供宿主使用。
+
+!! v0.8 · 策划与工程
+
+* [[讨论读本|竞技场设计讨论读本]]按局前模板、队伍与行为、技能源码、复盘、地形生活和人物组织。读本区分阵营／意义／行为、目标到动作的传递顺序、内容生成的三层、竞技场两个脚本入口。[[技能与配方|竞技场法术组合讨论案]]回到原文的闪现、减速网、反跃迁与碰撞事件。八模块属于已发布 v0.6；玩家自写模块与墨印分别标注候选和实测边界。
+* 读本 23 题，逐题回到原文。390 px 宽度、刷新保留、跳转未答及 Markdown／JSON 导出已跑通。模拟填过旧 F1 和沿用 W3，两个回答同时导出，旧题保留在末尾。现场浏览器可解码两段 GIF 及两张动作对照图。
+* CI 依据 [[Runner README 4a4205a|https://github.com/VerseTensor/runner-reference/blob/4a4205ae4403eadc8b87399ce0248c238a658a91/README.md]]。本地 `ci/arena-storage-1228` 已接编译缓存、按锁文件缓存依赖、V8 运行器跨作业 `put/get` 与 SHA256，保留浏览器证据下载。GitHub 授权待补 `workflow`。仓库可见 Runner 数为 0；配置隔离的生产集群后再启用 `ARENA_CLUSTER_CI`，目前远端工作流照常。
+
+<details><summary>本日早些时候的书廊试走、旧法杖和训练服记录</summary>
+
+!! v0.8 · 四个人在同一条书廊里
+
+[img[竞技场1228书廊试走.png]]
+
+[[试走与换装|https://p-01a1f0905fd57ba3b683403662df0d63.workspace.k3s.onetwo.website/studio/index.html]] · [[人物标尺和三种画面用途|竞技场人物标尺与跨用途设定]]
+
+今天在浏览器试衣间拉近镜头、脱去雨披、拉远后开启走动。书廊复用 Bevy 的模型与角色贴图。以鞋底定地面、头顶至下巴占四分之一，把马尾留在标尺上方。122、162、162、188 cm 是本批试配值。两位同高者用于看发型变化，两个端点用于看身高差。
+
+这张图看的是正面角色沿地面移动。侧向和背向行走的脚尖方向、衣摆遮挡、楼梯踩点留给八向动作批次。跨用途画稿中，剧情立绘的下巴偏尖、马甲略长，宣传画的刘海分缝仍有偏差。批量工具已能输出场景人设、补充身高、剧情立绘和宣传画四张工单，下一批沿用同一身份稿逐项修形。
+
+!! v0.8 · 施法：把起手、命中与打断分开
+
+[img[竞技场1228墨印落点.png]]
+
+[[拖动时间轴|https://p-01a1f0905fd57ba3b683403662df0d63.workspace.k3s.onetwo.website/spells/spells.html]] · [[参数和三种组合方案|竞技场法术组合讨论案]]
+
+* 浏览器 Shader 演示：第 2 拍折页落脚，第 5 拍显示还差 3 拍，第 8 拍开始墨印，第 10 拍落印。图为第 10.24 拍，目标剩 64。切到中断分支时同一目标保留 80。两招共用 8 拍间隔是此演示的试配值。
+* 训练服：上日最后一轮通过 MCP 在 sim8 复现 HTTP 结果。第 26 → 28 拍成功，生命 80 → 64；另一局第 21 → 22 拍被重击打断，生命 80 → 80。两局都消耗 1 能。先前偶发的长等待仍待定位。
+* 下一步让同一条服务端事件驱动 Bevy 的挂点、传播、命中或打断。之后用双人局看跨层遮挡、移动中断和施法者换装。当前两份证据分别来自演示和训练服。
+
+!! 交付
+
+[[Bevy 书廊与雨披 #277|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/277]]、[[法术着色器 #278|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/278]]、[[标尺与绘图工单 #279|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/279]] 已复审、通过 CI 并合入。CI 延续日常 artifacts 上传。版本按[[开发计划|竞技场开发计划]]集齐后统一发布。
+
+</details>

@@ -4,9 +4,10 @@ tags: $:/tags/SideBar
 list-before: $:/core/ui/SideBar/Recent
 type: text/vnd.tiddlywiki
 created: 20261120182426389
-modified: 20261120182426389
+modified: 20261204144700000
 
 <div class="tc-table-of-contents">
+<div>[[浏览器试玩与 AI 工作台|竞技场浏览器试玩]]</div>
 <details open><summary>需求</summary>
 
 <div>[[竞技场总入口|通天书苑：竞技场]]</div>
@@ -32,7 +33,12 @@ modified: 20261120182426389
 </details>
 <details><summary>实机图片</summary>
 
-<$list filter="[prefix[竞技场]is[image]sort[title]reverse[]]"><div><$link/></div></$list>
+<$list filter="[tag[竞技场目录：实机图片]is[image]sort[created]reverse[]]"><div><$link/></div></$list>
+</details>
+<details><summary>美术与纸娃娃试戴</summary>
+
+<div>[[戴上／卸下巡书使的书签短发|竞技场巡书使分件试戴]]</div>
+<$list filter="[tag[竞技场目录：美术]is[image]sort[created]reverse[]]"><div><$link/></div></$list>
 </details>
 <details><summary>全部竞技场文件</summary>
 
