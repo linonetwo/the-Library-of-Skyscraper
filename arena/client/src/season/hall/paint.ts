@@ -10,6 +10,8 @@ import type { Impact } from "./combat";
 import { combatFrame } from "./effects";
 import { bodySizes, railLayer, type Silhouette } from "./framing";
 import { footing } from "./footing";
+import { turnPage } from "./pages/turn";
+import type { Reading } from "./pages/shelf";
 
 export type Camera = {
   focus: Point;
@@ -19,6 +21,7 @@ export type Camera = {
   hits: Impact[];
   now: number;
   ink?: Ink;
+  reading?: Reading & { rack: Cover };
 };
 
 export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
@@ -27,6 +30,11 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
   const eye = project(focus);
   const active = Math.floor(focus.z / v.storey);
   const sizes = bodySizes(v.actors, following);
+  const contested = new Set(
+    v.actors
+      .filter((a) => a.hp > 0 && a.owner !== player)
+      .map((a) => Math.floor(a.z / v.storey)),
+  );
   const { reactions, cues } = combatFrame(
     v.actors,
     camera.hits,
@@ -69,6 +77,7 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
       a,
       a.owner === player,
       a.id === following,
+      contested.has(Math.floor(a.z / v.storey)),
       flight
         ? footing(a.z, v.storey, flight.y[1] - flight.y[0], size)
         : undefined,
@@ -97,7 +106,15 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
       if (f.z !== z) continue;
       if (isCover(f)) {
         covers.push(f);
-        queue.push({ p: f, run: () => cover(c, art, f, v.actors), height: 0 });
+        queue.push({
+          p: f,
+          height: 0,
+          run: () => {
+            cover(c, art, f, v.actors);
+            if (camera.reading?.rack === f)
+              turnPage(c, f, camera.reading, camera.now);
+          },
+        });
       } else
         queue.push({
           p: f,

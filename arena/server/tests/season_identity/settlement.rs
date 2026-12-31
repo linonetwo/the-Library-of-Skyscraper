@@ -60,6 +60,20 @@ fn archived_account_receipt_survives_concurrent_claims_crash_rotation_and_report
     assert_eq!(preview["state"], "pending");
     assert_eq!(preview["score"], 15);
     let records = root.join("test-0.receipts");
+    let receipt_id = preview["receiptId"].as_str().unwrap();
+    let evidence_id = preview["evidenceId"].as_str().unwrap();
+    let tag = format!("\"{receipt_id}.{evidence_id}\"");
+    for stale in [
+        format!("\"changed.{evidence_id}\""),
+        format!("\"{receipt_id}.revised\""),
+    ] {
+        assert_eq!(
+            signed_with_match(&server, 1, ACCOUNT, "POST", PATH, Value::Null, Some(&stale)).0,
+            412
+        );
+    }
+    assert!(!records.exists());
+    assert_eq!(read(ACCOUNT).1, preview);
     assert!(!records.exists());
     // Simulate a storage outage; no acknowledgement before durable publication.
     fs::write(&records, b"not a directory").unwrap();
@@ -75,7 +89,7 @@ fn archived_account_receipt_survives_concurrent_claims_crash_rotation_and_report
             .map(|_| {
                 s.spawn(|| {
                     start.wait();
-                    signed(&server, 1, ACCOUNT, "POST", PATH, Value::Null)
+                    signed_with_match(&server, 1, ACCOUNT, "POST", PATH, Value::Null, Some(&tag))
                 })
             })
             .collect();
@@ -100,6 +114,10 @@ fn archived_account_receipt_survives_concurrent_claims_crash_rotation_and_report
     let results = root.join("test-0.results");
     fs::write(&results, b"{").unwrap();
     let server = edge(&dir, 3);
+    assert_eq!(
+        signed_with_match(&server, 3, ACCOUNT, "POST", PATH, Value::Null, Some(&tag)),
+        replies[0]
+    );
     for method in ["GET", "POST"] {
         assert_eq!(
             signed(&server, 3, ACCOUNT, method, PATH, Value::Null),

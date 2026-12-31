@@ -75,6 +75,8 @@ pub struct Team {
     pub actors: [String; 3],
     pub events: VecDeque<Event>,
     pub program: Option<Program>,
+    #[serde(default)]
+    pub(super) script_health: super::script_health::Health,
     #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
     pub versions: VecDeque<ScriptVersionMetadata>,
     pub report: Report,
@@ -162,6 +164,9 @@ pub struct World {
     pub tickets: BTreeMap<String, String>,
     #[serde(default)]
     pub fill_at: Option<u64>,
+    // Freeze the policy before the first join, including the six-tick fill window.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(super) frontline_bots: bool,
 }
 
 // Let serde handle the normal wire format. Hydrate the actor-local cache
@@ -192,6 +197,7 @@ impl World {
             impacts: Default::default(),
             halls: Default::default(),
             casts: Default::default(),
+            frontline_bots: season.id.starts_with("short-") && season.minimum_teams > 1,
             season,
             teams: Default::default(),
             actors: Default::default(),
@@ -261,6 +267,7 @@ impl World {
             },
             actors,
             events: VecDeque::new(),
+            script_health: Default::default(),
             program: None,
             versions: VecDeque::new(),
             report: Report::default(),

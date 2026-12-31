@@ -10,6 +10,20 @@ type Totals = {
   report: NonNullable<State["report"]>;
 };
 type Split = Totals & { phase: Season["phase"]; throughTick: number };
+export type ScriptHealth = {
+  firstTick: number | null;
+  decisions: number;
+  failures: number;
+  incidents: {
+    sourceHash: string;
+    publishedAtTick: number;
+    firstTick: number;
+    lastTick: number;
+    failures: number;
+    message: string;
+    recoveredAtTick: number | null;
+  }[];
+};
 export type Report = Totals & {
   season: Season;
   playerId: string;
@@ -22,6 +36,7 @@ export type Report = Totals & {
   };
   objectives?: State["objectives"];
   scoreLedger?: Ledger;
+  scriptHealth?: ScriptHealth;
   closedPhases: Split[];
 };
 export function ruleName(rule: Rule) {

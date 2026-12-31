@@ -49,6 +49,10 @@ function joinHeaders(seasonId, subject, edgeKey, seconds = Math.floor(Date.now()
 
 `GET /api/seasons/{id}/settlement` 查询本人凭据，`POST` 同一路径幂等领取。两者均无业务参数；领取只确认成绩，不发资产、不修改积分。匿名玩家仍走原战报接口。已归档场次无需重新加入；换设备后经同一受信账户认证即可，单独的 Bearer 不能领。
 
+网页确认前把刚展示的 `receiptId` 与 `evidenceId` 用句点连接并加双引号，在 POST 发送
+`If-Match: "<receiptId>.<evidenceId>"`，网关原样转发。权威服按当前账户和已封存战报现场比对，
+匹配才确认这一份。切换账号或成绩更正返回 `412`，界面重新查询并请玩家再次确认。旧调用方省略此头时沿用原有领取方式。
+
 网关需为该路径单独启用身份校验、去除外部身份头、校验来源并防 CSRF，按上文三个头和算法签下列内容。`method` 为 `GET` 或 `POST`，`seasonId` 须包含原场次的分片。只签 `/join` 的网关尚不能使用这个接口，三种签名不可互换。
 
 ```js

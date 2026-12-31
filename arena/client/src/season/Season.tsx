@@ -42,6 +42,7 @@ import { Editor } from "./Editor";
 import { CopyInvite } from "./Invite";
 import { JoinList } from "./JoinList";
 import { ArchiveList, ArchiveReport } from "./reports/Archive";
+import { ReceiptSearch } from "./reports/Receipt";
 import { BattleReport, type ReportTab } from "./reports/BattleReport";
 import { ObjectiveHUD } from "./reports/ObjectiveHUD";
 import { Research } from "./Research";
@@ -545,6 +546,9 @@ export default function Season() {
               ? "离线后小队仍按规则行动。席位保存在此浏览器。"
               : "受邀战区 · 请确认场次后手动加入。"}
           </p>
+          {list?.joinMode === "edge" && (
+            <ReceiptSearch key={invite} invite={invite} />
+          )}
           {invite === null && list && !joining && (
             <ArchiveList list={list} open={setArchive} />
           )}

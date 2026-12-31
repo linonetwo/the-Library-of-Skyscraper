@@ -118,12 +118,40 @@ export function furnishing(c: Brush, art: Art, f: Furniture, depth: number) {
   c.restore();
 }
 
+// On a crowded bridge the nearer character can hide both boots of the
+// opposite lane. Keep a small readable badge above the whole silhouette.
+function badge(c: Brush, y: number, own: boolean) {
+  c.save();
+  c.translate(0, y);
+  c.lineJoin = "round";
+  if (own) {
+    c.beginPath();
+    c.arc(0, 0, 6, 0, Math.PI * 2);
+  } else {
+    path(c, 0, -8, 8, 0, 0, 8, -8, 0);
+    c.closePath();
+  }
+  c.strokeStyle = "#151222";
+  c.lineWidth = 4;
+  c.stroke();
+  c.fillStyle = own ? "#86f4dd" : "#ff9467";
+  c.fill();
+  if (own) {
+    c.beginPath();
+    c.arc(0, 0, 3, 0, Math.PI * 2);
+    c.fillStyle = "#113332";
+    c.fill();
+  } else line(c, "#571f21", 2.5, -3.5, 0, 3.5, 0);
+  c.restore();
+}
+
 export function actor(
   c: Brush,
   art: Art,
   a: Pose,
   own: boolean,
   focus: boolean,
+  contested: boolean,
   stair?: ReturnType<typeof footing>,
   reaction?: Reaction,
 ) {
@@ -156,6 +184,7 @@ export function actor(
   c.restore();
   const h =
     (a.role === "guard" ? 1850 : a.role === "scout" ? 1740 : 1800) * rise;
+  if (contested) badge(c, -h - (focus ? 33 : 14), own);
   const figure =
     a.role === "guard"
       ? art.guard
@@ -193,8 +222,16 @@ export function actor(
     const sole = support - lift;
     c.save();
     c.translate(toe, support);
-    if (slope) c.transform(1, turn * 0.35, 0, 1, 0, 0);
-    glow(c, 0, 1, 21, 8, lift > 3 ? "#11081565" : "#100716c8");
+    if (stair) {
+      const tread = stair.contact(turn * toe);
+      c.transform(1, turn * 0.5, 0, 1, 0, 0);
+      c.beginPath();
+      c.rect(-22, tread.start, 44, tread.depth);
+      c.clip();
+      c.transform(1, -turn * 0.15, 0, 1, 0, 0);
+    }
+    const shade = stair ? "#100716e2" : "#100716c8";
+    glow(c, 0, 1, 21, 8, lift > 3 ? "#11081565" : shade);
     glow(c, 0, 0, 15, 4.8, lift > 3 ? "#100b1950" : "#06030af0");
     c.restore();
     c.save();

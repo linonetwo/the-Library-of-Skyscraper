@@ -1,0 +1,32 @@
+.sr-history > summary b {
+  color: #ffb09c;
+}
+.sr-history article {
+  margin-top: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sr-history p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 4px;
+}
+.sr-history article details {
+  border: none;
+  padding: 0;
+  font-size: 13px;
+}
+.sr-history code {
+  display: block;
+  user-select: all;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .sc:has(.sc-sheet .sr-history[open]) :is(header, footer, .sc-squad, .sc-tools) {
+    display: none;
+  }
+  .sc .sc-sheet.events:has(.sr-history[open]) {
+    grid-area: 1 / 1 / -1 / -1;
+    margin: 0;
+    max-height: 100%;
+    padding-block: 6px;
+  }
+}
