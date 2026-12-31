@@ -1,4 +1,5 @@
 import type { State } from "../../api";
+import { blinkAt, type Personal } from "./blink.ts";
 import { isCover, type Cover } from "../cover.ts";
 import { project, rise, type HallView, type Point } from "../model.ts";
 
@@ -31,7 +32,7 @@ export type Receipt = {
   supplies: number;
 };
 export type Pages = { shelves: readonly Shelf[]; receipts: readonly Receipt[] };
-export type HallState = State & { pages?: Pages };
+export type HallState = State & Personal & { pages?: Pages };
 
 // A room designation isn't a shelf. Join the personal view to this exact
 // piece of scenery, and lose the entry immediately if either view loses it.
@@ -79,6 +80,7 @@ export function shelfIn(view: HallView, state: HallState) {
   );
   return {
     rack,
+    blink: blinkAt(state, shelf.shelfId),
     readers,
     page,
     recipe,

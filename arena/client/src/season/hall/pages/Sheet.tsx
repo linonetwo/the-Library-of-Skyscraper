@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { BookOpen, Check, Copy, X } from "lucide-react";
 import { actorName } from "../../api";
 import { example } from "./example";
+import { blinkCode } from "./blink";
 import { Receipts } from "./Receipts";
 import type { ShelfInfo } from "./shelf";
 
 type Props = { info: ShelfInfo; following?: string; close: () => void };
 
-function Sample({ info, actor }: { info: ShelfInfo; actor: string }) {
-  const [{ step, code }] = useState(() => example(info, actor));
+function Sample({ make }: { make: () => { step: string; code: string } }) {
+  const [{ step, code }] = useState(make);
   const [status, setStatus] = useState("");
   const details = useRef<HTMLDetailsElement>(null);
   const text = useRef<HTMLTextAreaElement>(null);
@@ -42,6 +43,42 @@ function Sample({ info, actor }: { info: ShelfInfo; actor: string }) {
         {status || "仅复制本步示例。若要发布，请先备份现有规则。"}
       </small>
     </section>
+  );
+}
+
+function Blink({ skill }: { skill: NonNullable<ShelfInfo["blink"]> }) {
+  const { receipt, cooldown, readyTick } = skill;
+  return (
+    <details className="sh-blink">
+      <summary>
+        本队已学会步法 · {receipt ? receipt.result : "查看示例"}
+      </summary>
+      <div>
+        <p>
+          第 {skill.learned} 拍在此习得。守卫可移至同高、3 米内的可达脚点。
+          起咏耗 1 能量，2 拍后落地，冷却 8 拍。
+        </p>
+        <small>
+          共享能量 {skill.energy} · {skill.status} ·{" "}
+          {cooldown ? `冷却余 ${cooldown} 拍（第 ${readyTick} 拍结束）` : "步法冷却已好"}
+        </small>
+        {receipt && (
+          <section className="sh-receipts" aria-label="本队步法回执">
+            <strong>
+              {receipt.start} → {receipt.tick} 拍 · {receipt.result} · 耗能 1
+            </strong>
+            {receipt.reason && <p role="status">{receipt.reason}</p>}
+            <small>厅内起点 {receipt.origin} 米</small>
+            <small>{receipt.impact ? `实际落点 ${receipt.impact} 米` : "未落地"}</small>
+          </section>
+        )}
+        <small>
+          复制到「规则」的 main.ts，先试跑再发布。仅守卫行动，条件满足时尝试一次；
+          受阻或被打断也不重试。
+        </small>
+        <Sample make={() => ({ step: "步法", code: blinkCode })} />
+      </div>
+    </details>
   );
 }
 
@@ -79,6 +116,7 @@ export function Sheet({ info, following, close }: Props) {
             <X />
           </button>
         </div>
+        {info.blink && <Blink skill={info.blink} />}
         {page && (
           <div className="sh-original">
             <code>{page.key}</code>
@@ -125,8 +163,7 @@ export function Sheet({ info, following, close }: Props) {
             page?.expiresAtTick,
             !!recipe,
           ])}
-          info={info}
-          actor={reader.id}
+          make={() => example(info, reader.id)}
         />
       </article>
     </dialog>
