@@ -16,6 +16,7 @@ mod schedule;
 mod sight;
 #[cfg(test)]
 mod tests;
+mod timeline;
 mod turn;
 mod view;
 mod world;

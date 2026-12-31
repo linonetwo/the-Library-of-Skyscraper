@@ -1,6 +1,7 @@
 use super::{
     rules::Outcome,
     schedule::Phase,
+    timeline::Turn,
     world::{Plan, Program, World},
 };
 use serde::{Deserialize, Serialize};
@@ -55,6 +56,7 @@ impl World {
             return;
         }
         let orders = self.orders(&scripts);
+        let mut trace = Turn::begin(self, &scripts, &orders);
         for (owner, result) in scripts {
             let team = self.teams.get_mut(&owner).unwrap();
             let program = team.program.as_mut().unwrap();
@@ -70,11 +72,13 @@ impl World {
                 );
             }
         }
-        self.fight(&orders);
-        self.act(orders);
+        let misses = self.fight(&orders);
+        trace.after_combat(self, misses);
+        let blocked = self.act(orders);
         self.tick += 1;
         self.recover();
         self.accrue();
+        trace.finish(self, blocked);
         let phase = self.phase();
         if phase != Phase::Settled {
             self.fill_roster();
