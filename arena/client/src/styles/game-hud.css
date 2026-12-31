@@ -57,14 +57,9 @@
   pointer-events: auto;
 }
 
-.entry-card,
 .result-card,
 .room-popup {
   pointer-events: auto;
-}
-
-.entry-card {
-  z-index: 10;
 }
 
 .character-drawer {
