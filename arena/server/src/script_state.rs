@@ -7,10 +7,48 @@ pub const MAX_MEMORY_BYTES: usize = 65536;
 pub const MAX_TASK_PATCHES: usize = 32;
 pub const MAX_TASKS: usize = 128;
 pub const MAX_TASK_BYTES: usize = 65536;
+pub type TaskQueue = BTreeMap<String, Value>;
+
+/// Prepare a private plan. The caller commits this alongside memory and
+/// intents only after the whole decision succeeds.
+pub fn apply_task_patches(
+    tasks: &mut TaskQueue,
+    patches: &[Value],
+    target: impl Fn(&str, &str) -> bool,
+    hash: Option<&str>,
+    tick: u64,
+) -> Result<(), String> {
+    use crate::script_tasks::TaskPatchDraft;
+    if patches.len() > MAX_TASK_PATCHES {
+        return Err("task patch quota exceeded".into());
+    }
+    for patch in patches {
+        match serde_json::from_value(patch.clone()).map_err(|e| e.to_string())? {
+            TaskPatchDraft::Remove { task_id } => {
+                tasks.remove(&task_id);
+            }
+            TaskPatchDraft::Upsert { task } => {
+                let id = task.id.clone();
+                let view =
+                    task.into_view(&target, hash.ok_or("task requires sourceHash")?, tick)?;
+                tasks.insert(id, serde_json::to_value(view).unwrap());
+            }
+        }
+    }
+    if tasks.len() > MAX_TASKS
+        || serde_json::to_vec(&tasks.values().collect::<Vec<_>>())
+            .unwrap()
+            .len()
+            > MAX_TASK_BYTES
+    {
+        return Err("task quota exceeded".into());
+    }
+    Ok(())
+}
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct RuleRuntimeState {
     pub memories: BTreeMap<String, Map<String, Value>>,
-    pub tasks: BTreeMap<String, Value>,
+    pub tasks: TaskQueue,
 }
 impl Session {
     pub fn rule_state(&self, owner: &str, hash: Option<&str>) -> Value {
@@ -68,36 +106,13 @@ impl Session {
             }
         }
         if let Some(patches) = &decision.task_patches {
-            if patches.len() > MAX_TASK_PATCHES {
-                return Err("task patch quota exceeded".into());
-            }
-            for patch in patches {
-                let patch: crate::script_tasks::TaskPatchDraft =
-                    serde_json::from_value(patch.clone()).map_err(|e| e.to_string())?;
-                match patch {
-                    crate::script_tasks::TaskPatchDraft::Remove { task_id } => {
-                        state.tasks.remove(&task_id);
-                    }
-                    crate::script_tasks::TaskPatchDraft::Upsert { task } => {
-                        let id = task.id.clone();
-                        let view = task.into_view(
-                            &snapshot,
-                            owner,
-                            hash.ok_or("task requires sourceHash")?,
-                            self.tick,
-                        )?;
-                        state.tasks.insert(id, serde_json::to_value(view).unwrap());
-                    }
-                }
-            }
-            if state.tasks.len() > MAX_TASKS
-                || serde_json::to_vec(&state.tasks.values().collect::<Vec<_>>())
-                    .unwrap()
-                    .len()
-                    > MAX_TASK_BYTES
-            {
-                return Err("task quota exceeded".into());
-            }
+            apply_task_patches(
+                &mut state.tasks,
+                patches,
+                |actor, room| owned(actor) && snapshot.rooms.iter().any(|r| r.id == room),
+                hash,
+                self.tick,
+            )?;
         }
         Ok(state)
     }

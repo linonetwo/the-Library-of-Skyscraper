@@ -65,6 +65,7 @@ impl World {
             "season":self.summary(), "player":team.player, "events":team.events,
             "economy":team.economy_view(),
             "ink":team.ink.status(),
+            "tasks":team.task_view(None),
             "objectives":team.objective_views(&self.season, self.tick),
             "rooms":sight.rooms, "actors":sight.actors, "standings":standings,
             "script":script, "report":team.report, "result":result,

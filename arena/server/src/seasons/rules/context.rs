@@ -4,7 +4,7 @@ use super::super::{
 };
 use super::Job;
 use serde_json::{Value, json};
-use skyscraper_arena_server::script_state::MAX_MEMORY_BYTES;
+use skyscraper_arena_server::script_state::{MAX_MEMORY_BYTES, MAX_TASK_PATCHES};
 
 impl Job<'_> {
     pub(super) fn request(self, world: &World, sight: &Sight<'_>) -> Value {
@@ -81,10 +81,10 @@ impl Job<'_> {
                 "world": {"rooms": rooms, "actors": actors, "buildings": buildings, "enemies": enemies,
                     "economy": self.team.economy_view()},
                 "memory": self.program.memory,
-                "tasks": {"items": []},
+                "tasks": self.team.task_view(None),
                 "limits": {
                     "maxIntents": self.max_intents(),
-                    "maxTaskPatches": 0,
+                    "maxTaskPatches": MAX_TASK_PATCHES,
                     "maxLogEntries": 32,
                     "maxMemoryBytes": MAX_MEMORY_BYTES,
                     "remainingBudgetTokens": 10000,

@@ -27,6 +27,7 @@ pub struct Room<'a> {
 }
 
 pub struct Sight<'a> {
+    pub tick: u64,
     pub rooms: Vec<Room<'a>>,
     pub actors: Vec<&'a Actor>,
 }
@@ -96,6 +97,7 @@ impl World {
             .filter(|a| a.owner == owner || (a.hp > 0 && area.contains(&a.room_id) && spotted(a)))
             .collect();
         Sight {
+            tick: self.tick,
             rooms: area.into_iter().map(|pos| self.room(pos)).collect(),
             actors,
         }

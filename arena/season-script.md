@@ -63,7 +63,19 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
 `move` 指定可见 `roomId`，每拍走一格；`gather`、`deliver` 无额外参数；
 `attack` 指定可见敌人的 `targetId`，同房间才能命中。`claim`、`build` 指定当前
 `roomId`，建塔需 `kind: 'tower'`；`repair` 的 `buildingId` 是塔所在房间 ID。
-赛季不支持训练局的 `taskPatches`。
+
+### 持续任务计划
+
+[采集员往返交付](script-sdk/examples/season-tasks.ts) 可直接作 `main.ts`。任务由程序维护：
+`ctx.tasks.items` 保留上次选中的资源房，`taskPatches` 用 `{type:'upsert', task}`
+修改一条或 `{type:'remove',taskId}` 移除一条。目标取当前视野内的房间和本队执行者。
+每拍最多 32 次更新，合并后最多 128 项、65,536 字节。任务、意图和记忆在同一拍提交。
+
+本人 `state.tasks.items` 按 ID 排列，`sourceHash`、`updatedAtTick` 记录最近写入者和决策拍。
+换稿、改用预制、服务器重启均保留队列。`preview.active.tasks`、`preview.draft.tasks`
+显示各自试跑后的计划。时间线 `taskChanges` 只在有变动的拍记录 `upserted`、`removed`
+和本次写入的 `blocked` 数量。`status` 和 `blockedReason` 是策略自报；只有 `intents`
+驱动实际行动。对照角色轨迹、交付账本和分数判断执行效果。
 
 `memoryPatch` 可省略。先按 `remove: ['key']` 删除，再用 `set: {key: value}`
 覆盖顶层键；合并后的 JSON 最多 65,536 字节。再次发布相同源码哈希保留记忆，换版本或

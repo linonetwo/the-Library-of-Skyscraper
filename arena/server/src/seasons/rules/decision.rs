@@ -34,11 +34,7 @@ impl Job<'_> {
             .get_mut("decision")
             .and_then(Value::as_object_mut)
             .ok_or("missing script decision")?;
-        if let Some(patches) = decision.get("taskPatches")
-            && !patches.as_array().is_some_and(Vec::is_empty)
-        {
-            return Err("season scripts do not support taskPatches".into());
-        }
+        let tasks = self.plan(sight, decision.get("taskPatches"))?;
         let raw = decision.remove("intents").ok_or("missing intents")?;
         if !raw
             .as_array()
@@ -105,6 +101,7 @@ impl Job<'_> {
             chants,
             study,
             memory,
+            tasks,
             error: None,
         })
     }

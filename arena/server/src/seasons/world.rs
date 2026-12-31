@@ -68,6 +68,8 @@ pub struct Team {
     pub economy: Economy,
     #[serde(default)]
     pub(super) ink: super::spells::Focus,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) tasks: skyscraper_arena_server::script_state::TaskQueue,
     pub actors: [String; 3],
     pub events: VecDeque<Event>,
     pub program: Option<Program>,
@@ -214,6 +216,7 @@ impl World {
             timeline: Timeline::new(self.tick),
             economy: Economy::default(),
             ink: Default::default(),
+            tasks: Default::default(),
             player: Player {
                 id: id.clone(),
                 home,
