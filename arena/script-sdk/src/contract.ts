@@ -55,7 +55,6 @@ export interface BuildIntentDraft extends BaseIntentDraft {
 
 /** Intent names follow the authority commands; capture and claim have distinct behavior. */
 export type ActionIntentDraft =
-  | ScanShelfIntentDraft | IdentifyShelfIntentDraft
   | MoveIntentDraft | RunIntentDraft | JumpIntentDraft | ClimbIntentDraft | GatherIntentDraft | DeliverIntentDraft
   | AttackIntentDraft | CaptureIntentDraft | BuildIntentDraft | RepairIntentDraft | ClaimIntentDraft | CastIntentDraft;
 
@@ -68,13 +67,18 @@ export type TaskPatchDraft =
   | { readonly type: 'upsert'; readonly task: TaskDraft }
   | { readonly type: 'remove'; readonly taskId: string };
 
-export interface RuleDecisionResult {
-  readonly intents: readonly ActionIntentDraft[];
+/** Shelf actions are not task labels. Keep the default union compatible with
+ * archived rules that copy every intent.type into a task.kind. */
+export type ShelfIntentDraft = ScanShelfIntentDraft | IdentifyShelfIntentDraft;
+export interface RuleDecisionResult<Intent extends ActionIntentDraft | ShelfIntentDraft = ActionIntentDraft> {
+  readonly intents: readonly Intent[];
   readonly memoryPatch?: RuleMemoryPatch;
   readonly taskPatches?: readonly TaskPatchDraft[];
 }
 
+export type ShelfRuleDecisionResult = RuleDecisionResult<ActionIntentDraft | ShelfIntentDraft>;
+
 export interface ActionRuleModule {
-  decide(ctx: RuleContext): RuleDecisionResult;
+  decide(ctx: RuleContext): ShelfRuleDecisionResult;
   chantInkStrike?: ChantInkStrike;
 }

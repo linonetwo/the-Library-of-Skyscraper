@@ -101,7 +101,7 @@ export interface AuthorizedWorldView {
   readonly scenarioConfig?: unknown;
 }
 
-export type TaskKind = 'run' | 'jump' | 'climb' | 'move' | 'gather' | 'deliver' | 'build' | 'attack' | 'capture' | 'repair' | 'claim' | 'cast' | 'scanShelf' | 'identifyShelf';
+export type TaskKind = 'run' | 'jump' | 'climb' | 'move' | 'gather' | 'deliver' | 'build' | 'attack' | 'capture' | 'repair' | 'claim' | 'cast';
 export type TaskStatus = 'queued' | 'running' | 'blocked' | 'completed' | 'failed' | 'cancelled';
 
 export interface TaskDraft {

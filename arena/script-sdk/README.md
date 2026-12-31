@@ -31,10 +31,13 @@ npm test
 | 已扫描 | `{key,effectId}` | `null` | `null` |
 | 已鉴定 | 原候选 | `{tick,cargoBefore,cargoAfter}` | 非负数，0 表示失效 |
 
+用 `ShelfRuleDecisionResult` 标注 `decide` 返回值（含常规动作和 `ShelfIntentDraft`）。
 `scanShelf`、`identifyShelf` 意图只需 `actorId`、`shelfId` 和 `priority`。
 `key` 是原文（例如 `7·水 / β`），不是客户端可指定的效果或消耗。服务端按原有命令
 检查归属、抵达、距离、每拍动作、队伍知识及材料；同一队伍不能重复扣费鉴定。
-同名任务仅为计划。训练以外的规则先检查 `ctx.world.shelf` 是否存在。
+书架意图不是 `TaskKind`，不要直接复制到 `taskPatches[].task.kind`。
+原 `RuleDecisionResult` 的默认类型保留旧任务映射。训练以外的规则先检查
+`ctx.world.shelf` 是否存在。
 
 ### 通过 API 实玩和复盘
 

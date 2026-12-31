@@ -1,7 +1,7 @@
-import type { RuleContext, RuleDecisionResult } from '@skyscraper/arena-script-sdk';
+import type { RuleContext, ShelfRuleDecisionResult } from '@skyscraper/arena-script-sdk';
 
 /** Publish as main.ts in a fresh first-expedition training session. */
-export function decide(ctx: RuleContext): RuleDecisionResult {
+export function decide(ctx: RuleContext): ShelfRuleDecisionResult {
   const shelf = ctx.world.shelf;
   if (!shelf) return { intents: [] };
   if (shelf.receipt && shelf.candidate) {
