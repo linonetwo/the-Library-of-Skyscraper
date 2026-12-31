@@ -25,9 +25,12 @@ fn history_survives_recovery_and_does_not_give_other_players_access() {
     world.apply(publish("first"));
     // Earlier checkpoint format: no index yet.
     world.teams.get_mut("p1").unwrap().versions.clear();
-    let mut game = Game::from_world(world);
+    let game = Game::from_world(world);
     disk.save(&game).unwrap();
-    disk.edit(&mut game, publish("second")).unwrap();
+    // A previous build journaled this change before there was a source archive.
+    let row = serde_json::to_string(&(1, publish("second"))).unwrap();
+    std::fs::write(dir.join("test-0.log"), format!("{row}\n")).unwrap();
+    let mut game = disk.load("test-0").unwrap();
     disk.edit(&mut game, Change::Strategy("p1".into(), Plan::default()))
         .unwrap();
     let mut restored = disk.load("test-0").unwrap();

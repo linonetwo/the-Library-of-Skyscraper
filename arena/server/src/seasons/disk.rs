@@ -59,6 +59,7 @@ impl Disk {
             {
                 let (seq, change): (u64, Change) = serde_json::from_slice(row)?;
                 if seq > game.seq {
+                    self.archive_previous(&game.world, &change)?;
                     game.world.apply(change);
                     game.seq = seq;
                 }
@@ -73,13 +74,18 @@ impl Disk {
         Ok(game)
     }
 
+    fn archive_previous(&self, world: &World, change: &Change) -> io::Result<()> {
+        if let Change::Strategy(owner, _) | Change::Publish(owner, _) = change
+            && let Some(program) = &world.teams[owner].program
+        {
+            self.archive(&world.season.id, &program.script)?;
+        }
+        Ok(())
+    }
+
     pub fn edit(&self, game: &mut Game, change: Change) -> io::Result<String> {
         let id = &game.world.season.id;
-        if let Change::Strategy(owner, _) | Change::Publish(owner, _) = &change
-            && let Some(program) = &game.world.teams[owner].program
-        {
-            self.archive(id, &program.script)?;
-        }
+        self.archive_previous(&game.world, &change)?;
         let log = self.root.join(format!("{id}.log"));
         let mut file = OpenOptions::new().create(true).append(true).open(log)?;
         let mut row = serde_json::to_vec(&(game.seq + 1, &change))?;
