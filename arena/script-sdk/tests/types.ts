@@ -7,6 +7,10 @@ const officialRules: readonly ActionRuleModule[] = [gather, defend, explore];
 void officialRules;
 
 function readonlyContract(ctx: RuleContext): void {
+  // @ts-expect-error The effect clock belongs to the authority.
+  ctx.world.shelf!.remainingTicks = 120;
+  // @ts-expect-error An experiment must name the shelf, not a local effect copy.
+  const missingShelf: ActionIntentDraft = { type: 'identifyShelf', actorId: 'a', priority: 1 };
   // @ts-expect-error Snapshot fields are read-only.
   ctx.player.materials = 0;
   // @ts-expect-error Snapshot collections are read-only.

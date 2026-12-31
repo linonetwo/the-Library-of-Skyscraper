@@ -38,6 +38,8 @@ export interface JumpIntentDraft extends BaseIntentDraft { readonly type: 'jump'
 export interface ClimbIntentDraft extends BaseIntentDraft { readonly type: 'climb'; readonly edgeId: string }
 
 export interface GatherIntentDraft extends BaseIntentDraft { readonly type: 'gather' }
+export interface ScanShelfIntentDraft extends BaseIntentDraft { readonly type: 'scanShelf'; readonly shelfId: EntityId }
+export interface IdentifyShelfIntentDraft extends BaseIntentDraft { readonly type: 'identifyShelf'; readonly shelfId: EntityId }
 export interface DeliverIntentDraft extends BaseIntentDraft { readonly type: 'deliver' }
 export interface AttackIntentDraft extends BaseIntentDraft { readonly type: 'attack'; readonly targetId?: EntityId }
 export interface RepairIntentDraft extends BaseIntentDraft { readonly type: 'repair'; readonly buildingId: EntityId }
@@ -53,6 +55,7 @@ export interface BuildIntentDraft extends BaseIntentDraft {
 
 /** Intent names follow the authority commands; capture and claim have distinct behavior. */
 export type ActionIntentDraft =
+  | ScanShelfIntentDraft | IdentifyShelfIntentDraft
   | MoveIntentDraft | RunIntentDraft | JumpIntentDraft | ClimbIntentDraft | GatherIntentDraft | DeliverIntentDraft
   | AttackIntentDraft | CaptureIntentDraft | BuildIntentDraft | RepairIntentDraft | ClaimIntentDraft | CastIntentDraft;
 

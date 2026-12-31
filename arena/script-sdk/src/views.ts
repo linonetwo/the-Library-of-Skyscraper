@@ -73,7 +73,23 @@ export interface BuildingScriptView {
   readonly requiredTicks?: number;
 }
 
+/** Discoveries are specific to the calling team, not to the script version. */
+export interface ShelfView {
+  readonly tick: number;
+  readonly shelfId: EntityId;
+  readonly roomId: EntityId;
+  readonly position: { readonly x: number; readonly y: number };
+  readonly reachMilli: number;
+  readonly experimentCost: number;
+  /** null until this team scans. Preserve the exact original key. */
+  readonly candidate: { readonly key: string; readonly effectId: string } | null;
+  readonly receipt: { readonly tick: number; readonly cargoBefore: number; readonly cargoAfter: number } | null;
+  /** null until identified, 0 when expired. Copies do not reset the clock. */
+  readonly remainingTicks: number | null;
+}
+
 export interface AuthorizedWorldView {
+  readonly shelf?: ShelfView;
   readonly tactics?: TacticalSnapshot;
   readonly scenarioId?: ScenarioId;
   readonly rooms: readonly RoomScriptView[];
@@ -85,7 +101,7 @@ export interface AuthorizedWorldView {
   readonly scenarioConfig?: unknown;
 }
 
-export type TaskKind = 'run' | 'jump' | 'climb' | 'move' | 'gather' | 'deliver' | 'build' | 'attack' | 'capture' | 'repair' | 'claim' | 'cast';
+export type TaskKind = 'run' | 'jump' | 'climb' | 'move' | 'gather' | 'deliver' | 'build' | 'attack' | 'capture' | 'repair' | 'claim' | 'cast' | 'scanShelf' | 'identifyShelf';
 export type TaskStatus = 'queued' | 'running' | 'blocked' | 'completed' | 'failed' | 'cancelled';
 
 export interface TaskDraft {
