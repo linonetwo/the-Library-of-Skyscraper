@@ -68,10 +68,31 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
 - `ink/staff.ts` 只取既有八方向 `cast` 的前后杖、握持手及逐帧锚点，映射到
   防守员手掌。`ink/marks.ts` 在人物排序中画杖，方印在同层地板裁剪区内画，
   梯面按对应坡度单独投影。上层、桥和剖面仍由书厅画布遮挡。
-- `ink/pigment.ts` 共用 `spells/programs.ts` 的 `inkStamp`；WebGL2 按需生成
-  局部纹理，四阶段各最多 16 格，整张 RGBA 约 6.25 MiB。无第二个可见画布，
+- `ink/pigment.ts` 共用 `spells/programs.ts` 的 `inkStamp`；`tiles.ts` 只开一个
+  WebGL2 上下文，墨印与步法分别按需编译，每种四阶段各最多 16 格，合用一张
+  1920×1760 RGBA 图集（约 12.9 MiB）。无第二个可见画布，
   不是 Pixi 三维深度通道。无 WebGL2/上下文丢失时标记 `data-shader-fallback`，
   用静态轮廓降级；恢复后按当前拍重建。低动效模式保留姿态、折笔和方印。
+
+## 步法
+
+`blink/cues.ts` 只接收同一房间 `/hall.casts[]` 中可见守卫的 `skillId: "blink"`。
+两拍 `started` 在原位开页；只有本拍 `released` 的 `impact` 与本人当前脚点
+一致才按成功播放。`destination` 是计划，不是结果。`rejected`、`interrupted`
+只在原地向下合页；不读个人失败原因，不产生攻击、伤害数字或墨印。
+初入房间、丢失可见性、旧回执均不补播瞬移。漏过释放拍时也不做跨点走路插值。
+仅当同席上一观察已看到本次起咏，恰好漏过终态拍，或其关键帧在绘出前被下一拍
+替换，才在终态 +1 的前半拍补一次收势。成功只画匹配当前脚点的落点页，不补原处
+剪影；拒绝或打断只在仍匹配的原位合页。同拍刷新不重置时钟，已画过的结果不重播。
+
+`blink/foldPages.ts` 在原处与落点独立翻转页缘、折角和书脊狭缝。两个位置均按
+楼层与掩体排序，不连射线。复用守卫贴图和原法杖握点，旧剪影先收、再展开新剪影。
+低动效保留静态页形与真实脚点；无 WebGL2 时画折页轮廓，标记 `data-shader-fallback="blink"`。
+
+复现：`node --test src/season/hall/*.test.mjs src/spells/*.test.mjs`。其中
+`blink.test.mjs` 使用桥心 p1 守卫第 29 → 30 步的固定样本。接入支持步法的短赛服务端时，
+在西侧书架鉴定，再从 `ctx.world.blink.landings` 选择登记点 id 施法；
+在 `/hall` 逐拍比对脚点与回执。旧服不需要新增字段或开关。
 
 ## 书架
 

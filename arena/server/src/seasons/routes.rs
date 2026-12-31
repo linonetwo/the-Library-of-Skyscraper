@@ -90,7 +90,10 @@ async fn list(State(hub): State<Hub>) -> Json<Value> {
 
 async fn metrics(State(hub): State<Hub>) -> String {
     let time = now();
-    let mut body = String::new();
+    let (stalls, handoffs) = hub.workers.transport_counts();
+    let mut body = format!(
+        "arena_season_worker_timeouts_total {stalls}\narena_season_worker_handoffs_total {handoffs}\n"
+    );
     for table in hub.list().await {
         let game = table.game.read().await;
         table

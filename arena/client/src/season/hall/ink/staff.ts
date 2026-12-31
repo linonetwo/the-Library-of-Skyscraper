@@ -2,7 +2,8 @@ import {
   registeredAnchorPoint,
   type DollFrameAnchors,
 } from "../../../registeredAnchors";
-import type { Brush } from "../art";
+import type { Art, Brush } from "../art";
+import { rise } from "../model";
 import { facing } from "../../../directions";
 
 const root = "/assets/iso-v070-combat-study/cast/";
@@ -76,6 +77,14 @@ async function load() {
 }
 
 export type Staff = Awaited<ReturnType<typeof load>>;
+export function palm(art: Art, foot: XY, facing: number, lean: number) {
+  const h = 1850 * rise;
+  const w = (h * art.guard.width) / art.guard.height;
+  return {
+    x: foot.x + facing * (w * 0.415 + (lean * 0.09) / 0.66),
+    y: foot.y - h * 0.43,
+  };
+}
 let shared: Promise<Staff> | undefined;
 export function loadStaff() {
   return (shared ??= load().catch((error) => {

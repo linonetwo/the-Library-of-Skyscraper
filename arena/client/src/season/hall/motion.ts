@@ -1,6 +1,7 @@
 import { clamp, project, type Actor, type HallView } from "./model.ts";
 import { impacts, type Impact } from "./combat.ts";
 import { selectCasts, type Cast } from "./ink/cues.ts";
+import { folds, type Fold } from "./blink/cues.ts";
 
 // Pure presentation history: never advance beyond a received pair of samples.
 export type Pose = Actor & {
@@ -8,6 +9,8 @@ export type Pose = Actor & {
   stride?: number;
 };
 export type Motion = {
+  observer?: string;
+  folds: Fold[];
   casts: Cast[];
   hits: Impact[];
   view: HallView;
@@ -24,11 +27,12 @@ export type Motion = {
 
 export function advance(
   view: HallView,
-  previous: Motion | undefined,
+  prior: Motion | undefined,
   now: number,
   tickMs: number,
   player?: string,
 ): Motion {
+  const previous = prior?.observer === player ? prior : undefined;
   if (previous?.view === view) return previous;
   const gap = previous ? view.tick - previous.view.tick : 0;
   const sameHall =
@@ -39,8 +43,21 @@ export function advance(
   const before = new Map(
     (consecutive ? previous.tracks : []).map((t) => [t.to.id, t]),
   );
+  // Even a skipped release poll must not animate a walk through the gap.
+  const jumped = new Set<string>();
+  if (consecutive)
+    for (const c of view.casts ?? [])
+      if (
+        c.skillId === "blink" &&
+        c.phase === "released" &&
+        c.source &&
+        c.impact &&
+        c.tick > previous.view.tick &&
+        c.tick <= view.tick
+      )
+        jumped.add(c.source);
   const tracks = view.actors.map((to) => {
-    const last = before.get(to.id);
+    const last = jumped.has(to.id) ? undefined : before.get(to.id);
     const a = last?.to ?? to;
     const step = Math.hypot(to.x - a.x, to.y - a.y, to.z - a.z);
     // #331 converges from the ground formation in five short diagonal
@@ -72,7 +89,9 @@ export function advance(
   const casts = selectCasts(view, previous?.view, previous?.casts);
   return {
     view,
+    observer: player,
     casts,
+    folds: folds(view, previous?.view, previous?.folds),
     hits: impacts(previous?.view, view, now, player, casts),
     // Revalidate visibility on a refreshed snapshot but don't restart a
     // phase when the same server tick is delivered twice.

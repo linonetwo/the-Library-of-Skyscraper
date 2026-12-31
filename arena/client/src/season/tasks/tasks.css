@@ -39,5 +39,7 @@
   flex-wrap: wrap;
 }
 .sc .sq-samples button {
-  padding-inline: 6px;
+  flex: 1 0 auto;
+  white-space: nowrap;
+  padding-inline: 4px;
 }

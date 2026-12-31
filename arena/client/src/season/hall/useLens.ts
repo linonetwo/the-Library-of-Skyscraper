@@ -104,13 +104,19 @@ export function useLens(
     );
   }, [v, tickMs, player]);
   useLayoutEffect(() => {
-    if (staff || !motion.current?.casts.some((c) => c.caster)) return;
+    const track = motion.current;
+    if (
+      staff ||
+      !track ||
+      (!track.casts.some((c) => c.caster) && !track.folds.length)
+    )
+      return;
     let live = true;
     loadStaff().then(
       (rig) => {
         if (live) setStaff(() => rig);
       },
-      (error) => console.warn("墨印法杖加载失败", error),
+      (error) => console.warn("法杖加载失败", error),
     );
     return () => {
       live = false;
@@ -129,7 +135,7 @@ export function useLens(
           performance.now(),
         ));
     previous.current = shelf;
-    const spell = track.casts.length > 0;
+    const spell = track.casts.length > 0 || track.folds.length > 0;
     const action = Math.max(track.duration, track.hits.length ? duration : 0);
     const end = Math.max(
       track.start + Math.max(action, spell ? tickMs : 0),
@@ -138,7 +144,7 @@ export function useLens(
     let frame: number,
       last = -Infinity;
     const draw = (now: number) => {
-      // The ink alone has at most 16 samples per band. Don't repaint the
+      // Both spells have at most 16 samples per band. Don't repaint the
       // whole hall at display frequency for a stationary party.
       if (
         (spell || reading) &&
@@ -181,6 +187,7 @@ export function useLens(
                 staff,
                 reduced,
                 casts: track.casts,
+                folds: track.folds,
                 time: v.tick + clamp((now - track.start) / tickMs, 0, 1),
               }
             : undefined,

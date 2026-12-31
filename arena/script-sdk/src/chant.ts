@@ -1,3 +1,5 @@
+import type { BlinkLanding } from './views.ts';
+
 declare const observationHandle: unique symbol;
 declare const channelHandle: unique symbol;
 export interface ChantInput { readonly actorId: string; readonly targetId: string; readonly tick: number }
@@ -13,3 +15,13 @@ export interface ChantApi {
   seal(channel: ChantChannel): void;
 }
 export type ChantInkStrike = (input: ChantInput, api: ChantApi) => void;
+
+declare const pipelineHandle: unique symbol;
+export type BlinkObservation = BlinkLanding & { readonly [observationHandle]: 'blink' };
+export interface BlinkRoute { readonly [pipelineHandle]: true }
+export interface BlinkChantApi {
+  observe(): BlinkObservation;
+  pipeline(observation: BlinkObservation): BlinkRoute;
+  decorator(route: BlinkRoute): void;
+}
+export type ChantBlink = (input: ChantInput, api: BlinkChantApi) => void;

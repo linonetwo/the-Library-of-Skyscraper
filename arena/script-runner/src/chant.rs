@@ -5,9 +5,54 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{cell::RefCell, rc::Rc};
 
-const OFFICIAL: &str = include_str!("../../script-sdk/skills/ink-strike.js");
 const STEP_LIMIT: usize = 8;
+
+// Both synchronous recipes consume the previous product in a single linear chain.
+struct Recipe {
+    export: &'static str,
+    official: &'static str,
+    ops: [&'static str; 3],
+    observe: fn(&Value, &str, &str) -> Option<Value>,
+}
+const INK: Recipe = Recipe {
+    export: "chantInkStrike",
+    official: include_str!("../../script-sdk/skills/ink-strike.js"),
+    ops: ["observe", "channel", "seal"],
+    observe: |world, _, target| {
+        let enemy = world["enemies"]
+            .as_array()
+            .and_then(|enemies| enemies.iter().find(|enemy| enemy["id"] == target));
+        Some(json!({
+            "enemyId": target,
+            "roomId": enemy.and_then(|enemy| enemy.get("roomId")),
+            "hp": enemy.and_then(|enemy| enemy["hp"].as_f64()).unwrap_or(0.0)
+        }))
+    },
+};
+const BLINK: Recipe = Recipe {
+    export: "chantBlink",
+    official: include_str!("../../script-sdk/skills/blink.js"),
+    ops: ["observe", "pipeline", "decorator"],
+    observe: |world, actor, target| {
+        let blink = &world["blink"];
+        if actor.is_empty() || blink["actorId"] != actor || target.is_empty() {
+            return None;
+        }
+        let point = blink["landings"]
+            .as_array()?
+            .iter()
+            .find(|p| p["id"] == target)?;
+        Some(json!({
+            "id": target,
+            "x": point["x"].as_i64()?,
+            "y": point["y"].as_i64()?,
+            "z": point["z"].as_i64()?,
+        }))
+    },
+};
+
 struct Invocation {
+    recipe: &'static Recipe,
     record: ChantRecord,
     observation: Value,
     products: Vec<(usize, v8::Global<v8::Value>)>,
@@ -20,11 +65,14 @@ fn step(scope: &mut v8::PinScope, args: v8::FunctionCallbackArguments, mut rv: v
     };
     let encoded = args.data().uint32_value(scope).unwrap_or(u32::MAX) as usize;
     let mut current = collector.borrow_mut();
-    if encoded / 3 != current.record.intent_index || current.record.steps.len() >= STEP_LIMIT {
+    let ops = current.recipe.ops;
+    if encoded / ops.len() != current.record.intent_index
+        || current.record.steps.len() >= STEP_LIMIT
+    {
         current.record.reason_code = Some("chant-mismatch".into());
         return;
     }
-    let op = encoded % 3;
+    let op = encoded % ops.len();
     let from = if op == 0 {
         None
     } else {
@@ -34,20 +82,16 @@ fn step(scope: &mut v8::PinScope, args: v8::FunctionCallbackArguments, mut rv: v
             .find(|(_, product)| v8::Local::new(scope, product).strict_equals(args.get(0)))
             .map(|(index, _)| *index)
     };
-    let valid = match op {
-        0 => true,
-        1 => from.is_some_and(|index| current.record.steps[index].op == "observe"),
-        _ => from.is_some_and(|index| current.record.steps[index].op == "channel"),
-    };
-    if !valid {
+    // Preserve the actual trace for diagnostics, even if the chain is already invalid.
+    let index = current.record.steps.len();
+    if op != index || from != op.checked_sub(1) {
         current.record.reason_code = Some("chant-mismatch".into());
     }
-    let index = current.record.steps.len();
     current.record.steps.push(ChantStep {
-        op: ["observe", "channel", "seal"][op].into(),
+        op: ops[op].into(),
         from,
     });
-    if op < 2 {
+    if op + 1 < ops.len() {
         let value = if op == 0 {
             let text = v8::String::new(scope, &current.observation.to_string()).unwrap();
             v8::json::parse(scope, text).unwrap()
@@ -61,70 +105,94 @@ fn step(scope: &mut v8::PinScope, args: v8::FunctionCallbackArguments, mut rv: v
     }
 }
 
+struct Entry {
+    function: v8::Global<v8::Value>,
+    hash: String,
+}
+
+fn entry(runtime: &mut JsRuntime, request: &Request, recipe: &Recipe) -> Result<Entry, String> {
+    let authored = runtime
+        .execute_script(
+            "arena:skill-export",
+            format!("__arenaRule.{}", recipe.export),
+        )
+        .map_err(|e| e.to_string())?;
+    {
+        deno_core::scope!(scope, runtime);
+        if v8::Local::new(scope, &authored).is_function() {
+            return Ok(Entry {
+                function: authored,
+                hash: request.bundle.source_hash.clone(),
+            });
+        }
+    }
+    let code = format!(
+        "(function(){{ {} ; return {}; }})()",
+        recipe.official.replace("export function", "function"),
+        recipe.export
+    );
+    let function = runtime
+        .execute_script("arena:official", code)
+        .map_err(|e| e.to_string())?;
+    Ok(Entry {
+        function,
+        hash: format!("{:x}", Sha256::digest(recipe.official.as_bytes())),
+    })
+}
+
 pub fn collect(
     runtime: &mut JsRuntime,
     request: &Request,
     decision: &Value,
 ) -> Result<Option<Vec<ChantRecord>>, String> {
-    let casts: Vec<_> = decision
+    let casts = decision
         .get("intents")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
         .enumerate()
-        .filter(|(_, intent)| intent["type"] == "cast" && intent["skillId"] == "ink-strike")
-        .collect();
-    if casts.is_empty() {
-        return Ok(None);
-    }
-    // These bytes are loaded only for actual casts. The official export is captured by Rust.
-    let official_code = format!(
-        "(function(){{ {} ; return chantInkStrike; }})()",
-        OFFICIAL.replace("export function", "function")
-    );
-    let official = runtime
-        .execute_script("arena:official-ink-strike", official_code)
-        .map_err(|e| e.to_string())?;
-    let authored = runtime
-        .execute_script("arena:skill-export", "__arenaRule.chantInkStrike")
-        .map_err(|e| e.to_string())?;
+        .filter(|(_, intent)| intent["type"] == "cast");
+    let (mut ink, mut blink) = (None, None);
     let mut records = Vec::new();
     for (intent_index, intent) in casts {
+        let (recipe, cached) = match intent["skillId"].as_str() {
+            Some("ink-strike") => (&INK, &mut ink),
+            Some("blink") => (&BLINK, &mut blink),
+            _ => continue,
+        };
+        let skill = match cached {
+            Some(skill) => skill,
+            None => cached.insert(entry(runtime, request, recipe)?),
+        };
         let actor_id = intent["actorId"].as_str().unwrap_or_default().to_owned();
         let target_id = intent["targetId"].as_str().unwrap_or_default().to_owned();
         let tick = request.context["tick"].as_u64().unwrap_or_default();
-        let enemy = request
-            .context
-            .pointer("/world/enemies")
-            .and_then(Value::as_array)
-            .and_then(|enemies| enemies.iter().find(|enemy| enemy["id"] == target_id));
-        let observation = json!({"enemyId":target_id,"roomId":enemy.and_then(|enemy| enemy.get("roomId")),"hp":enemy.and_then(|enemy| enemy["hp"].as_f64()).unwrap_or(0.0)});
-        let is_authored;
+        let observation = (recipe.observe)(&request.context["world"], &actor_id, &target_id);
+        let record = ChantRecord {
+            intent_index,
+            actor_id: actor_id.clone(),
+            target_id: target_id.clone(),
+            observed_tick: tick,
+            skill_source_hash: skill.hash.clone(),
+            steps: Vec::new(),
+            reason_code: None,
+        };
+        let Some(observation) = observation else {
+            records.push(ChantRecord {
+                reason_code: Some("chant-mismatch".into()),
+                ..record
+            });
+            continue;
+        };
         let collector;
         {
             deno_core::scope!(scope, runtime);
-            let authored = v8::Local::new(scope, &authored);
-            is_authored = authored.is_function();
-            let function = v8::Local::<v8::Function>::try_from(if is_authored {
-                authored
-            } else {
-                v8::Local::new(scope, &official)
-            })
-            .map_err(|_| "Official chant is not callable".to_string())?;
+            let function =
+                v8::Local::<v8::Function>::try_from(v8::Local::new(scope, &skill.function))
+                    .map_err(|_| "Official chant is not callable".to_string())?;
             collector = Rc::new(RefCell::new(Invocation {
-                record: ChantRecord {
-                    intent_index,
-                    actor_id: actor_id.clone(),
-                    target_id: target_id.clone(),
-                    observed_tick: tick,
-                    skill_source_hash: if is_authored {
-                        request.bundle.source_hash.clone()
-                    } else {
-                        format!("{:x}", Sha256::digest(OFFICIAL.as_bytes()))
-                    },
-                    steps: Vec::new(),
-                    reason_code: None,
-                },
+                record,
+                recipe,
                 observation,
                 products: Vec::new(),
             }));
@@ -136,9 +204,12 @@ pub fn collect(
             .unwrap();
             let input = v8::json::parse(scope, input_text).unwrap();
             let api = v8::Object::new(scope);
-            for (op, name) in ["observe", "channel", "seal"].iter().enumerate() {
+            for (op, name) in recipe.ops.iter().enumerate() {
                 let key = v8::String::new(scope, name).unwrap();
-                let data = v8::Integer::new_from_unsigned(scope, (intent_index * 3 + op) as u32);
+                let data = v8::Integer::new_from_unsigned(
+                    scope,
+                    (intent_index * recipe.ops.len() + op) as u32,
+                );
                 let callback = v8::Function::builder(step)
                     .data(data.into())
                     .build(scope)
@@ -157,24 +228,10 @@ pub fn collect(
         }
         runtime.v8_isolate().remove_slot::<Collector>();
         let mut record = collector.borrow().record.clone();
-        let recipe = [
-            ChantStep {
-                op: "observe".into(),
-                from: None,
-            },
-            ChantStep {
-                op: "channel".into(),
-                from: Some(0),
-            },
-            ChantStep {
-                op: "seal".into(),
-                from: Some(1),
-            },
-        ];
-        if record.steps != recipe && record.reason_code.is_none() {
+        if record.steps.len() != recipe.ops.len() && record.reason_code.is_none() {
             record.reason_code = Some("chant-mismatch".into());
         }
         records.push(record);
     }
-    Ok(Some(records))
+    Ok((!records.is_empty()).then_some(records))
 }
