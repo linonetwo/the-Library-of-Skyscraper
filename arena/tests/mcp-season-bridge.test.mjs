@@ -15,9 +15,9 @@ const roomId = 'pcg:4:-2'; // visible from both starting bases, protected by nei
 function project(role, landing) {
   return { entry: 'main.ts', files: { 'main.ts': `
 import type { RuleContext, RuleDecisionResult } from "@skyscraper/arena-script-sdk";
-type Walker = { hallSurface?: string; hallPosition?: { x: number } };
+type Walker = { hallSurface?: string; state?: string };
 function ready(a: Walker) {
-  return a.hallSurface === "bridge" && a.hallPosition?.x === 18000;
+  return a.hallSurface === "bridge" && a.state === "idle";
 }
 export function decide(ctx: RuleContext): RuleDecisionResult {
   const a = ctx.squad.actors.find(x => x.role === "${role}");
@@ -84,14 +84,14 @@ test('MCP: two published TS teams meet across an atrium and exchange fire on its
           contact = true;
         }
         if (synced && done(...views.map(v => v.self))) {
-          console.log(seasonId, roomId, label, tick, views.map(({ self: x }) => `${x.id} ${x.surface} z=${x.z} hp=${x.hp}`));
+          console.log(seasonId, roomId, label, tick, views.map(({ self: x }) => `${x.id} ${x.surface} (${x.x},${x.y},${x.z}) hp=${x.hp}`));
           return views;
         }
         await wait(500);
       }
       assert.fail(`timeout: ${label}`);
     }
-    const low = await observe('split', (x, y) => x.surface === 'bridge' && x.x === 18000 && y.z === 0);
+    const low = await observe('split', (x, y) => x.surface === 'bridge' && x.state === 'idle' && y.z === 0);
     for (const view of [low[1].state, low[1].hall]) assert.ok(!view.actors.some(x => x.id === a.id));
     // Replay the same guessed ID as a private draft, never as the live rule.
     const probe = () => b.run('preview', { files: { 'main.ts': `export function decide() {
