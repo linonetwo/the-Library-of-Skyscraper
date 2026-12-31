@@ -1,25 +1,57 @@
 import { Crosshair, Maximize, Minus, Plus } from "lucide-react";
 import { kinds, type Room, type State } from "./api";
 import { position, useCamera } from "./camera";
+import { HallEntry } from "./hall/HallEntry";
 import "./rooms.css";
 
 const halls = [
   ["desk", "chair"],
   ["lantern", "plant"],
   ["lectern", "books"],
-  ["chest", "plant"],
+  ["desk", "plant"],
   ["chair", "books"],
   ["plant", "lantern"],
 ];
+const stations = {
+  base: ["desk", "lantern"],
+  resource: ["chest", "books"],
+  shelf: ["shelf", "lantern"],
+  core: ["lantern", "shelf"],
+};
+
+function Inlay({ kind }: { kind: Room["kind"] }) {
+  return (
+    <svg className="sc-inlay" aria-hidden viewBox="0 0 162 132" fill="none">
+      <path d="M81 6 156 37V95L81 126 6 95V37Z" />
+      <path d="M12 53V41L43 28M119 28 150 41V53M12 79V91L43 104M119 104 150 91V79" />
+      <path
+        d="M6 58 10 66 6 74 2 66ZM156 58 160 66 156 74 152 66ZM72 10 81 6 90 10 81 14Z"
+        fill="currentColor"
+      />
+      {(kind === "base" || kind === "core") && (
+        <g strokeWidth="1.2">
+          <ellipse cx="81" cy="69" rx="59" ry="36" />
+          <ellipse cx="81" cy="69" rx="55" ry="32" strokeDasharray="1 4" />
+          <path d="M81 17 88 55 148 69 88 76 81 112 74 76 14 69 74 55Z" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
 function Furnishings({ room, crowded }: { room: Room; crowded: boolean }) {
   // Neighbouring hexes differ by ±1, ±2 or ±3 in this ordering.
   const variant =
     (((room.q + 3 * room.r) % halls.length) + halls.length) % halls.length;
-  const [main, detail] = halls[variant];
+  const [main, detail] =
+    room.kind === "hall" ? halls[variant] : stations[room.kind];
   const tower = room.tower > 0;
+  const empty = room.kind === "resource" && room.resources === 0;
   return (
     <span
       aria-hidden
+      data-depleted={empty || undefined}
+      data-lamplit={main === "lantern" || detail === "lantern" || undefined}
       className={`sc-art ${crowded ? "occupied" : ""} ${tower ? "fortified" : ""}`}
     >
       {tower && (
@@ -31,18 +63,10 @@ function Furnishings({ room, crowded }: { room: Room; crowded: boolean }) {
       )}
       {!(tower && crowded) && (
         <span className="sc-prop">
-          {room.kind === "base" ? (
-            <img alt="" src="/assets/p3-buildings/warehouse-upper.png" />
-          ) : room.kind === "resource" ? (
-            <img alt="" src="/assets/iso-v030-world/resource-cache.png" />
-          ) : (
-            <i
-              className={`sc-sprite ${room.kind === "hall" ? main : room.kind}`}
-            />
-          )}
+          <i className={`sc-sprite ${main}`} />
         </span>
       )}
-      {room.kind === "hall" && !tower && !crowded && (
+      {!tower && !crowded && !empty && (
         <span className="sc-detail">
           <i className={`sc-sprite ${detail}`} />
         </span>
@@ -107,6 +131,7 @@ export function Board({
                 }}
               >
                 <span className="sc-tile" />
+                <Inlay kind={room.kind} />
                 <Furnishings room={room} crowded={!!units.length} />
                 {units.length > 0 && (
                   <span className="sc-force" aria-hidden>
@@ -127,13 +152,21 @@ export function Board({
                 <span className="sc-caption">
                   {target ? "◎ " : ""}
                   {label}
-                  {room.kind === "resource" && ` · ${room.resources}`}
+                  {room.kind === "resource" && <b>{room.resources}</b>}
                 </span>
               </button>
             );
           })}
         </div>
       </div>
+      {selected && rooms.some((r) => r.id === selected.id) && (
+        <HallEntry
+          key={`${state.season.id}:${player.id}:${selected.id}`}
+          room={selected}
+          season={state.season}
+          player={player.id}
+        />
+      )}
       <div className="sc-tools">
         <button title="缩小" aria-label="缩小" onClick={() => adjust(0.8)}>
           <Minus />

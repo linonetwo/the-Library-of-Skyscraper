@@ -44,5 +44,6 @@ fn generate_and_walk_over_real_http() {
     assert_eq!(status, 400);
     assert!(error["error"].as_str().unwrap().contains("extraLinksPct"));
     server.stop();
-    std::fs::remove_dir(dir).unwrap();
+    // The authority also creates its season writer lock under this test's UUID.
+    std::fs::remove_dir_all(dir).unwrap();
 }

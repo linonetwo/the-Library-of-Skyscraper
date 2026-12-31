@@ -34,7 +34,7 @@ fn owner(session: &Session, token: &str) -> Result<String, Error> {
         )
     })
 }
-fn bearer(headers: &HeaderMap) -> &str {
+pub(crate) fn bearer(headers: &HeaderMap) -> &str {
     headers
         .get("authorization")
         .and_then(|value| value.to_str().ok())

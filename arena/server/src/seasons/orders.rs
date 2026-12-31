@@ -1,0 +1,191 @@
+use super::{
+    economy::Tech,
+    hex::Hex,
+    rules::Outcome,
+    schedule::Phase,
+    sight::{Index, Kind},
+    world::{Actor, Preset, World},
+};
+use skyscraper_arena_server::{ScriptAction, ScriptIntent};
+use std::collections::BTreeMap;
+
+#[derive(Debug, Default, PartialEq)]
+pub enum Order {
+    #[default]
+    Wait,
+    Move(Hex),
+    Gather,
+    Deliver,
+    Attack(String),
+    Claim,
+    Build,
+    Repair,
+    LoadForStudy(Hex, Tech),
+    Study(Hex, Tech),
+}
+
+pub(super) fn selected<'a>(actor: &Actor, intents: &'a [ScriptIntent]) -> Option<&'a ScriptIntent> {
+    intents
+        .iter()
+        .filter(|i| i.actor_id == actor.id)
+        .max_by(|a, b| a.priority.total_cmp(&b.priority))
+}
+
+fn script_order(
+    actor: &Actor,
+    intents: &[ScriptIntent],
+    area: &std::collections::BTreeSet<Hex>,
+) -> Order {
+    let Some(choice) = selected(actor, intents) else {
+        return Order::Wait;
+    };
+    let here = String::from(actor.room_id);
+    match &choice.action {
+        ScriptAction::Move { room_id } => Hex::try_from(room_id.clone())
+            .ok()
+            .filter(|pos| area.contains(pos))
+            .map(Order::Move)
+            .unwrap_or_default(),
+        ScriptAction::Gather => Order::Gather,
+        ScriptAction::Deliver => Order::Deliver,
+        ScriptAction::Attack {
+            target_id: Some(id),
+        } => Order::Attack(id.clone()),
+        ScriptAction::Claim { room_id } if *room_id == here => Order::Claim,
+        ScriptAction::Build { room_id, kind } if *room_id == here && kind == "tower" => {
+            Order::Build
+        }
+        ScriptAction::Repair { building_id } if *building_id == here => Order::Repair,
+        _ => Order::Wait,
+    }
+}
+
+impl World {
+    /// Gatherers keep the supply route open even when the rest of the squad advances.
+    fn supply(&self, actor: &Actor) -> Order {
+        let player = &self.teams[&actor.owner].player;
+        let here = actor.room_id;
+        if actor.cargo > 0 && here == player.home {
+            return Order::Deliver;
+        }
+        if actor.cargo >= actor.cargo_capacity
+            || (actor.cargo > 0 && self.room(here).resources == 0)
+        {
+            return Order::Move(player.home);
+        }
+        let destination = player
+            .plan
+            .target
+            .filter(|&h| {
+                self.kind(h) == Kind::Resource && (h != here || self.room(h).resources > 0)
+            })
+            .or_else(|| {
+                player
+                    .home
+                    .near(2)
+                    .filter(|&p| self.room(p).resources > 0)
+                    .min_by_key(|&p| (p.distance(player.home), p.distance(here)))
+            });
+        match destination {
+            Some(p) if p == here => Order::Gather,
+            Some(p) => Order::Move(p),
+            None => Order::Move(player.home),
+        }
+    }
+
+    fn preset(&self, actor: &Actor, index: &Index<'_>) -> Order {
+        let player = &self.teams[&actor.owner].player;
+        let here = actor.room_id;
+        if actor.hp < 35 && here != player.home {
+            return Order::Move(player.home);
+        }
+        if actor.hp < 75 && here == player.home {
+            return Order::Wait;
+        }
+        if let Some(enemy) = index
+            .at(here)
+            .iter()
+            .filter(|a| a.owner != actor.owner)
+            .min_by_key(|a| a.hp)
+        {
+            return Order::Attack(enemy.id.clone());
+        }
+        if actor.role == "scout"
+            && let Some(order) = self.research_trip(actor)
+        {
+            return order;
+        }
+        if actor.role == "gatherer"
+            || (player.plan.preset == Preset::Gather && actor.role == "scout")
+        {
+            return self.supply(actor);
+        }
+        // A new assignment must not strand the previous job's cargo.
+        if actor.cargo > 0 {
+            return if here == player.home {
+                Order::Deliver
+            } else {
+                Order::Move(player.home)
+            };
+        }
+        let target = player
+            .plan
+            .target
+            .unwrap_or_else(|| match player.plan.preset {
+                Preset::Defend => player.home,
+                Preset::Gather => player.home.step(Hex::default()),
+                Preset::Expand => match self.phase() {
+                    Phase::Opening => Hex(player.home.0, player.home.1 + 1),
+                    Phase::Expansion => player.home.step(Hex::default()).step(Hex::default()),
+                    _ => Hex::default(),
+                },
+            });
+        if here != target {
+            return Order::Move(target);
+        }
+        let room = self.room(here);
+        if room.owner != Some(&actor.owner) {
+            return Order::Claim;
+        }
+        match room.tower {
+            0 if player.materials >= 20 => Order::Build,
+            1..=99 if player.materials >= 2 => Order::Repair,
+            _ => Order::Wait,
+        }
+    }
+
+    pub fn orders(&self, scripts: &BTreeMap<String, Outcome>) -> BTreeMap<String, Order> {
+        let index = Index::new(self);
+        let mut orders = BTreeMap::new();
+        for (owner, team) in &self.teams {
+            let script = scripts
+                .get(owner)
+                .map(|result| (result, self.visible(owner)));
+            for id in &team.actors {
+                let actor = &self.actors[id];
+                if actor.hp == 0 {
+                    continue;
+                }
+                let action = match &script {
+                    Some((result, area)) => match result.study.as_ref() {
+                        Some(study) if study.actor_id == *id => {
+                            Order::Study(study.room_id, study.tech)
+                        }
+                        _ => script_order(actor, &result.intents, area),
+                    },
+                    None => self.preset(actor, &index),
+                };
+                orders.insert(id.clone(), action);
+            }
+        }
+        orders
+    }
+
+    pub fn can_claim(&self, here: Hex) -> bool {
+        match self.kind(here) {
+            Kind::Base => false,
+            Kind::Core => self.phase() == Phase::Conflict,
+            _ => true,
+        }
+    }
+}

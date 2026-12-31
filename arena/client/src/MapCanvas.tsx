@@ -59,6 +59,8 @@ export default function MapCanvas(props: MapProps) {
     let bounds: Bounds = { minX: -500, minY: -500, maxX: 500, maxY: 500 };
     let layoutKey = "";
     let poses: ReturnType<ActorScene["render"]> = [];
+    let poseSnapshot: MapProps["snapshot"];
+    let poseTime = 0;
     let drag: {
       x: number;
       y: number;
@@ -151,6 +153,17 @@ export default function MapCanvas(props: MapProps) {
       }
       world.position.set(camera.x, camera.y);
       world.scale.set(camera.scale);
+      // Camera-only changes still need a fresh visibility cut while paused.
+      // Do not bind a newly arrived event to the preceding snapshot's pose.
+      if (inkEffects) {
+        host.dataset.inkEffects = JSON.stringify(inkEffects.update(
+          poseSnapshot === p.snapshot ? poseSnapshot ?? undefined : undefined, poseTime, poses, {
+            left: -camera.x / camera.scale, top: -camera.y / camera.scale,
+            right: (host.clientWidth - camera.x) / camera.scale,
+            bottom: (host.clientHeight - camera.y) / camera.scale,
+          }
+        ));
+      }
       if (actors && dynamics) {
         const labels = new WorldLabels(camera.scale);
         dynamics.reserveBodies(labels);
@@ -334,7 +347,7 @@ export default function MapCanvas(props: MapProps) {
       const now = performance.now();
       if((p.assetSet??mainSet)?.clips.cast&&!inkEffects&&!inkLoading){
         inkLoading=true;
-        void loadGroundInk().then(assets=>{if(!disposed){inkEffects=new GroundInkEffects(inkLayer,assets);paint();}}).catch(cause=>{if(!disposed)setError(`墨印加载：${String(cause)}`);});
+        void loadGroundInk().then(assets=>{if(!disposed){inkEffects=new GroundInkEffects(inkLayer,assets,entities);paint();}}).catch(cause=>{if(!disposed)setError(`墨印加载：${String(cause)}`);});
       }
       actors.update(
         {
@@ -348,7 +361,8 @@ export default function MapCanvas(props: MapProps) {
       );
       if (p.snapshot) dynamics.update(p.snapshot, actors.simulationTime(now), now, p.tacticalPick && {...p.tacticalPick,onPick:(id)=>{if(!dragged)latest.current.tacticalPick?.onPick(id);}});
       poses = actors.render(now);
-      if(p.snapshot&&inkEffects)host.dataset.inkEffects=JSON.stringify(inkEffects.update(p.snapshot,actors.simulationTime(now),poses));
+      poseSnapshot = p.snapshot;
+      poseTime = actors.simulationTime(now);
       setActorsLoading(false);
       host.dataset.enemies = JSON.stringify(dynamics.render(actors.simulationTime(now), now));
       host.dataset.actors = JSON.stringify(poses);
@@ -401,7 +415,7 @@ export default function MapCanvas(props: MapProps) {
         app.ticker.add(() => {
           const now = performance.now();
           poses = actors.render(now);
-          if(latest.current.snapshot&&inkEffects)host.dataset.inkEffects=JSON.stringify(inkEffects.update(latest.current.snapshot,actors.simulationTime(now),poses));
+          poseTime = actors.simulationTime(now);
           host.dataset.enemies = JSON.stringify(dynamics.render(actors.simulationTime(now), now));
           host.dataset.actors = JSON.stringify(poses);
           applyCamera();
@@ -464,6 +478,7 @@ export default function MapCanvas(props: MapProps) {
       document.removeEventListener("visibilitychange", visibility);
       redraw.current = () => {};
       // Live and replay maps share Pixi's global asset and batch pools.
+      inkEffects?.destroy();
       if (initialized) app.destroy({ removeView: true }, { children: true });
     };
   }, []);
