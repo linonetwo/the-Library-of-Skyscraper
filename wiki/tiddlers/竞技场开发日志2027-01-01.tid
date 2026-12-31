@@ -1,5 +1,5 @@
 created: 20261231160300000
-modified: 20261231160300000
+modified: 20261231162700000
 tags: 竞技场开发日志 竞技场目录：日报
 title: 竞技场开发日志2027-01-01
 type: text/vnd.tiddlywiki
@@ -13,3 +13,21 @@ type: text/vnd.tiddlywiki
 北京时间 21:00–00:00，short-1798722000。截图取自封榜后存档副本，浏览器按 UTC 显示。界面的真人 72 是持席位的模拟客户端，含 36 份玩家 TS。第 2700 拍重开进程，第 5400 拍再次重启后 287 ms 恢复 72 席。分项、名次和三个阶段的记录一致。74 个目标计分事件，互异。共交付 127,806，换主 40,134，击倒 13,733。p9 扩张预制 12,362 分居首。
 
 后半场第 5399 拍采样：97,164 次脚本调用，22 次执行异常，刷盘错误 0，已追平时钟。客户端抽样只读到 12 条瞬时错误，运维按权威计数。压测与构建安排分时；高负荷时曾落后 15 拍，详见前一日。
+
+!!! 00:27 · 从封榜返回自己的队伍
+
+[img[竞技场0101归队.jpg]]
+
+同一存档 p9 两个浏览器，1366×840 与 390×844。原来镜头落在分散的两片视野之间；现在按己方单位群定位，桌面给战报让位，竖屏展开整份战报。[[镜头 PR 383|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/383]] 继续调平板与横屏。[[人数文案 384|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/384]] 区分玩家席与系统补位。
+
+!! 编程竞技与容量
+
+* [[同图换位 377|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/377]]：固定种子，每种参赛策略在每个出生点各打两次。14 局七队，五文件协作队全胜，场均 6205.5 分，其中 94% 来自控制。再放入四份同一策略对战另六队，20 局仍由协作队之一夺冠，但单席均分降至 4294.1，出生位均分 3291–5404。两组共 298 条结算、117600 次 TS 决策。换对手、换种子和单独的重构提交仍需分组实测。
+* [[在线混合访问 378|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/378]]：9 个交错窗口各 64 队，本机回环 HTTP 124 秒。15,736 次请求、14,400 次真实脚本决策、225 场次拍，脚本、接口、预演和刷盘错误均为 0。状态、报告、轨迹 p95 各 4 ms；试跑 893 ms（13 次），发布 876 ms（12 次）。模拟 p95 1,095 ms，最大 1,138 ms。9 场全部重载。此为单机样本，容量还受网络时延、脚本结构及在线峰值影响。
+* [[按片停招 381|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/381]]：双片网关演练，停止单片新玩家入场，保留原席重连和发布，另一片开放。运维标记随数据目录跨重启保留。
+
+!! 战斗与服务
+
+* [[步法 371|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/371]]、[[书架教学 374|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/374]]：两队联调，双端第 108 拍从 (16800,15600) 落到 (14989,15600)，错配方第 116 拍留在原位。新权威端、执行器和 SDK 已配套更新至 8797。
+* [[守卫触发 375|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/375]]、[[追击 376|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/376]]、[[护送与绕行 382|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/382]]：资源开采、研究和核心阶段触发不同预警。隔离测试局护送交付 10 份，然后改采西侧资源。
+* 缓速网：[[TS 379|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/379]]、[[着色器 380|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/380]]、[[服务端与示例 385|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/385]]。第 116 拍预警、117 起咏、118 刷出守卫、119 落网，守卫两步各约 649 mm。120 重载，125 过期。补测了同坐标跨层、重叠、楼梯拐角与隐藏施法者。PvE 与地面网仍限显式开启的测试局。
