@@ -86,6 +86,9 @@ impl World {
                     let site = self.sites.entry(pos).or_default();
                     site.depleted = 40 - stock + amount;
                     site.harvested_at = self.tick;
+                    if let Some(point) = &mut self.resource_pve {
+                        point.harvested(self.tick, pos, amount);
+                    }
                     "gathering"
                 }
                 Order::Deliver if at_home && a.cargo > 0 => {

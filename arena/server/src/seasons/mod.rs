@@ -17,6 +17,7 @@ mod opponents;
 mod ops;
 mod orders;
 mod pages;
+mod pve;
 mod routes;
 mod rules;
 mod schedule;

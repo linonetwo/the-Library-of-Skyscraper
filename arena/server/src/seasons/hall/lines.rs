@@ -49,6 +49,16 @@ impl World {
             )
     }
 
+    pub(in crate::seasons) fn sees(&self, a: &Actor, b: &Actor) -> bool {
+        a.room_id == b.room_id
+            && self.clear_line(
+                a.room_id,
+                eyes(a.hall_position()),
+                eyes(b.hall_position()),
+                Channel::Sight,
+            )
+    }
+
     pub(in crate::seasons) fn tower_shot(&self, a: &Actor) -> bool {
         self.clear_line(
             a.room_id,

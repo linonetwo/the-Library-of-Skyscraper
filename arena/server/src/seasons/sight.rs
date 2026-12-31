@@ -24,6 +24,8 @@ pub struct Room<'a> {
     pub resources: u32,
     pub owner: Option<&'a str>,
     pub tower: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) pve: Option<super::pve::Warning>,
 }
 
 pub struct Sight<'a> {
@@ -73,6 +75,7 @@ impl World {
                 0
             },
             tower: site.map_or(0, |s| s.tower),
+            pve: self.resource_pve.as_ref().and_then(|p| p.warning(id)),
         }
     }
 
@@ -92,8 +95,7 @@ impl World {
         let area = self.visible(owner);
         let spotted = self.spotter(owner);
         let actors = self
-            .actors
-            .values()
+            .combatants()
             .filter(|a| a.owner == owner || (a.hp > 0 && area.contains(&a.room_id) && spotted(a)))
             .collect();
         Sight {
@@ -107,6 +109,14 @@ impl World {
 /// One spatial index per simulation turn. Actors far from a team need no script serialization.
 pub struct Index<'a>(BTreeMap<Hex, Vec<&'a Actor>>);
 impl<'a> Index<'a> {
+    pub fn combat(world: &'a World) -> Self {
+        let mut index = Self::new(world);
+        if let Some(guard) = world.guard() {
+            index.0.entry(guard.room_id).or_default().push(guard);
+        }
+        index
+    }
+
     pub fn new(world: &'a World) -> Self {
         let mut cells = BTreeMap::<_, Vec<_>>::new();
         for actor in world.actors.values().filter(|a| a.hp > 0) {

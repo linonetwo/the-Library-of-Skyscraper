@@ -45,6 +45,48 @@ async fn compile(source: &str) -> PublishedScript {
 
 #[tokio::test]
 #[ignore = "requires ARENA_SCRIPT_TOOLCHAIN and ARENA_SCRIPT_RUNNER"]
+async fn resource_warning_and_visible_target_match_preview_and_live_v8() {
+    let mut w = World::new(Schedule::new("test", 4).unwrap().current(0), 0);
+    w.configure_resource_pve(true);
+    let owner = w.join("seat".into());
+    let script = compile(include_str!(
+        "../../../../../script-sdk/examples/season-resource.ts"
+    ))
+    .await;
+    w.apply(Change::Publish(owner.clone(), Box::new(script.clone())));
+    let workers = ScriptWorkers::default();
+    for tick in 0..8 {
+        if tick == 2 || tick == 4 {
+            let before = json!(w);
+            let preview = Preview::capture(&w, &owner)
+                .compare(script.clone(), &workers)
+                .await;
+            assert_eq!(preview["active"]["orders"], preview["draft"]["orders"]);
+            if tick == 2 {
+                assert_eq!(
+                    preview["draft"]["orders"]["p1-gatherer"]["target"],
+                    "pcg:4:0"
+                );
+            } else {
+                assert_eq!(
+                    preview["draft"]["orders"]["p1-guard"]["target"],
+                    w.guard().unwrap().id
+                );
+            }
+            assert_eq!(json!(w), before);
+            w = serde_json::from_value(before).unwrap();
+        }
+        let results = crate::seasons::rules::run(&w, &workers).await;
+        assert_eq!(results[&owner].error, None);
+        w.advance(results);
+    }
+    assert_eq!(w.actors["p1-guard"].hp, 20);
+    assert_eq!(w.teams[&owner].report.delivered, 10);
+    assert!(w.guard().is_none());
+}
+
+#[tokio::test]
+#[ignore = "requires ARENA_SCRIPT_TOOLCHAIN and ARENA_SCRIPT_RUNNER"]
 async fn draft_and_live_compare_one_frozen_frame_without_committing_their_memory() {
     let mut world = World::new(Schedule::new("test", 4).unwrap().current(0), 0);
     let owner = world.join("seat".into());

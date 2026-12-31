@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 impl World {
     /// Resolve hits from a single pre-movement frame. A unit that falls can still land its blow.
     pub fn fight(&mut self, orders: &BTreeMap<String, Order>) -> BTreeMap<String, &'static str> {
-        let index = Index::new(self);
+        let index = Index::combat(self);
         let mut blocked = BTreeMap::new();
         let mut volley = super::hall::impacts::Volley::default();
         for (id, order) in orders {
@@ -12,7 +12,7 @@ impl World {
                 continue;
             };
             let a = &self.actors[id];
-            let Some(b) = self.actors.get(target) else {
+            let Some(b) = self.combatant(target) else {
                 blocked.insert(id.clone(), "invalidTarget");
                 continue;
             };
@@ -20,7 +20,11 @@ impl World {
                 blocked.insert(id.clone(), "invalidTarget");
             } else if a.room_id != b.room_id {
                 blocked.insert(id.clone(), "outOfRange");
-            } else if b.room_id == self.teams[&b.owner].player.home {
+            } else if self
+                .teams
+                .get(&b.owner)
+                .is_some_and(|t| b.room_id == t.player.home)
+            {
                 blocked.insert(id.clone(), "baseProtected");
             } else if !self.clear_shot(a, b) {
                 blocked.insert(id.clone(), "cover");
@@ -41,18 +45,28 @@ impl World {
                 volley.tower(owner, target);
             }
         }
+        self.guard_attack(&index, &mut volley);
         self.release_spells(&mut volley, &mut blocked);
         for (id, damage) in self.impacts.finish(self.tick + 1, volley) {
+            let total = damage.values().sum();
+            if self
+                .resource_pve
+                .as_mut()
+                .is_some_and(|point| point.apply_hit(&id, total, self.tick))
+            {
+                continue;
+            }
             let a = self.actors.get_mut(&id).unwrap();
-            a.hp = a.hp.saturating_sub(damage.values().sum());
+            a.hp = a.hp.saturating_sub(total);
             if a.hp == 0 {
                 a.state = "downed".into();
                 a.revive_at = Some(self.tick + 8);
                 a.cargo = 0;
                 let source = damage.iter().max_by_key(|(_, power)| *power).unwrap().0;
-                let winner = self.teams.get_mut(source).unwrap();
-                winner.award(&self.season, self.tick, Reason::Defeat, 5, Some(id.clone()));
-                winner.record(self.tick, "defeat", format!("击倒 {id}，得 5 分"));
+                if let Some(winner) = self.teams.get_mut(source) {
+                    winner.award(&self.season, self.tick, Reason::Defeat, 5, Some(id.clone()));
+                    winner.record(self.tick, "defeat", format!("击倒 {id}，得 5 分"));
+                }
                 let team = self.teams.get_mut(&a.owner).unwrap();
                 if a.role == "scout" {
                     team.economy.trip = None;

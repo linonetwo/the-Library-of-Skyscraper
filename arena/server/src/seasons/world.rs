@@ -157,6 +157,8 @@ pub struct World {
     pub teams: BTreeMap<String, Team>,
     pub actors: BTreeMap<String, Actor>,
     pub sites: BTreeMap<Hex, Site>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) resource_pve: Option<super::pve::ResourcePoint>,
     pub tickets: BTreeMap<String, String>,
     #[serde(default)]
     pub fill_at: Option<u64>,
@@ -197,6 +199,7 @@ impl World {
             teams: Default::default(),
             actors: Default::default(),
             sites: Default::default(),
+            resource_pve: None,
             tickets: Default::default(),
             fill_at: None,
         }

@@ -36,6 +36,35 @@ fn job(world: &World) -> Job<'_> {
 }
 
 #[test]
+fn resource_guard_is_not_a_team_or_a_guessable_hidden_target() {
+    use crate::seasons::{hall::walk::Landing, hex::Hex};
+    let mut w = world();
+    w.configure_resource_pve(true);
+    publish(&mut w, json!({}));
+    let room = Hex(5, 0);
+    w.teams.get_mut("p1").unwrap().player.plan.target = Some(room);
+    for _ in 0..4 {
+        w.advance(Default::default());
+    }
+    let id = w.guard().unwrap().id.clone();
+    let submit = |w: &World, action: &str| {
+        let intent = json!({"type":action,"actorId":"p1-guard","targetId":id,
+            "skillId":"ink-strike","priority":10});
+        job(w).decode(&w.sight("p1"), json!({"decision":{"intents":[intent]}}))
+    };
+    assert!(submit(&w, "attack").is_ok());
+    assert!(submit(&w, "cast").is_err());
+    let a = w.actors.get_mut("p1-guard").unwrap();
+    while a.walk_to(Landing::Bridge) != "idle" {}
+    assert!(
+        !job(&w).request(&w, &w.sight("p1"))["context"]["world"]
+            .to_string()
+            .contains(&id)
+    );
+    assert!(submit(&w, "attack").is_err());
+}
+
+#[test]
 fn observation_preserves_plan_but_excludes_hidden_actors_and_private_data() {
     let mut world = world();
     publish(

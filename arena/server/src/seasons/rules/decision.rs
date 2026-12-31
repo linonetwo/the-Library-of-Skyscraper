@@ -141,8 +141,11 @@ fn supported(action: &ScriptAction, sight: &Sight<'_>, owner: &str) -> bool {
         ScriptAction::Move { room_id } | ScriptAction::Claim { room_id } => visible(room_id),
         ScriptAction::Build { room_id, kind } => kind == "tower" && visible(room_id),
         ScriptAction::Repair { building_id } => visible(building_id),
-        ScriptAction::Cast { target_id: id, .. }
-        | ScriptAction::Attack {
+        ScriptAction::Cast { target_id: id, .. } => sight
+            .actors
+            .iter()
+            .any(|a| a.owner != owner && a.owner != super::super::pve::OWNER && &a.id == id),
+        ScriptAction::Attack {
             target_id: Some(id),
         } => sight.actors.iter().any(|a| a.owner != owner && &a.id == id),
         _ => false,
