@@ -1,0 +1,173 @@
+use super::{
+    hub::{Hub, now},
+    schedule::Phase,
+    turn::Change,
+    world::{Plan, World},
+};
+use crate::store::{Error, error};
+use axum::{
+    Json, Router,
+    extract::{Path, State},
+    http::{HeaderMap, StatusCode},
+    routing::{get, post},
+};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use skyscraper_arena_server::{PublishedScript, SourceProject};
+use uuid::Uuid;
+
+type Reply = Result<Json<Value>, Error>;
+
+pub fn router(hub: Hub) -> Router<crate::store::Store> {
+    Router::new()
+        .route("/api/seasons", get(list))
+        .route("/api/seasons/{id}/join", post(join))
+        .route("/api/seasons/{id}/state", get(state))
+        .route("/api/seasons/{id}/plan", post(strategy))
+        .route("/api/seasons/{id}/scripts", get(project).post(publish))
+        .with_state(hub)
+}
+
+fn ticket(token: &str) -> String {
+    format!("{:x}", Sha256::digest(token.as_bytes()))
+}
+fn owner<'a>(world: &'a World, headers: &HeaderMap) -> Result<&'a str, Error> {
+    let token = crate::store::bearer(headers);
+    world
+        .tickets
+        .get(&ticket(token))
+        .map(String::as_str)
+        .ok_or_else(|| error(StatusCode::UNAUTHORIZED, "请恢复本赛季席位"))
+}
+
+async fn list(State(hub): State<Hub>) -> Json<Value> {
+    let time = now();
+    let mut seasons = Vec::new();
+    for table in hub.list().await {
+        seasons.push(table.game.read().await.world.summary());
+    }
+    Json(
+        json!({"now":time, "nextOpen":hub.schedule.current(time).opens_at+hub.schedule.interval, "seasons":seasons}),
+    )
+}
+
+async fn state(State(hub): State<Hub>, Path(id): Path<String>, headers: HeaderMap) -> Reply {
+    let table = hub.table(&id).await?;
+    let game = table.game.read().await;
+    Ok(Json(game.world.state(owner(&game.world, &headers)?)))
+}
+
+async fn project(State(hub): State<Hub>, Path(id): Path<String>, headers: HeaderMap) -> Reply {
+    let table = hub.table(&id).await?;
+    let game = table.game.read().await;
+    let team = &game.world.teams[owner(&game.world, &headers)?];
+    Ok(Json(json!(
+        team.program.as_ref().map(|p| &p.script.project)
+    )))
+}
+
+async fn join(State(hub): State<Hub>, Path(id): Path<String>) -> Reply {
+    let token = Uuid::new_v4().to_string();
+    let change = Change::Join(ticket(&token));
+    mutate(
+        hub,
+        id,
+        move |world| {
+            if world.teams.len() >= world.season.capacity {
+                return Err(error(StatusCode::CONFLICT, "本场已满"));
+            }
+            Ok(change)
+        },
+        move |world, player| json!({"playerId":player,"seasonId":world.season.id,"token":token}),
+    )
+    .await
+}
+
+async fn strategy(
+    State(hub): State<Hub>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Json(plan): Json<Plan>,
+) -> Reply {
+    mutate(
+        hub,
+        id,
+        move |world| {
+            let player = owner(world, &headers)?;
+            if plan
+                .target
+                .is_some_and(|p| !world.visible(player).contains(&p))
+            {
+                return Err(error(StatusCode::BAD_REQUEST, "请从当前可见房间中选择目标"));
+            }
+            Ok(Change::Strategy(player.to_owned(), plan))
+        },
+        World::state,
+    )
+    .await
+}
+
+async fn publish(
+    State(hub): State<Hub>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Json(project): Json<SourceProject>,
+) -> Reply {
+    let table = hub.table(&id).await?;
+    {
+        let game = table.game.read().await;
+        owner(&game.world, &headers)?;
+    }
+    let mut compilation = hub.compiler.compile(&project).await?;
+    let Some(bundle) = compilation.as_object_mut().unwrap().remove("bundle") else {
+        let message = compilation["diagnostics"][0]["message"]
+            .as_str()
+            .unwrap_or("请检查规则源码");
+        return Err((
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({
+                "error":message, "diagnostics":compilation["diagnostics"]
+            })),
+        ));
+    };
+    let script = Box::new(PublishedScript { project, bundle });
+    mutate(
+        hub,
+        id,
+        move |world| Ok(Change::Publish(owner(world, &headers)?.to_owned(), script)),
+        World::state,
+    )
+    .await
+}
+
+async fn mutate(
+    hub: Hub,
+    id: String,
+    change: impl FnOnce(&World) -> Result<Change, Error> + Send + 'static,
+    reply: impl FnOnce(&World, &str) -> Value + Send + 'static,
+) -> Reply {
+    let table = hub.table(&id).await?;
+    let writer = table.writer.lock_owned().await;
+    let mut game = table.game.write_owned().await;
+    tokio::task::spawn_blocking(move || {
+        let _writer = writer;
+        let time = now();
+        if time >= game.world.season.ends_at || game.world.phase() == Phase::Settled {
+            return Err(error(StatusCode::CONFLICT, "本场已结算"));
+        }
+        let update = change(&game.world)?;
+        if game.world.teams.is_empty() {
+            game.world.tick = game.world.season.tick_at(time);
+            hub.disk.save(&game).map_err(save_error)?;
+        }
+        let player = hub.disk.edit(&mut game, update).map_err(save_error)?;
+        Ok(Json(reply(&game.world, &player)))
+    })
+    .await
+    .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "赛季写入中断"))?
+}
+
+fn save_error(err: std::io::Error) -> Error {
+    eprintln!("season save: {err}");
+    error(StatusCode::SERVICE_UNAVAILABLE, "赛季存档暂时繁忙")
+}

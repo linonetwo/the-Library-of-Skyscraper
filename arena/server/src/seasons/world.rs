@@ -1,0 +1,181 @@
+use super::{
+    hex::Hex,
+    schedule::{Phase, Season},
+};
+use serde::{Deserialize, Serialize};
+use skyscraper_arena_server::PublishedScript;
+use std::collections::{BTreeMap, VecDeque};
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Preset {
+    #[default]
+    Gather,
+    Expand,
+    Defend,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub struct Plan {
+    pub preset: Preset,
+    pub target: Option<Hex>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Player {
+    pub id: String,
+    pub home: Hex,
+    pub materials: u32,
+    pub score: u32,
+    pub plan: Plan,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Event {
+    pub tick: u64,
+    pub kind: String,
+    pub message: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Program {
+    pub script: PublishedScript,
+    pub published: u64,
+    pub last_error: Option<String>,
+    pub memory: serde_json::Map<String, serde_json::Value>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Report {
+    pub delivered: u32,
+    pub captures: u32,
+    pub defeats: u32,
+    pub control_score: u32,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Team {
+    pub player: Player,
+    pub actors: [String; 3],
+    pub events: VecDeque<Event>,
+    pub program: Option<Program>,
+    pub report: Report,
+}
+
+impl Team {
+    pub fn record(&mut self, tick: u64, kind: &str, message: impl Into<String>) {
+        if self.events.len() >= 40 {
+            self.events.pop_front();
+        }
+        self.events.push_back(Event {
+            tick,
+            kind: kind.into(),
+            message: message.into(),
+        });
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Actor {
+    pub id: String,
+    pub owner: String,
+    pub role: String,
+    pub room_id: Hex,
+    pub hp: u32,
+    pub max_hp: u32,
+    pub cargo: u32,
+    pub cargo_capacity: u32,
+    pub state: String,
+    pub revive_at: Option<u64>,
+}
+
+#[derive(Default, Debug, Serialize, Deserialize)]
+pub struct Site {
+    pub owner: Option<String>,
+    pub tower: u32,
+    pub depleted: u32,
+    pub harvested_at: u64,
+}
+
+/// Only settled changes to the procedurally generated floor occupy a checkpoint.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct World {
+    pub season: Season,
+    pub tick: u64,
+    pub teams: BTreeMap<String, Team>,
+    pub actors: BTreeMap<String, Actor>,
+    pub sites: BTreeMap<Hex, Site>,
+    pub tickets: BTreeMap<String, String>,
+}
+
+impl World {
+    pub fn new(season: Season, now: u64) -> Self {
+        Self {
+            tick: season.tick_at(now),
+            season,
+            teams: Default::default(),
+            actors: Default::default(),
+            sites: Default::default(),
+            tickets: Default::default(),
+        }
+    }
+
+    pub fn phase(&self) -> Phase {
+        self.season.phase(self.tick)
+    }
+
+    pub fn join(&mut self, ticket: String) -> String {
+        let index = self.teams.len();
+        let home = Hex::spawn(index);
+        let id = format!("p{}", index + 1);
+        let actors = ["scout", "gatherer", "guard"].map(|role| {
+            let key = format!("{id}-{role}");
+            self.actors.insert(
+                key.clone(),
+                Actor {
+                    id: key.clone(),
+                    owner: id.clone(),
+                    role: role.into(),
+                    room_id: home,
+                    hp: 100,
+                    max_hp: 100,
+                    cargo: 0,
+                    cargo_capacity: 10,
+                    state: "idle".into(),
+                    revive_at: None,
+                },
+            );
+            key
+        });
+        self.sites.insert(
+            home,
+            Site {
+                owner: Some(id.clone()),
+                ..Default::default()
+            },
+        );
+        let mut team = Team {
+            player: Player {
+                id: id.clone(),
+                home,
+                materials: 12,
+                score: 0,
+                plan: Plan::default(),
+            },
+            actors,
+            events: VecDeque::new(),
+            program: None,
+            report: Report::default(),
+        };
+        team.record(
+            self.tick,
+            "join",
+            format!("小队抵达据点 ({}, {})", home.0, home.1),
+        );
+        self.teams.insert(id.clone(), team);
+        self.tickets.insert(ticket, id.clone());
+        id
+    }
+}

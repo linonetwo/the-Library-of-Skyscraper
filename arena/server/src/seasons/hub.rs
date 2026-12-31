@@ -1,0 +1,171 @@
+use super::{
+    disk::{Disk, Game},
+    rules,
+    schedule::{Phase, Schedule},
+    world::World,
+};
+use crate::{
+    script_worker::ScriptWorkers,
+    store::{Error, error},
+};
+use axum::http::StatusCode;
+use std::{
+    collections::BTreeMap,
+    io,
+    path::PathBuf,
+    sync::Arc,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+use tokio::sync::{Mutex, RwLock, watch};
+
+#[derive(Clone)]
+pub struct Table {
+    pub game: Arc<RwLock<Game>>,
+    // Rule edits and turns share one order. Observers can read a consistent frame
+    // while V8 is working or the checkpoint is being flushed.
+    pub writer: Arc<Mutex<()>>,
+}
+
+#[derive(Clone)]
+pub struct Hub {
+    tables: Arc<RwLock<BTreeMap<String, Table>>>,
+    pub disk: Arc<Disk>,
+    pub schedule: Schedule,
+    pub compiler: Arc<super::compiler::Compiler>,
+    workers: ScriptWorkers,
+    shutdown: watch::Receiver<bool>,
+}
+
+pub fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+}
+
+impl Hub {
+    pub async fn open(
+        directory: PathBuf,
+        schedule: Schedule,
+        shutdown: watch::Receiver<bool>,
+    ) -> io::Result<Self> {
+        let disk = Disk::open(directory.join("seasons").join(schedule.name))?;
+        let hub = Self {
+            tables: Default::default(),
+            disk: Arc::new(disk),
+            schedule,
+            compiler: Default::default(),
+            workers: ScriptWorkers::for_seasons(),
+            shutdown,
+        };
+        let time = now();
+        for id in hub.disk.ids()? {
+            let game = hub.disk.load(&id)?;
+            if game.world.phase() != Phase::Settled
+                || time < game.world.season.ends_at + schedule.interval
+            {
+                hub.register(game).await;
+            }
+        }
+        hub.rotate(time).await;
+        let calendar = hub.clone();
+        tokio::spawn(async move {
+            let mut shutdown = calendar.shutdown.clone();
+            loop {
+                let time = now();
+                let next = calendar.schedule.current(time).opens_at + calendar.schedule.interval;
+                tokio::select! {
+                    _=shutdown.changed()=>break,
+                    _=tokio::time::sleep(Duration::from_secs(next-time))=>calendar.rotate(now()).await,
+                }
+            }
+        });
+        Ok(hub)
+    }
+
+    async fn rotate(&self, time: u64) {
+        let season = self.schedule.current(time);
+        if !self.tables.read().await.contains_key(&season.id) {
+            self.register(Game::from_world(World::new(season, time)))
+                .await;
+        }
+        self.tables.write().await.retain(|_, table| {
+            let Ok(game) = table.game.try_read() else {
+                return true;
+            };
+            time < game.world.season.ends_at + self.schedule.interval
+                || game.world.phase() != Phase::Settled
+        });
+    }
+
+    async fn register(&self, game: Game) {
+        let id = game.world.season.id.clone();
+        let table = Table {
+            game: Arc::new(RwLock::new(game)),
+            writer: Default::default(),
+        };
+        self.tables.write().await.insert(id.clone(), table.clone());
+        let disk = self.disk.clone();
+        let workers = self.workers.clone();
+        let mut shutdown = self.shutdown.clone();
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(Duration::from_millis(250));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                tokio::select! { _=shutdown.changed()=>break, _=interval.tick()=>{} }
+                match tick(&table, &workers, &disk, now()).await {
+                    Ok(true) => break,
+                    Ok(false) => {}
+                    Err(err) => eprintln!("season {id}: {err}"),
+                }
+            }
+        });
+    }
+
+    pub async fn table(&self, id: &str) -> Result<Table, Error> {
+        self.tables
+            .read()
+            .await
+            .get(id)
+            .cloned()
+            .ok_or_else(|| error(StatusCode::NOT_FOUND, "赛季已归档"))
+    }
+
+    pub async fn list(&self) -> Vec<Table> {
+        self.tables.read().await.values().rev().cloned().collect()
+    }
+}
+
+async fn tick(
+    table: &Table,
+    workers: &ScriptWorkers,
+    disk: &Arc<Disk>,
+    time: u64,
+) -> io::Result<bool> {
+    let _writer = table.writer.lock().await;
+    let game = table.game.read().await;
+    let world = &game.world;
+    let target = world.season.tick_at(time);
+    if target <= world.tick {
+        return Ok(world.phase() == Phase::Settled);
+    }
+    if world.teams.is_empty() {
+        let done = world.season.phase(target) == Phase::Settled;
+        drop(game);
+        table.game.write().await.world.tick = target;
+        return Ok(done);
+    }
+    let turns = (target - world.tick).min(8);
+    drop(game);
+    for _ in 0..turns {
+        let decisions = rules::run(&table.game.read().await.world, workers).await;
+        table.game.write().await.world.advance(decisions);
+    }
+    let game = table.game.clone().read_owned().await;
+    let settled = game.world.phase() == Phase::Settled;
+    let disk = disk.clone();
+    tokio::task::spawn_blocking(move || disk.save(&game))
+        .await
+        .map_err(io::Error::other)??;
+    Ok(settled)
+}

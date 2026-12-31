@@ -18,7 +18,7 @@ use tokio::{
 pub struct ScriptWorkers(Arc<Pool>);
 
 struct Pool {
-    slots: [Mutex<Option<Worker>>; 2],
+    slots: Vec<Mutex<Option<Worker>>>,
     next: AtomicUsize,
     launch: fn() -> io::Result<Command>,
 }
@@ -37,8 +37,21 @@ impl Default for ScriptWorkers {
 
 impl ScriptWorkers {
     fn with_launcher(launch: fn() -> io::Result<Command>) -> Self {
+        Self::pool(2, launch)
+    }
+
+    pub fn for_seasons() -> Self {
+        let cpus = std::thread::available_parallelism().map_or(2, usize::from);
+        Self::pool(cpus.clamp(2, 8), runner_command)
+    }
+
+    pub fn capacity(&self) -> usize {
+        self.0.slots.len()
+    }
+
+    fn pool(count: usize, launch: fn() -> io::Result<Command>) -> Self {
         Self(Arc::new(Pool {
-            slots: Default::default(),
+            slots: (0..count).map(|_| Mutex::new(None)).collect(),
             next: AtomicUsize::new(0),
             launch,
         }))
@@ -46,7 +59,15 @@ impl ScriptWorkers {
 
     pub async fn execute(&self, request: &Value) -> Result<Value, String> {
         let index = self.0.next.fetch_add(1, Ordering::Relaxed) % self.0.slots.len();
-        let mut slot = self.0.slots[index].lock().await;
+        let slots = &self.0.slots;
+        let mut slot = match slots[index..]
+            .iter()
+            .chain(&slots[..index])
+            .find_map(|s| s.try_lock().ok())
+        {
+            Some(free) => free,
+            None => slots[index].lock().await,
+        };
         // Ownership leaves the slot during exchange: cancellation also drops
         // the child, so its pending response cannot become another tick's result.
         let mut worker = match slot.take() {

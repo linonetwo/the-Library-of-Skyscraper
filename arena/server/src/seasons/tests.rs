@@ -1,0 +1,133 @@
+use super::{
+    disk::{Disk, Game},
+    hex::Hex,
+    orders::Order,
+    schedule::{Phase, Schedule},
+    turn::Change,
+    world::{Plan, Preset, World},
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+fn arena(teams: usize) -> World {
+    let mut world = World::new(Schedule::new("test", 256).unwrap().current(0), 0);
+    for i in 0..teams {
+        world.join(format!("t{i}"));
+    }
+    world
+}
+
+#[test]
+fn shared_floor_has_separate_spawns_and_personal_sight() {
+    let world = arena(256);
+    let bases: BTreeSet<_> = world.teams.values().map(|t| t.player.home).collect();
+    assert_eq!(bases.len(), 256);
+    assert!(
+        bases
+            .iter()
+            .all(|&a| bases.iter().all(|&b| a == b || a.distance(b) >= 4))
+    );
+    let view = world.state("p1");
+    assert_eq!(view["rooms"].as_array().unwrap().len(), 19);
+    assert_eq!(view["actors"].as_array().unwrap().len(), 3);
+    assert_eq!(view["standings"].as_array().unwrap().len(), 256);
+    assert!(
+        view["standings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|s| s["rank"] == 1)
+    );
+}
+
+#[test]
+fn unattended_delivery_builds_a_tower_then_settles() {
+    let mut w = arena(1);
+    for _ in 0..40 {
+        w.advance(BTreeMap::new());
+    }
+    let p = &w.teams["p1"];
+    assert!(p.report.delivered >= 10);
+    assert_eq!(p.player.materials, 12 + p.report.delivered - 20);
+    assert_eq!(w.room(p.player.home.step(Hex(0, 0))).tower, 100);
+    w.tick = 599;
+    w.advance(BTreeMap::new());
+    assert_eq!(w.phase(), Phase::Settled);
+    let final_state = w.state("p1");
+    assert_eq!(final_state["result"]["rank"], 1);
+    w.advance(BTreeMap::new());
+    assert_eq!(w.state("p1"), final_state);
+}
+
+#[test]
+fn opposing_fatal_hits_resolve_together() {
+    let mut w = arena(2);
+    for id in ["p1-guard", "p2-guard"] {
+        let a = w.actors.get_mut(id).unwrap();
+        a.hp = 20;
+        a.room_id = Hex(2, -1);
+        a.cargo = 5;
+    }
+    let hits = BTreeMap::from([
+        ("p1-guard".into(), Order::Attack("p2-guard".into())),
+        ("p2-guard".into(), Order::Attack("p1-guard".into())),
+    ]);
+    w.fight(&hits);
+    assert!(
+        hits.keys()
+            .all(|id| w.actors[id].hp == 0 && w.actors[id].cargo == 0)
+    );
+    for _ in 0..8 {
+        w.advance(BTreeMap::new());
+    }
+    for id in hits.keys() {
+        let a = &w.actors[id];
+        assert_eq!(a.hp, 100);
+        assert_eq!(a.room_id, w.teams[&a.owner].player.home);
+    }
+}
+
+#[test]
+fn core_is_gated_and_contested_rooms_hold_their_previous_owner() {
+    let mut w = arena(2);
+    let core = Hex(0, 0);
+    let claim = || BTreeMap::from([("p1-scout".into(), Order::Claim)]);
+    w.actors.get_mut("p1-scout").unwrap().room_id = core;
+    w.act(claim());
+    assert_eq!(w.room(core).owner, None);
+    w.tick = 400;
+    w.act(claim());
+    assert_eq!(w.room(core).owner, Some("p1"));
+    w.actors.get_mut("p2-scout").unwrap().room_id = core;
+    w.act(BTreeMap::from([("p2-scout".into(), Order::Claim)]));
+    assert_eq!(w.room(core).owner, Some("p1"));
+}
+
+#[test]
+fn acknowledged_edit_survives_exit_between_ticks() {
+    let path = std::env::temp_dir().join(format!("arena-test-{}", uuid::Uuid::new_v4()));
+    let disk = Disk::open(path.clone()).unwrap();
+    let mut game = Game::from_world(arena(0));
+    disk.save(&game).unwrap();
+    let id = disk.edit(&mut game, Change::Join("ticket".into())).unwrap();
+    disk.edit(
+        &mut game,
+        Change::Strategy(
+            id,
+            Plan {
+                preset: Preset::Defend,
+                target: None,
+            },
+        ),
+    )
+    .unwrap();
+    let saved = disk.load(&game.world.season.id).unwrap();
+    assert_eq!(saved.world.teams["p1"].player.plan.preset, Preset::Defend);
+    assert_eq!(saved.world.tickets["ticket"], "p1");
+    disk.save(&saved).unwrap();
+    assert_eq!(
+        disk.load(&game.world.season.id).unwrap().world.state("p1"),
+        game.world.state("p1")
+    );
+    drop(disk);
+    std::fs::remove_dir_all(path).unwrap();
+}

@@ -1,0 +1,98 @@
+use super::super::{hex::Hex, sight::Sight};
+use super::{Job, Outcome};
+use serde::Deserialize;
+use serde_json::{Map, Value};
+use skyscraper_arena_server::{ScriptAction, ScriptIntent, script_state::MAX_MEMORY_BYTES};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MemoryPatch {
+    #[serde(default)]
+    remove: Vec<String>,
+    #[serde(default)]
+    set: Map<String, Value>,
+}
+
+impl Job<'_> {
+    pub(super) fn decode(self, sight: &Sight<'_>, mut response: Value) -> Result<Outcome, String> {
+        if let Some(failure) = response.get("failure") {
+            return Err(failure["message"]
+                .as_str()
+                .unwrap_or("script execution failed")
+                .into());
+        }
+        let decision = response
+            .get_mut("decision")
+            .and_then(Value::as_object_mut)
+            .ok_or("missing script decision")?;
+        if let Some(patches) = decision.get("taskPatches")
+            && !patches.as_array().is_some_and(Vec::is_empty)
+        {
+            return Err("season scripts do not support taskPatches".into());
+        }
+        let raw = decision.remove("intents").ok_or("missing intents")?;
+        if !raw
+            .as_array()
+            .is_some_and(|items| items.len() <= self.max_intents())
+        {
+            return Err("invalid intents or too many intents".into());
+        }
+        let intents: Vec<ScriptIntent> =
+            serde_json::from_value(raw).map_err(|e| format!("script intents: {e}"))?;
+        for intent in &intents {
+            let id = &intent.actor_id;
+            let owned = sight
+                .actors
+                .iter()
+                .any(|a| a.owner == self.owner && &a.id == id);
+            if !owned || !self.team.actors.contains(id) || !intent.priority.is_finite() {
+                return Err("invalid actorId or priority".into());
+            }
+            if !supported(&intent.action, sight, self.owner) {
+                return Err("unsupported season action or invisible target".into());
+            }
+        }
+
+        let memory = match decision.remove("memoryPatch") {
+            None => None,
+            Some(patch @ Value::Object(_)) => {
+                let patch: MemoryPatch =
+                    serde_json::from_value(patch).map_err(|e| format!("memoryPatch: {e}"))?;
+                let mut memory = self.program.memory.clone();
+                for key in patch.remove {
+                    memory.remove(&key);
+                }
+                memory.extend(patch.set);
+                let bytes = serde_json::to_vec(&memory).map_err(|e| e.to_string())?;
+                if bytes.len() > MAX_MEMORY_BYTES {
+                    return Err("memory quota exceeded".into());
+                }
+                Some(memory)
+            }
+            Some(_) => return Err("memoryPatch must be an object".into()),
+        };
+        Ok(Outcome {
+            intents,
+            memory,
+            error: None,
+        })
+    }
+}
+
+// Check the protocol and visibility here; priority, range and costs belong
+// to settlement. Never look up a guessed target in the unrestricted world.
+fn supported(action: &ScriptAction, sight: &Sight<'_>, owner: &str) -> bool {
+    let visible = |id: &str| {
+        Hex::try_from(id.to_owned()).is_ok_and(|pos| sight.rooms.iter().any(|room| room.id == pos))
+    };
+    match action {
+        ScriptAction::Gather | ScriptAction::Deliver => true,
+        ScriptAction::Move { room_id } | ScriptAction::Claim { room_id } => visible(room_id),
+        ScriptAction::Build { room_id, kind } => kind == "tower" && visible(room_id),
+        ScriptAction::Repair { building_id } => visible(building_id),
+        ScriptAction::Attack {
+            target_id: Some(id),
+        } => sight.actors.iter().any(|a| a.owner != owner && &a.id == id),
+        _ => false,
+    }
+}
