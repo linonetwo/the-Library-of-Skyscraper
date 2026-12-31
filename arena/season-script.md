@@ -77,6 +77,26 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
 和本次写入的 `blocked` 数量。`status` 和 `blockedReason` 是策略自报；只有 `intents`
 驱动实际行动。对照角色轨迹、交付账本和分数判断执行效果。
 
+### 书页：搬运、试验、生产
+
+[完整 TS 规则](script-sdk/examples/season-pages.ts) 用五份随身材料换一次试验和两次调用。
+`ctx.world.pages` 与本人 `state.pages` 同源。`shelves` 只列队员到场、二层西平台
+有 `Archive` 的研读室或核心。`shelfId` 即房间地址。到场后连续提交 `scanShelf`
+意图会先走西梯，到平台才扫描；`identifyShelf` 花三份随身材料揭示 `candidate.recipe`。
+二者都在 `intents` 内，类型为 `RuleDecisionResult<ActionIntentDraft | ShelfIntentDraft>`。
+
+把 `invokePage: { actorId, shelfId, key: candidate.key }` 放在 `intents` 同级，占该队员
+这一拍的行动。`water-1` 是沿用训练数据的生产试配方，调用花随身材料一份和算力一份，
+按当前效力补给 +2 或 +1，供前线恢复用。材料、算力或仓容不足时整次调用原样退回。
+行动前的战斗可使携带者倒地、失去物资。实验与调用都不计入交付积分。
+
+时钟从本场第零拍起算，每 120 拍一版，前 60 拍产出较多，到 `expiresAtTick`
+换页；同场同室同版共享原文和时钟，鉴定进度跟队。复制、换稿和重启不会刷新效力。
+`pages.receipts` 保留最近一次操作拍的实际收支；在个人时间线 `pageReceipts` 可复盘
+当拍原文、消耗、产出和失败原因。`submittedKey` 保留提交时的精确文本，`key` 和
+`recipe` 则是该拍本队已知内容。到期后仍能复盘实验，但需重新扫描才可继续生产。
+以上数值用于 v0.8 平衡实验。
+
 `memoryPatch` 可省略。先按 `remove: ['key']` 删除，再用 `set: {key: value}`
 覆盖顶层键；合并后的 JSON 最多 65,536 字节。再次发布相同源码哈希保留记忆，换版本或
 切回预制策略会清空。执行超时、越权或补丁无效时，本队该拍不执行动作，也不写入记忆。

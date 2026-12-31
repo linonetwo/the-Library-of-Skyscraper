@@ -165,10 +165,47 @@ fn old_recipe_keeps_the_original_empty_landings() {
     let room = game.teams["p1"].player.home;
     let mut data = serde_json::to_value(&game).unwrap();
     data["layout"].as_object_mut().unwrap().remove("screens");
+    data["layout"]
+        .as_object_mut()
+        .unwrap()
+        .remove("reading_desk");
     let old: World = serde_json::from_value(data.clone()).unwrap();
     assert!(old.hall_plan(room).screens.is_empty());
     data.as_object_mut().unwrap().remove("layout");
     let earlier: World = serde_json::from_value(data).unwrap();
     assert_eq!(earlier.hall(room, "p1"), old.hall(room, "p1"));
     assert_eq!(game.hall_plan(room).screens.len(), 2);
+}
+
+#[test]
+fn all_spawn_rings_get_a_real_archive_without_redecorating_old_games() {
+    let mut workshops = 0;
+    let calendar = Schedule::new("short", 256).unwrap();
+    for opens in [0, 1798724640, 1798725600] {
+        let world = World::new(calendar.current(opens), opens);
+        let mut data = serde_json::to_value(&world).unwrap();
+        data["layout"]
+            .as_object_mut()
+            .unwrap()
+            .remove("reading_desk");
+        let old: World = serde_json::from_value(data).unwrap();
+        for i in 0..256 {
+            let home = Hex::spawn(i);
+            let room = Hex(home.0, home.1 + 1);
+            let plan = world.hall_plan(room);
+            assert!(world.archive_at(room).is_some());
+            assert_eq!(plan.screens.len(), 2);
+            if plan.floors[1]["kind"] == "energy" {
+                workshops += 1;
+                assert!(old.archive_at(room).is_none());
+                let east = plan
+                    .furniture
+                    .iter()
+                    .find(|f| f["cover"] == "hall:east")
+                    .unwrap();
+                assert_eq!(east["kind"], "SteamWall");
+            }
+        }
+    }
+    assert!(workshops > 0);
 }

@@ -2,6 +2,7 @@ use super::{
     economy::Tech,
     hall::walk::Landing,
     hex::Hex,
+    pages::Operation,
     rules::Outcome,
     schedule::Phase,
     sight::{Index, Kind},
@@ -27,6 +28,7 @@ pub enum Order {
     Repair,
     LoadForStudy(Hex, Tech),
     Study(Hex, Tech),
+    Page(Hex, Operation),
 }
 
 pub(super) fn selected<'a>(actor: &Actor, intents: &'a [ScriptIntent]) -> Option<&'a ScriptIntent> {
@@ -61,6 +63,14 @@ fn script_order(
             .map(Order::Move)
             .unwrap_or_default(),
         ScriptAction::Gather => Order::Gather,
+        ScriptAction::ScanShelf { shelf_id } => Order::Page(
+            Hex::try_from(shelf_id.clone()).unwrap(),
+            Operation::ScanShelf,
+        ),
+        ScriptAction::IdentifyShelf { shelf_id } => Order::Page(
+            Hex::try_from(shelf_id.clone()).unwrap(),
+            Operation::IdentifyShelf,
+        ),
         ScriptAction::Deliver => Order::Deliver,
         ScriptAction::Attack {
             target_id: Some(id),
@@ -182,15 +192,29 @@ impl World {
                     continue;
                 }
                 let action = match &script {
-                    Some((result, area)) => match result.study.as_ref() {
-                        Some(study) if study.actor_id == *id => {
+                    Some((result, area)) => match (&result.study, &result.invoke) {
+                        (Some(study), _) if study.actor_id == *id => {
                             Order::Study(study.room_id, study.tech)
                         }
+                        (_, Some(call)) if call.actor_id == *id => Order::Page(
+                            call.shelf_id,
+                            Operation::InvokePage {
+                                key: call.key.clone(),
+                            },
+                        ),
                         _ => script_order(actor, &result.intents, area),
                     },
                     None => self.preset(actor, &index),
                 };
                 let action = match action {
+                    Order::Page(room, _)
+                        if room == actor.room_id
+                            && !actor.at_archive()
+                            && self.local_archive(room).is_some() =>
+                    {
+                        Order::Climb(Landing::West)
+                    }
+                    Order::Page(..) => action,
                     Order::Climb(_) | Order::Wait | Order::Attack(_) | Order::Cast(_) => action,
                     _ if actor.hall_step.is_some() => Order::Climb(Landing::Ground),
                     _ => action,

@@ -1,6 +1,7 @@
 use super::super::{
     economy::Study,
     hex::Hex,
+    pages::Invocation,
     sight::{Kind, Sight},
 };
 use super::{Job, Outcome};
@@ -78,6 +79,21 @@ impl Job<'_> {
             return Err("invalid study actor, intent budget or visible shelf".into());
         }
 
+        let invoke: Option<Invocation> = decision
+            .remove("invokePage")
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(|e| format!("invokePage: {e}"))?;
+        if let Some(call) = &invoke
+            && (intents.len() + usize::from(study.is_some()) >= self.max_intents()
+                || !self.team.actors.contains(&call.actor_id)
+                || study.as_ref().is_some_and(|s| s.actor_id == call.actor_id)
+                || intents.iter().any(|i| i.actor_id == call.actor_id)
+                || !sight.rooms.iter().any(|r| r.id == call.shelf_id)
+                || call.key.len() > 128)
+        {
+            return Err("invalid page operation or duplicate assignment".into());
+        }
         let memory = match decision.remove("memoryPatch") {
             None => None,
             Some(patch @ Value::Object(_)) => {
@@ -100,6 +116,7 @@ impl Job<'_> {
             intents,
             chants,
             study,
+            invoke,
             memory,
             tasks,
             error: None,
@@ -118,6 +135,9 @@ fn supported(action: &ScriptAction, sight: &Sight<'_>, owner: &str) -> bool {
             super::super::hall::walk::Landing::from_edge(edge_id).is_some()
         }
         ScriptAction::Gather | ScriptAction::Deliver => true,
+        ScriptAction::ScanShelf { shelf_id } | ScriptAction::IdentifyShelf { shelf_id } => {
+            visible(shelf_id)
+        }
         ScriptAction::Move { room_id } | ScriptAction::Claim { room_id } => visible(room_id),
         ScriptAction::Build { room_id, kind } => kind == "tower" && visible(room_id),
         ScriptAction::Repair { building_id } => visible(building_id),

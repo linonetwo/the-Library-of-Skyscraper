@@ -122,7 +122,7 @@ fn all_lanes_have_continuous_support_both_ways() {
         for pair in path.steps.windows(2) {
             for (a, b) in [(pair[0], pair[1]), (pair[1], pair[0])] {
                 assert_eq!(atrium::trace(a, b, Walk), Ok(()), "{a:?} to {b:?}");
-                for screen in super::cover::landings(&mut vec![], "reading") {
+                for screen in super::cover::landings(&mut vec![], "reading", true) {
                     assert!(!screen.blocks(a, b), "screen clips route {a:?} to {b:?}");
                 }
             }
@@ -132,7 +132,7 @@ fn all_lanes_have_continuous_support_both_ways() {
 
 #[test]
 fn both_approaches_hide_all_three_lanes_until_the_corner() {
-    let screens = super::cover::landings(&mut vec![], "energy");
+    let screens = super::cover::landings(&mut vec![], "energy", false);
     for path in ROUTES.iter() {
         let eye = |i: usize| {
             let mut p = path.steps[i];
@@ -212,6 +212,10 @@ impl Actor {
             p.y = at(y, p.y);
         }
         p
+    }
+
+    pub fn at_archive(&self) -> bool {
+        self.hall_step == Some(self.route().west)
     }
 
     pub fn walk_to(&mut self, goal: Landing) -> &'static str {

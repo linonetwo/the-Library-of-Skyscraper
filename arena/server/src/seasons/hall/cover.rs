@@ -12,7 +12,7 @@ const HALF_WIDTH: i64 = 550;
 const HALF_DEPTH: i64 = 900;
 const HEIGHT: i64 = 2_500;
 
-pub(super) fn landings(furniture: &mut Vec<Value>, room: &str) -> Vec<Screen> {
+pub(super) fn landings(furniture: &mut Vec<Value>, room: &str, reading_desk: bool) -> Vec<Screen> {
     let kind = if room == "energy" {
         "SteamWall"
     } else {
@@ -29,6 +29,11 @@ pub(super) fn landings(furniture: &mut Vec<Value>, room: &str) -> Vec<Screen> {
         },
     ];
     for (s, stop) in screens.iter().zip(["hall:west", "hall:east"]) {
+        let kind = if stop == "hall:west" && reading_desk {
+            "Archive"
+        } else {
+            kind
+        };
         furniture.push(json!({
             "kind":kind,"x":s.x,"y":s.y,"z":atrium::STOREY,"lit":false,
             "cover":stop,"size":[2*HALF_WIDTH,2*HALF_DEPTH,HEIGHT]
