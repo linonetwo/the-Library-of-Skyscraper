@@ -2,13 +2,14 @@ use super::{
     hub::{Hub, now},
     ops::Admission,
     schedule::Phase,
+    timeline::Page,
     turn::Change,
     world::{Plan, World},
 };
 use crate::store::{Error, error};
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
     routing::{get, post},
 };
@@ -28,6 +29,7 @@ pub fn router(hub: Hub) -> Router<crate::store::Store> {
         .route("/metrics/seasons", get(metrics))
         .route("/api/seasons/{id}/join", post(join))
         .route("/api/seasons/{id}/state", get(state))
+        .route("/api/seasons/{id}/timeline", get(timeline))
         .route("/api/seasons/{id}/plan", post(strategy))
         .route("/api/seasons/{id}/scripts", get(project).post(publish))
         .with_state(hub)
@@ -80,6 +82,19 @@ async fn state(State(hub): State<Hub>, Path(id): Path<String>, headers: HeaderMa
     let table = hub.table(&id).await?;
     let game = table.game.read().await;
     Ok(Json(game.world.state(owner(&game.world, &headers)?)))
+}
+
+async fn timeline(
+    State(hub): State<Hub>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Query(page): Query<Page>,
+) -> Reply {
+    let table = hub.table(&id).await?;
+    let game = table.game.read().await;
+    Ok(Json(
+        game.world.timeline(owner(&game.world, &headers)?, page),
+    ))
 }
 
 async fn project(State(hub): State<Hub>, Path(id): Path<String>, headers: HeaderMap) -> Reply {

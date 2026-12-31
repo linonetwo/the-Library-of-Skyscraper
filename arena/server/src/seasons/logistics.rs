@@ -8,7 +8,8 @@ use super::{
 use std::collections::{BTreeMap, BTreeSet};
 
 impl World {
-    pub fn act(&mut self, orders: BTreeMap<String, Order>) {
+    pub fn act(&mut self, orders: BTreeMap<String, Order>) -> BTreeMap<String, &'static str> {
+        let mut blocked = BTreeMap::new();
         let mut presence = BTreeMap::<Hex, BTreeSet<&str>>::new();
         for a in self.actors.values().filter(|a| a.hp > 0) {
             presence.entry(a.room_id).or_default().insert(&a.owner);
@@ -21,7 +22,7 @@ impl World {
         // Rotate first access to the last unit of a shared stockpile.
         let mut queue: Vec<_> = orders.into_iter().collect();
         if queue.is_empty() {
-            return;
+            return blocked;
         }
         let start = self.tick as usize % queue.len();
         queue.rotate_left(start);
@@ -32,9 +33,15 @@ impl World {
             }
             let pos = a.room_id;
             if let Order::Study(room, tech) = order {
-                self.study(&id, room, tech, contested.contains(&pos));
+                if let Some(reason) = self.study(&id, room, tech, contested.contains(&pos)) {
+                    blocked.insert(id, reason);
+                }
                 continue;
             }
+            let mut block = |reason| {
+                blocked.insert(id.clone(), reason);
+                "blocked"
+            };
             let can_claim = self.can_claim(pos) && !contested.contains(&pos);
             let stock = self.room(pos).resources;
             let a = self.actors.get_mut(&id).unwrap();
@@ -108,7 +115,7 @@ impl World {
                         .get_mut(&pos)
                         .filter(|s| s.owner.as_ref() == Some(&a.owner))
                     else {
-                        a.state = "blocked".into();
+                        a.state = block("notControlled").into();
                         continue;
                     };
                     match order {
@@ -130,14 +137,25 @@ impl World {
                             site.tower = (site.tower + repair).min(100);
                             "repairing"
                         }
-                        _ => "blocked",
+                        Order::Build if site.tower != 0 => block("towerExists"),
+                        Order::Repair if !(1..100).contains(&site.tower) => block("noDamagedTower"),
+                        _ => block("materials"),
                     }
                 }
                 Order::Wait | Order::Move(_) => "idle",
-                _ => "blocked",
+                Order::Claim if contested.contains(&pos) => block("contested"),
+                Order::Claim => block("claimLocked"),
+                Order::Deliver => block(if at_home { "emptyCargo" } else { "notAtHome" }),
+                Order::Gather | Order::LoadForStudy(..) => block(if stock == 0 {
+                    "noResources"
+                } else {
+                    "cargoFull"
+                }),
+                Order::Study(..) => unreachable!(),
             }
             .into();
         }
+        blocked
     }
 
     pub fn accrue(&mut self) {
