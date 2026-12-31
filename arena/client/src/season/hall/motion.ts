@@ -1,5 +1,6 @@
 import { clamp, project, type Actor, type HallView } from "./model.ts";
 import { impacts, type Impact } from "./combat.ts";
+import { selectCasts, type Cast } from "./ink/cues.ts";
 
 // Pure presentation history: never advance beyond a received pair of samples.
 export type Pose = Actor & {
@@ -7,6 +8,7 @@ export type Pose = Actor & {
   stride?: number;
 };
 export type Motion = {
+  casts: Cast[];
   hits: Impact[];
   view: HallView;
   start: number;
@@ -29,12 +31,11 @@ export function advance(
 ): Motion {
   if (previous?.view === view) return previous;
   const gap = previous ? view.tick - previous.view.tick : 0;
-  const consecutive =
+  const sameHall =
     previous &&
-    gap > 0 &&
-    gap <= 2 &&
     previous.view.roomId === view.roomId &&
     previous.view.layoutId === view.layoutId;
+  const consecutive = sameHall && gap > 0 && gap <= 2;
   const before = new Map(
     (consecutive ? previous.tracks : []).map((t) => [t.to.id, t]),
   );
@@ -68,10 +69,14 @@ export function advance(
       path: (last?.path ?? 0) + distance,
     };
   });
+  const casts = selectCasts(view, previous?.view, previous?.casts);
   return {
     view,
-    hits: impacts(previous?.view, view, now, player),
-    start: now,
+    casts,
+    hits: impacts(previous?.view, view, now, player, casts),
+    // Revalidate visibility on a refreshed snapshot but don't restart a
+    // phase when the same server tick is delivered twice.
+    start: sameHall && gap === 0 ? previous.start : now,
     duration: tracks.some((t) => t.distance) ? Math.min(tickMs, 1250) : 0,
     tracks,
   };

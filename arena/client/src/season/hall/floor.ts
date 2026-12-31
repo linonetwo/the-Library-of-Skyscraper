@@ -1,5 +1,6 @@
 import { glow, line, path, plane, rect, type Art, type Brush } from "./art";
 import { holes, type HallView } from "./model";
+import { seals, type Ink } from "./ink/marks";
 
 const brass = "#cd9d56";
 
@@ -63,8 +64,15 @@ function compass(c: Brush, art: Art) {
   ring(800, brass, 14);
 }
 
-export function floor(c: Brush, art: Art, v: HallView, level: number) {
+export function floor(
+  c: Brush,
+  art: Art,
+  v: HallView,
+  level: number,
+  ink?: Ink,
+) {
   const { width, depth, storey, well, bridge, vent } = v;
+  const camera = ink && c.getTransform();
   c.save();
   plane(c, level * storey);
   c.beginPath();
@@ -160,6 +168,10 @@ export function floor(c: Brush, art: Art, v: HallView, level: number) {
   for (const f of v.furniture) {
     if (f.z === level * storey && f.lit)
       glow(c, f.x, f.y, 4100, 4100, "#ffbe56b0");
+  }
+  if (ink && camera) {
+    c.setTransform(camera);
+    seals(c, v, ink, level);
   }
   c.restore();
 
