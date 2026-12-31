@@ -1,6 +1,7 @@
 import { Crosshair, Maximize, Minus, Plus } from "lucide-react";
 import { kinds, type Room, type State } from "./api";
 import { position, useCamera } from "./camera";
+import { HallEntry } from "./hall/HallEntry";
 import "./rooms.css";
 
 const halls = [
@@ -158,6 +159,14 @@ export function Board({
           })}
         </div>
       </div>
+      {selected && rooms.some((r) => r.id === selected.id) && (
+        <HallEntry
+          key={`${state.season.id}:${player.id}:${selected.id}`}
+          room={selected}
+          season={state.season}
+          player={player.id}
+        />
+      )}
       <div className="sc-tools">
         <button title="缩小" aria-label="缩小" onClick={() => adjust(0.8)}>
           <Minus />
