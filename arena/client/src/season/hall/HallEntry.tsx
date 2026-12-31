@@ -127,7 +127,12 @@ function RoomDialog({
         </div>
       ) : view ? (
         <Suspense fallback={<div className="sh-message">正在展开书厅…</div>}>
-          <Hall key={view.layoutId} view={view} player={player} />
+          <Hall
+            key={view.layoutId}
+            view={view}
+            player={player}
+            tickMs={season.tickSeconds * 1000}
+          />
         </Suspense>
       ) : (
         <div className="sh-message">正在查阅书厅…</div>

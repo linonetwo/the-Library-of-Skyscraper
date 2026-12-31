@@ -13,6 +13,27 @@ tick 查阅整份 `atrium-v1`；地图不可见或厅内返回 404 时退出。�
 订单或生成请求。`model` 使用毫米，`art` 采用 128×64 地砖及 #309
 `rooms.css` 的 `--figure` / `--cape`，无需再次打包人物。
 
+## 跨层跟随
+
+使用支持 `climb` 的战区服务端，在「规则」发布以下 `main.ts`，然后点小队中
+任一成员所在房间，选择「进入书厅」。目的地可换成 `hall:bridge` 或
+`hall:ground`。这是测试席位的真实指令，画布本身不会发布脚本。
+
+```ts
+import type { RuleContext, RuleDecisionResult } from "@skyscraper/arena-script-sdk";
+export function decide(ctx: RuleContext): RuleDecisionResult {
+  return { intents: ctx.squad.actors.map(actor => ({
+    type: "climb", actorId: actor.id, edgeId: "hall:upper", priority: 50,
+  })) };
+}
+```
+
+`motion.ts` 只在已经收到的相邻位置间插值，最多滞后一拍，不外推。
+允许漏一拍的同轴直段及同坡度梯段；换房、换人、非直角点之间的跳变和更长
+的缺口直接对齐新快照。`surface` 区分楼梯和桥。`sprites.ts` 复用静态全身
+图分腿形变，不是新的八向行走图集。在 `arena/client` 下可单跑
+`node --test src/season/hall/motion.test.mjs`。
+
 ## 验收
 
 - 选有我方队员的房间。点击人物跟随，底栏切换队员，位置、状态和生命跟随

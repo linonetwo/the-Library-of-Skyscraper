@@ -16,9 +16,11 @@ const names: Record<string, string> = {
 export default function Hall({
   view,
   player,
+  tickMs,
 }: {
   view: HallView;
   player: string;
+  tickMs: number;
 }) {
   const [assets, setAssets] = useState<Art>();
   const [failed, setFailed] = useState(false);
@@ -31,7 +33,7 @@ export default function Hall({
     changeFloor,
     adjust,
     fitAll,
-  } = useLens(view, player, assets);
+  } = useLens(view, player, tickMs, assets);
   useEffect(() => {
     art ??= loadArt(canvas.current!);
     art.then(setAssets, () => {
@@ -76,8 +78,12 @@ export default function Hall({
                   following.role}
               </b>
               <small>
-                {activity[following.state] ?? following.state} · 生命{" "}
-                {following.hp}
+                {following.surface === "stair"
+                  ? "楼梯"
+                  : following.surface === "bridge"
+                    ? "桥上"
+                    : (activity[following.state] ?? following.state)}{" "}
+                · 生命 {following.hp}
               </small>
             </span>
           ) : next ? (
