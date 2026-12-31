@@ -92,6 +92,13 @@ struct Member {
     after: Snapshot,
 }
 
+impl Frame {
+    pub(super) fn tracks_flight(&self) -> bool {
+        !self.bolt_events.is_empty() || self.actors.iter().any(|m|
+            matches!(&m.intent,Some(Intent::Cast{target_id}) if target_id.starts_with("pve:")))
+    }
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(
     tag = "type",

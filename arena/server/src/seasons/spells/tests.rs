@@ -15,6 +15,7 @@ const ROOM: Hex = Hex(2, -1);
 const GUARD: &str = "p1-guard";
 const FOE: &str = "p2-scout";
 mod folding;
+mod flight;
 mod net;
 mod timing;
 mod worker;

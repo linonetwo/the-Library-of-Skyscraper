@@ -28,6 +28,9 @@ pub(super) struct Timeline {
 fn checkpoint<S: Serializer>(frames: &VecDeque<Frame>, serializer: S) -> Result<S::Ok, S::Error> {
     let keep = if frames.back().is_some_and(|f| f.settled) {
         RECENT
+    } else if frames.iter().rev().take(5).any(Frame::tracks_flight) {
+        // Two wind-up ticks and two segments, including the initial order.
+        5
     } else {
         1
     };

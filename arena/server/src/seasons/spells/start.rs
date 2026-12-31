@@ -66,10 +66,19 @@ impl World {
                 if self.bolts.is_none() || ink.blink.is_none() {
                     return Err("bookRequired");
                 }
-                (ink.bolt_ready, bolt::COST, blink::DELAY, blink::RECOVERY + 1)
+                (
+                    ink.bolt_ready,
+                    bolt::COST,
+                    blink::DELAY,
+                    blink::RECOVERY + 1,
+                )
             }
         };
-        let flight = if skill_id == SkillId::FolioBolt { bolt::STEPS } else { 0 };
+        let flight = if skill_id == SkillId::FolioBolt {
+            bolt::STEPS
+        } else {
+            0
+        };
         if tick + delay + flight > self.season.tick_at(self.season.ends_at) {
             return Err("seasonEnding");
         }
