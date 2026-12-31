@@ -1,5 +1,7 @@
 #![cfg(unix)]
 mod common;
+#[path = "season_identity/settlement.rs"]
+mod settlement;
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as B64};
 use common::Server;
@@ -71,20 +73,40 @@ fn current(server: &Server) -> String {
 }
 
 fn signed_join(server: &Server, season: &str, signing: u8, account: &str) -> (u16, Value) {
-    let path = format!("/api/seasons/{season}/join");
+    signed(
+        server,
+        signing,
+        account,
+        "POST",
+        &format!("/api/seasons/{season}/join"),
+        Value::Null,
+    )
+}
+
+fn signed(
+    server: &Server,
+    signing: u8,
+    account: &str,
+    method: &str,
+    path: &str,
+    body: Value,
+) -> (u16, Value) {
+    let operation = path.rsplit('/').next().unwrap();
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_secs()
         .to_string();
     let mut mac = Hmac::<Sha256>::new_from_slice(&[signing; 32]).unwrap();
-    mac.update(format!("arena-season-join-v1\nPOST\n{path}\n{timestamp}\n{account}").as_bytes());
+    mac.update(
+        format!("arena-season-{operation}-v1\n{method}\n{path}\n{timestamp}\n{account}").as_bytes(),
+    );
     let signature = B64.encode(mac.finalize().into_bytes());
     server.request_with_headers(
-        "POST",
-        &path,
+        method,
+        path,
         "",
-        Value::Null,
+        body,
         &[
             ("X-Arena-Account", account),
             ("X-Arena-Timestamp", &timestamp),

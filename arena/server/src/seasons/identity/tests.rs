@@ -55,6 +55,33 @@ fn edge_matches_node_and_rejects_spoofed_stale_or_ambiguous_assertions() {
 }
 
 #[test]
+fn settlement_methods_and_join_require_separate_proofs_for_the_same_seat() {
+    let edge = Identity::Edge {
+        edge: [1; 32],
+        seat: [2; 32],
+    };
+    let seat = edge.issue(SEASON, &headers(), 150).unwrap();
+    // Independent Node createHmac fixtures; no real subjects or service keys.
+    for (claim, signature) in [
+        (false, "mYxHRBcJuNRbqaARbK7Ohq10NywffWeh_C902sLj4EM"),
+        (true, "sJ4r8MI7cur2Z38Jk-H4KNmsZpNlubKDC4e8-YYYVcw"),
+    ] {
+        let mut h = headers();
+        assert!(edge.settlement_seat(SEASON, &h, 150, claim).is_err());
+        h.insert(SIGNATURE, HeaderValue::from_static(signature));
+        assert_eq!(edge.settlement_seat(SEASON, &h, 150, claim).unwrap(), seat);
+        assert!(edge.issue(SEASON, &h, 150).is_err());
+        assert!(edge.settlement_seat(SEASON, &h, 150, !claim).is_err());
+        assert!(edge.settlement_seat("test-0", &h, 150, claim).is_err());
+        assert!(
+            Identity::Anonymous
+                .settlement_seat(SEASON, &h, 150, claim)
+                .is_err()
+        );
+    }
+}
+
+#[test]
 fn anonymous_remains_random_and_bound_storage_cannot_silently_change_identity() {
     let root = env::temp_dir().join(format!("arena-identity-{}", Uuid::new_v4()));
     fs::create_dir(&root).unwrap();

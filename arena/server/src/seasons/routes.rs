@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use skyscraper_arena_server::{PublishedScript, SourceProject};
 
+mod settlement;
 mod versions;
 
 type Reply = Result<Json<Value>, Error>;
@@ -35,6 +36,10 @@ pub fn router(hub: Hub) -> Router<crate::store::Store> {
         .route("/api/seasons/{id}/join", post(join))
         .route("/api/seasons/{id}/state", get(state))
         .route("/api/seasons/{id}/report", get(report))
+        .route(
+            "/api/seasons/{id}/settlement",
+            get(settlement::receipt).post(settlement::receipt),
+        )
         .route("/api/seasons/{id}/rooms/{room}/hall", get(hall))
         .route("/api/seasons/{id}/timeline", get(timeline))
         .route("/api/seasons/{id}/plan", post(strategy))
