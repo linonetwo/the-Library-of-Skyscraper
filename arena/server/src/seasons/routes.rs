@@ -164,11 +164,12 @@ async fn mutate(
     reply: impl FnOnce(&World, &str) -> Value + Send + 'static,
 ) -> Reply {
     let table = hub.table(&id).await?;
-    let writer = table.writer.lock_owned().await;
+    let writer = table.writer.clone().lock_owned().await;
+    let time = now();
+    hub.before_edit(&table, time).await.map_err(save_error)?;
     let mut game = table.game.write_owned().await;
     tokio::task::spawn_blocking(move || {
         let _writer = writer;
-        let time = now();
         if time >= game.world.season.ends_at || game.world.phase() == Phase::Settled {
             return Err(error(StatusCode::CONFLICT, "本场已结算"));
         }
@@ -192,7 +193,14 @@ async fn mutate(
             game.world.tick = game.world.season.tick_at(time);
             hub.disk.save(&game).map_err(save_error)?;
         }
-        let player = hub.disk.edit(&mut game, update).map_err(save_error)?;
+        let player = hub.disk.edit(&mut game, update).map_err(|e| {
+            table
+                .ops
+                .lock()
+                .unwrap()
+                .saved(std::time::Duration::ZERO, false);
+            save_error(e)
+        })?;
         Ok(Json(reply(&game.world, &player)))
     })
     .await
