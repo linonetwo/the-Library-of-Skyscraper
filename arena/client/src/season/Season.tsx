@@ -18,7 +18,6 @@ import {
   coordinates,
   endpoint,
   expire,
-  joinRestriction,
   kinds,
   phases,
   presets,
@@ -26,6 +25,7 @@ import {
   request,
   RequestError,
   saved,
+  seasonDate as date,
   seats,
   techNames,
   type Directory,
@@ -37,18 +37,13 @@ import {
 } from "./api";
 import { Board } from "./Map";
 import { Editor } from "./Editor";
+import { CopyInvite } from "./Invite";
+import { JoinList } from "./JoinList";
 import { ArchiveList, ArchiveReport } from "./reports/Archive";
 import { BattleReport } from "./reports/BattleReport";
 import { Research } from "./Research";
 import "./season.css";
 
-const date = (seconds: number) =>
-  new Date(seconds * 1000).toLocaleString("zh-CN", {
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 type Panel = "plan" | "rank" | "events" | "code" | "research" | null;
 function Battle({
   seat,
@@ -304,6 +299,7 @@ function Battle({
           {panel === "rank" && (
             <>
               <strong>{seats(season)}</strong>
+              {!settled && <CopyInvite id={seat.seasonId} />}
               {admission && <p>{admission}</p>}
             </>
           )}
@@ -320,6 +316,7 @@ function Battle({
           {panel === "code" && (
             <Editor
               seat={seat}
+              actors={squad}
               script={script}
               disabled={busy}
               settled={settled}
@@ -402,7 +399,10 @@ function Battle({
   );
 }
 export default function Season() {
-  const [seat, setSeat] = useState(() => saved());
+  const [invite, setInvite] = useState(() =>
+    new URLSearchParams(location.search).get("seasonId"),
+  );
+  const [seat, setSeat] = useState(() => (invite === null ? saved() : null));
   const [archive, setArchive] = useState<Seat | null>(null);
   const [error, setError] = useState("");
   const [list, setList] = useState<Directory>();
@@ -425,6 +425,12 @@ export default function Season() {
       clearInterval(timer);
     };
   }, [seat, archive]);
+  function clearInvite() {
+    if (invite === null) return;
+    history.replaceState(null, "", "/?view=season");
+    setInvite(null);
+    setError("");
+  }
   async function join(id: string, resume: Seat | null) {
     setJoining(true);
     setError("");
@@ -432,6 +438,7 @@ export default function Season() {
       const next =
         resume ?? saved(id) ?? (await request<Seat>(endpoint(id) + "/join"));
       remember(next);
+      clearInvite();
       setSeat(next);
     } catch (e) {
       setError((e as Error).message);
@@ -466,34 +473,31 @@ export default function Season() {
           <BookOpen size={44} />
           <small>通天书苑：竞技场</small>
           <h1>持续多人赛季</h1>
-          <p>离线后小队仍按规则行动。席位保存在此浏览器。</p>
-          {list && !joining && <ArchiveList list={list} open={setArchive} />}
-          {list?.seasons.map((s) => {
-            const resume = saved(s.id);
-            const restriction = joinRestriction(s, list.now);
-            return (
-              <button
-                key={s.id}
-                disabled={joining || (!resume && !!restriction)}
-                onClick={() => join(s.id, resume)}
-              >
-                <span>
-                  <strong>
-                    {date(s.opensAt)} · {phases[s.phase]}
-                  </strong>
-                  <br />
-                  {s.players}/{s.capacity} 席　{date(s.endsAt)} 结算
-                  {s.bots != null && <br />}
-                  {seats(s)}
-                  {s.reason && <small>{s.reason}</small>}
-                </span>
-                <b>{resume ? "继续" : (restriction ?? "加入战区")}</b>
-              </button>
-            );
-          })}
+          <p>
+            {invite === null
+              ? "离线后小队仍按规则行动。席位保存在此浏览器。"
+              : "受邀战区 · 请确认场次后手动加入。"}
+          </p>
+          {invite === null && list && !joining && (
+            <ArchiveList list={list} open={setArchive} />
+          )}
+          {list && (
+            <JoinList
+              list={list}
+              joining={joining}
+              join={join}
+              invite={invite}
+              archive={setArchive}
+            />
+          )}
           {!list && !error && "正在查找战区…"}
-          {list && !list.seasons.length && "暂无开放战区"}
-          {list?.nextOpen && <p>下场开放 · {date(list.nextOpen)}</p>}
+          {invite !== null ? (
+            <button disabled={joining} onClick={clearInvite}>
+              查看全部战区
+            </button>
+          ) : (
+            list?.nextOpen && <p>下场开放 · {date(list.nextOpen)}</p>
+          )}
           {error && (
             <p role="alert">
               {error} <button onClick={() => location.reload()}>刷新</button>

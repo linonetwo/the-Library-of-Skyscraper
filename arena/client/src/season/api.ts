@@ -191,6 +191,13 @@ export async function request<T>(
   return result;
 }
 export const endpoint = (id: string) => "/" + encodeURIComponent(id);
+export const seasonDate = (seconds: number) =>
+  new Date(seconds * 1000).toLocaleString("zh-CN", {
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 const seatPrefix = "arena.season.seat:";
 const key = (id: string) => seatPrefix + id;
 const active = "arena.season.active";
