@@ -7,7 +7,8 @@ import { isDeepStrictEqual as equal, parseArgs } from 'node:util';
 import { launch } from './season-child.mjs';
 import { check, metrics } from './season-http.mjs';
 import { projects, strategies } from './season-cycle-rules.mjs';
-import { auditState, cyclePassed, scriptMonitor, summarize } from './season-cycle-audit.mjs';
+import { auditCard, auditState, cyclePassed, scriptMonitor, summarize } from './season-cycle-audit.mjs';
+import { cycleClock, nextOpening } from './season-cycle-clock.mjs';
 
 const cancel = new AbortController();
 for (const event of ['SIGINT', 'SIGTERM']) process.on(event, () => cancel.abort());
@@ -15,6 +16,8 @@ const nonempty = s => typeof s === 'string' && s.length > 0;
 const expectedError = x => check(nonempty(x.error), 'errorShape');
 
 async function cycle(binary, count, report) {
+  const { profile, clock } = report;
+  const tickMs = clock.tickSeconds * 1000;
   const dir = await mkdtemp(join(tmpdir(), 'arena-cycle-'));
   const stats = metrics();
   const monitor = scriptMonitor(report);
@@ -39,18 +42,18 @@ async function cycle(binary, count, report) {
   }
 
   try {
-    // Test seasons are aligned with Unix time, not the authority process lifetime.
-    const opens = (Math.floor(Date.now() / 120000) + 1) * 120;
+    const opens = nextOpening(clock, Date.now());
     stage('waitingForOpen');
     report.opensAt = opens;
+    console.log('profile', profile, 'opens', new Date(opens * 1000).toISOString());
     await wait(opens * 1000 - Date.now() + 10);
     stage('opening');
-    server = await launch(binary, dir, signal);
+    server = await launch(binary, dir, signal, profile);
     const discover = start => send('list', 'GET', '', ({ seasons, nextOpen, now }) => {
       const s = seasons.find(x => x.opensAt === start);
-      check(s && nonempty(s.id) && s.endsAt === start + 600 && s.tickSeconds === 1 &&
-        s.capacity === 256 && s.phase === 'opening' && now >= start &&
-        nextOpen === start + 120 && s.players === 0, 'schedule');
+      check(s && s.id === `${profile}-${start}` && s.endsAt === start + clock.durationSeconds &&
+        s.tickSeconds === clock.tickSeconds && s.capacity === 256 && s.phase === 'opening' &&
+        now >= start && nextOpen === start + clock.intervalSeconds && s.players === 0, 'schedule');
       return s;
     });
     const season = await discover(opens);
@@ -95,7 +98,7 @@ async function cycle(binary, count, report) {
     const online = seats.filter(p => !away.includes(p));
     let offline = false, logAt = 0, last = -1;
     stage('poll');
-    while (low() < 600 && Date.now() < (season.endsAt + 60) * 1000) {
+    while (low() < clock.ticks && Date.now() < (season.endsAt + 60) * 1000) {
       const start = Date.now();
       const current = offline ? online : seats;
       const success = await poll(current, 'state');
@@ -107,20 +110,20 @@ async function cycle(binary, count, report) {
       }
       if (tick === last) report.repeatRounds++;
       last = tick;
-      if (tick >= 90 && !report.disconnect) {
+      if (tick >= clock.disconnectAt && !report.disconnect) {
         report.disconnect = { count: away.length, from: tick };
         offline = true;
       }
-      if (tick >= 115 && offline) {
+      if (tick >= clock.reconnectAt && offline) {
         offline = false;
         const n = await poll(away, 'reconnect');
         report.disconnect.to = Math.min(...away.map(p => p.tick));
         report.disconnect.restored = n;
         if (n !== away.length || report.disconnect.to <= report.disconnect.from) issue('reconnect');
       }
-      if (tick >= 123 && !report.next) {
+      if (tick >= clock.nextAt && !report.next) {
         stage('nextSeason');
-        const next = await discover(opens + 120);
+        const next = await discover(opens + clock.intervalSeconds);
         const path = `/${encodeURIComponent(next.id)}`;
         const visitor = await send('nextJoin', 'POST', `${path}/join`, x => {
           check(x.seasonId === next.id && next.id !== season.id && nonempty(x.playerId) &&
@@ -135,17 +138,17 @@ async function cycle(binary, count, report) {
         await send('crossSeason401', 'GET', `${path}/state`, expectedError, seats[0].token, undefined, 401);
         stage('poll');
       }
-      if (tick >= 300 && !report.restart) {
+      if (tick >= clock.restartAt && !report.restart) {
         stage('restart');
         const before = low();
         const at = Date.now();
         check(await server.stop(), 'graceful');
-        server = await launch(binary, dir, signal);
+        server = await launch(binary, dir, signal, profile);
         const restored = await poll(seats, 'restore');
         const after = low();
         report.restart = { before, restored, after, elapsedMs: Date.now() - at };
         const floor = seats.map(p => p.tick);
-        await wait(2100);
+        await wait(2 * tickMs + 100);
         const resumed = await poll(seats, 'resume');
         report.restart.resumed = resumed;
         report.restart.continued = low();
@@ -153,11 +156,11 @@ async function cycle(binary, count, report) {
           seats.some((p, i) => p.tick <= floor[i])) issue('restart');
         stage('poll');
       }
-      if (low() < 600) await wait(start + 1000 - Date.now());
+      if (low() < clock.ticks) await wait(start + tickMs - Date.now());
     }
 
     stage('settlement');
-    if (low() !== 600) issue('settlementTimeout');
+    if (low() !== clock.ticks) issue('settlementTimeout');
     report.phases = Object.fromEntries(['opening', 'expansion', 'conflict', 'settled']
       .map(phase => [phase, seats.filter(p => p.phases.has(phase)).length]));
     if (Object.values(report.phases).some(n => n !== count)) issue('phaseCoverage');
@@ -169,8 +172,13 @@ async function cycle(binary, count, report) {
     report.results = seats.filter(p => p.final).map(p => ({
       strategy: p.strategy, rank: p.final.result.rank, score: p.final.result.score,
       ...p.report, objective: p.objective, spent: p.spent, materials: p.final.player.materials,
+      receipts: p.receipts,
     })).sort((a, b) => a.rank - b.rank);
-    if (low() === 600) {
+    if (low() === clock.ticks) {
+      stage('reports');
+      report.verifiedReports = await batch(seats, p => send('report', 'GET', `${base}/report`,
+        card => auditCard(card, p), p.token));
+      if (report.verifiedReports !== count) issue('reports');
       stage('readOnly');
       const probe = scripted[0];
       report.rejected = await batch([
@@ -178,7 +186,7 @@ async function cycle(binary, count, report) {
         ['plan', probe.token, { preset: 'expand', target: null }],
         ['scripts', probe.token, projects.haul],
       ], ([op, token, body]) => send(`${op}409`, 'POST', `${base}/${op}`, expectedError, token, body, 409));
-      await wait(1100);
+      await wait(tickMs + 100);
       report.unchanged = await poll(seats, 'frozen');
       if (report.rejected !== 3 || report.unchanged !== count) issue('readOnly');
     }
@@ -195,15 +203,18 @@ async function cycle(binary, count, report) {
 try {
   const { values } = parseArgs({ options: {
     binary: { type: 'string' }, report: { type: 'string' },
+    profile: { type: 'string', default: 'test' },
     players: { type: 'string', default: '72' },
   } });
   const count = Number(values.players);
+  const { profile } = values;
+  const clock = cycleClock(profile);
   check(Number.isInteger(count) && count >= 64 && count <= 128, 'players');
   const binary = resolve(values.binary);
   const sha256 = createHash('sha256').update(await readFile(binary)).digest('hex');
   const file = await open(values.report, 'wx', 0o600);
   try {
-    const report = { sha256, count, started: new Date().toISOString(), issues: {}, repeatRounds: 0 };
+    const report = { sha256, count, profile, clock, started: new Date().toISOString(), issues: {}, repeatRounds: 0 };
     await cycle(binary, count, report);
     report.finished = new Date().toISOString();
     report.ok = cyclePassed(report);
@@ -214,6 +225,6 @@ try {
     await file.close();
   }
 } catch {
-  console.error('Check paths and temporary storage. Usage: --binary PATH --report NEW.json [--players 72]');
+  console.error('Usage: --binary PATH --report NEW.json [--profile test|short] [--players 72]');
   process.exitCode = 2;
 }

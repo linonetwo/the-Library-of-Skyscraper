@@ -1,13 +1,15 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
-export async function launch(binary, directory, signal) {
+export async function launch(binary, directory, signal, profile = 'test') {
+  // Never borrow a live deployment's shard, signing keys or bot settings.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('ARENA_SEASON_')));
   const child = spawn(binary, [], {
     stdio: ['ignore', 'pipe', 'ignore'],
     env: {
-      ...process.env,
+      ...env,
       ARENA_BIND_ADDR: '127.0.0.1', ARENA_PORT: '0', ARENA_DATA_DIR: directory,
-      ARENA_SEASON_PROFILE: 'test', ARENA_SEASON_CAPACITY: '256',
+      ARENA_SEASON_PROFILE: profile, ARENA_SEASON_CAPACITY: '256', ARENA_SEASON_MIN_TEAMS: '0',
     },
   });
   const lifetime = new AbortController();
