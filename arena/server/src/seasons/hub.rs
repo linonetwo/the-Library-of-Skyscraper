@@ -34,6 +34,19 @@ pub struct Table {
     pub checkpoint: Arc<Mutex<u64>>,
 }
 
+impl Table {
+    // Startup seals restored results before registration. During play the
+    // durable tick reaches the final tick only after Disk::save also sealed it.
+    pub(super) fn can_retire(&self, world: &World) -> bool {
+        world.phase() == Phase::Settled
+            && (world.teams.is_empty()
+                || self
+                    .checkpoint
+                    .try_lock()
+                    .is_ok_and(|tick| *tick == world.tick))
+    }
+}
+
 #[derive(Clone)]
 pub struct Hub {
     tables: Arc<RwLock<BTreeMap<String, Table>>>,
@@ -113,7 +126,7 @@ impl Hub {
                 return true;
             };
             time < game.world.season.ends_at + self.schedule.interval
-                || game.world.phase() != Phase::Settled
+                || !table.can_retire(&game.world)
         });
     }
 
@@ -135,6 +148,9 @@ impl Hub {
             loop {
                 tokio::select! { _=shutdown.changed()=>break, _=interval.tick()=>{} }
                 let _writer = table.writer.lock().await;
+                if *shutdown.borrow() {
+                    break;
+                }
                 match tick(&table, &workers, &disk, now()).await {
                     Ok(true) => break,
                     Ok(false) => {}
