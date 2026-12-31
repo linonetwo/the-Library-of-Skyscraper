@@ -11,7 +11,77 @@ npm test
 
 类型检查复用 `arena/client/node_modules/typescript`，严格模式、仅 ES2022 类型、零输出文件。
 测试通过 Node 24 类型擦除直接调用官方示例纯函数。此包交付类型与示例；
-玩家代码加载、独立 deno_core/V8 isolate worker 和权威意图执行由后续运行器接入完成。
+发布时由 `script-toolchain` 编译，独立 V8 worker 执行，服务端校验并结算意图。
+
+## v0.8 实体书架训练
+
+在新的 `first-expedition` 训练局暂停，把 [shelf.ts](examples/shelf.ts) 原样作为
+`main.ts` 发布，再步进 24 拍。采集员会前往书架所在的 `room-1`，抵达后扫描，
+采集 4 份材料，花随身的 3 份实验，留下 1 份。仓库库存不承担这笔开销。
+暂停不是重置：若从第 0 拍开始，第 24 拍读到 96 拍剩余效力，第 120 拍读到 0。
+重复扫描、抄写、重发脚本和重启均不重置效力。示例只做实验与观察，不自动通关。
+
+`ctx.world.shelf` 仅在开启书架的场景出现。授权规则和 `GET /shelf` 共用同一队伍的
+`ShelfView`，不加入公开世界快照。`roomId`、`position`（地砖坐标）、`reachMilli`
+（千分之一格）来自服务端；`experimentCost` 为当次所需随身材料数。
+
+| 阶段 | `candidate` | `receipt` | `remainingTicks` |
+|---|---|---|---|
+| 未扫描 | `null` | `null` | `null` |
+| 已扫描 | `{key,effectId}` | `null` | `null` |
+| 已鉴定 | 原候选 | `{tick,cargoBefore,cargoAfter}` | 非负数，0 表示失效 |
+
+用 `ShelfRuleDecisionResult` 标注 `decide` 返回值（含常规动作和 `ShelfIntentDraft`）。
+`scanShelf`、`identifyShelf` 意图只需 `actorId`、`shelfId` 和 `priority`。
+`key` 是原文（例如 `7·水 / β`），不是客户端可指定的效果或消耗。服务端按原有命令
+检查归属、抵达、距离、每拍动作、队伍知识及材料；同一队伍不能重复扣费鉴定。
+书架意图不是 `TaskKind`，不要直接复制到 `taskPatches[].task.kind`。
+原 `RuleDecisionResult` 的默认类型保留旧任务映射。训练以外的规则先检查
+`ctx.world.shelf` 是否存在。
+
+### 通过 API 实玩和复盘
+
+启动已配置 TS 工具链及 `ARENA_SCRIPT_RUNNER` 的服务端后，从 `arena/script-sdk`
+用 Node 24 执行。以下路径均相对新会话，凭证只保留在当前进程：
+
+```sh
+node --input-type=module <<'JS'
+import { readFile } from 'node:fs/promises';
+const api = 'http://127.0.0.1:8787/api/sessions';
+const {sessionId, token} = await fetch(api, {
+  method:'POST', headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({mode:'training',scenarioId:'first-expedition',seed:42}),
+}).then(r => r.json());
+async function call(path, body) {
+  const res = await fetch(`${api}/${sessionId}/${path}`, {
+    method: body ? 'POST' : 'GET',
+    headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},
+    body:JSON.stringify(body),
+  });
+  if (!res.ok) throw Error(await res.text());
+  return res.json();
+}
+await call('commands',{type:'pause',paused:true});
+const project = {files:{'main.ts':await readFile('examples/shelf.ts','utf8')}};
+const pub = await call('scripts/publish',project);
+if (!pub.snapshot) throw Error(JSON.stringify(pub.compilation.diagnostics));
+await call('commands',{type:'step',ticks:24});
+console.log(await call('shelf'), (await call('scripts/state')).memory);
+const {operations} = await call('replay');
+const index = operations.findIndex(op => op.decisions?.some(d =>
+  d.intents.some(i => i.type === 'identifyShelf')));
+if (index < 0) throw Error('未找到实验意图，请检查训练局状态');
+const compare = await call('scripts/preview',{
+  operationIndex:index,initialState:'empty',a:project,b:project,
+});
+console.log(index,compare.context.world.shelf,compare.a.execution.decision);
+JS
+```
+
+`operations[i]` 的决策前局面是 `operationIndex: i`，执行后是 `i+1`。用
+`decisions[].sourceHash` 定位规则版本；可把 `b` 换成调整后的源码。A/B 用相同
+历史局面和空规则记忆，不写回。规则在推进前观察，故示例写到 `memory` 的剩余拍数
+比刚推进后的 `/shelf` 多 1。回放依已记录意图重算，持久化另存知识、脚本与记忆。
 
 ## 入口与当前字段
 
@@ -31,14 +101,14 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
 |`player`|玩家 ID、库存建材、编目分、当前 preset 与 retreatHp|
 |`squad`|己方角色、生命、位置、货物容量、纸娃娃外观|
 |`world`|授权房间、角色与建筑视图；当前游戏全场共享视野|
-|`tasks`|预留具名视图，`items` 当前为空|
-|`memory`|只读 JSON 策略记忆视图；示例使用空对象|
+|`tasks`|己方规则登记的任务计划，不能代替意图执行|
+|`memory`|按玩家和源码版本隔离的只读 JSON 策略记忆|
 |`limits`|意图、任务补丁、日志、记忆、预算提示；运行器执行配额待接入|
 
 所有视图字段和嵌套集合均为只读类型。真正的输入授权、对象隔离及输出处理属于
 运行器与模拟核心；TypeScript 类型用于开发体验。
 
-意图种类为 `move/gather/deliver/attack/capture/build`，均带 `actorId`、`priority`
+意图包括 `move/gather/deliver/attack/capture/build/scanShelf/identifyShelf`，均带 `actorId`、`priority`
 及可选 `reason`。`move` 指定 `roomId`；`build` 指定房间和 `tower/catalog`。
 `deliver` 对应当前中庭交付，`capture` 对应当前编目；未来通用 `transfer/claim`
 接口另行演进。`build.actorId` 是规则侧角色归因，接入时由权威动作适配器

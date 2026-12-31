@@ -40,25 +40,45 @@ pub fn rooms(from: &str, to: &str) -> Result<Vec<String>, String> {
     if !known(from) || !known(to) {
         return Err("unknown room".into());
     }
-    let mut adjacency: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    for link in map["links"].as_array().unwrap() {
-        let a = link["from"].as_str().unwrap();
-        let b = link["to"].as_str().unwrap();
-        adjacency.entry(a.into()).or_default().insert(b.into());
-        adjacency.entry(b.into()).or_default().insert(a.into());
+    ordinary_route(
+        from,
+        to,
+        map["links"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|link| (link["from"].as_str().unwrap(), link["to"].as_str().unwrap())),
+    )
+}
+
+/// Both callers validate the endpoints against their own map before routing.
+pub(crate) fn ordinary_route<'a>(
+    from: &'a str,
+    to: &str,
+    links: impl Iterator<Item = (&'a str, &'a str)>,
+) -> Result<Vec<String>, String> {
+    let mut adjacency: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for (a, b) in links {
+        adjacency.entry(a).or_default().insert(b);
+        adjacency.entry(b).or_default().insert(a);
     }
-    let mut queue = VecDeque::from([vec![from.to_owned()]]);
-    let mut visited = BTreeSet::from([from.to_owned()]);
-    while let Some(path) = queue.pop_front() {
-        let last = path.last().unwrap();
+    let mut queue = VecDeque::from([from]);
+    let mut parent = BTreeMap::from([(from, from)]);
+    while let Some(last) = queue.pop_front() {
         if last == to {
+            let mut path = vec![last.to_owned()];
+            let mut cursor = last;
+            while cursor != from {
+                cursor = parent[cursor];
+                path.push(cursor.to_owned());
+            }
+            path.reverse();
             return Ok(path);
         }
-        for next in adjacency.get(last).into_iter().flatten() {
-            if visited.insert(next.clone()) {
-                let mut p = path.clone();
-                p.push(next.clone());
-                queue.push_back(p);
+        for &next in adjacency.get(last).into_iter().flatten() {
+            if let std::collections::btree_map::Entry::Vacant(entry) = parent.entry(next) {
+                entry.insert(last);
+                queue.push_back(next);
             }
         }
     }
