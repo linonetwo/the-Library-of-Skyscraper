@@ -1,8 +1,14 @@
 import type { Brush } from "./art";
 import { inkStamp } from "../../spells/programs";
 import { foldPages } from "./blink/foldPages";
+import { tensionNet } from "./net/tensionNet";
 
-const programs = { "ink-strike": inkStamp, blink: foldPages };
+const programs = {
+  "ink-strike": inkStamp,
+  blink: foldPages,
+  "slow-net": tensionNet,
+};
+const base = { "ink-strike": 0, blink: 64, "slow-net": 128 };
 type Skill = keyof typeof programs;
 const size = 160;
 const vertex = `#version 300 es
@@ -41,7 +47,7 @@ ${programs[skill].replaceAll("gl_FragColor", "result")}`;
     return (phase: number, age: number) => {
       const span = skill === "ink-strike" && phase === 2 ? 0.42 : 1;
       const step = Math.min(15, Math.floor((16 * age) / span));
-      const key = phase * 16 + step + (skill === "blink" ? 64 : 0);
+      const key = base[skill] + phase * 16 + step;
       const x = (key % 12) * size,
         y = Math.floor(key / 12) * size;
       if (!baked.has(key)) {
@@ -61,12 +67,12 @@ ${programs[skill].replaceAll("gl_FragColor", "result")}`;
 }
 
 // One offscreen texture source, not a second scene or a screen overlay.
-// 12 × 11 cells (12.9 MiB RGBA), both dimensions below 2048. Compile only
+// 12 × 12 cells (14.1 MiB RGBA), both dimensions below 2048. Compile only
 // the requested program; a failed link cannot disable the other spell.
 function atlas() {
   const sheet = document.createElement("canvas");
   sheet.width = size * 12;
-  sheet.height = size * 11;
+  sheet.height = size * 12;
   const gl = sheet.getContext("webgl2", {
     preserveDrawingBuffer: true,
     depth: false,

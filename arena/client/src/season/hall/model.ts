@@ -1,6 +1,7 @@
 import type { HitEvent } from "./combat";
 import type { Cue } from "./ink/cues";
 import type { BlinkCue } from "./blink/cues";
+import type { Net } from "./net/field";
 export type Rect = { x: [number, number]; y: [number, number] };
 export type Point = { x: number; y: number; z: number };
 export type Actor = Point & {
@@ -38,8 +39,10 @@ export type HallView = {
   furniture: Furniture[];
   actors: Actor[];
   events?: HitEvent[];
-  casts?: (Cue | BlinkCue)[];
+  casts?: (Cue | BlinkCue | NetCue)[];
+  nets?: Net[];
 };
+export type NetCue = Omit<BlinkCue, "skillId"> & { skillId: "slow-net" };
 
 // Wire and camera coordinates stay in mm. The library atlas uses a 128 × 64
 // diamond per metre, with vertical scale sqrt(64² + 64² - 32² - 32²).
