@@ -1,0 +1,100 @@
+//! Short presentation history, separate from the durable score and decision ledgers.
+use super::{Hex, World, lines};
+use crate::seasons::world::Actor;
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, VecDeque};
+
+#[derive(Debug)]
+struct Hit {
+    room: Hex,
+    source: Option<String>,
+    target: String,
+    damage: u32,
+    remaining: u32,
+    kind: &'static str,
+}
+
+#[derive(Default, Debug)]
+pub(in crate::seasons) struct Volley {
+    hits: Vec<Hit>,
+    power: BTreeMap<String, BTreeMap<String, u32>>,
+}
+
+impl Volley {
+    pub fn strike(&mut self, world: &World, room: &[&Actor], a: &Actor, b: &Actor, power: u32) {
+        let p = lines::feet(a, room);
+        let q = lines::feet(b, room);
+        let close = (p.x - q.x).pow(2) + (p.y - q.y).pow(2) + (p.z - q.z).pow(2) <= 1800 * 1800;
+        let source = world.spotted(&b.owner, a).then(|| a.id.clone());
+        self.add(
+            &a.owner,
+            source,
+            b,
+            power,
+            if close { "melee" } else { "shot" },
+        );
+    }
+
+    pub fn tower(&mut self, owner: &str, b: &Actor) {
+        self.add(owner, None, b, 20, "shot");
+    }
+
+    fn add(
+        &mut self,
+        owner: &str,
+        source: Option<String>,
+        b: &Actor,
+        power: u32,
+        kind: &'static str,
+    ) {
+        let totals = self.power.entry(b.id.clone()).or_default();
+        let remaining = b.hp.saturating_sub(totals.values().sum());
+        let damage = power.min(remaining);
+        *totals.entry(owner.to_string()).or_default() += power;
+        if damage > 0 {
+            self.hits.push(Hit {
+                room: b.room_id,
+                source,
+                target: b.id.clone(),
+                damage,
+                remaining,
+                kind,
+            });
+        }
+    }
+}
+
+#[derive(Default, Debug)]
+pub(in crate::seasons) struct Impacts(VecDeque<(u64, Vec<Hit>)>);
+
+impl Impacts {
+    pub fn finish(&mut self, tick: u64, volley: Volley) -> BTreeMap<String, BTreeMap<String, u32>> {
+        if self.0.len() == 3 {
+            self.0.pop_front();
+        }
+        self.0.push_back((tick, volley.hits));
+        volley.power
+    }
+
+    pub(super) fn view(&self, world: &World, room: Hex, owner: &str) -> Vec<Value> {
+        let visible = |a: &Actor| a.room_id == room && a.hp > 0 && world.spotted(owner, a);
+        let mut events = Vec::new();
+        for (tick, hits) in &self.0 {
+            for h in hits.iter().filter(|h| h.room == room) {
+                let target = &world.actors[&h.target];
+                let source = h.source.as_ref().map(|id| &world.actors[id]);
+                if target.owner != owner && !source.is_some_and(|a| a.owner == owner) {
+                    continue;
+                }
+                if !visible(target) {
+                    continue;
+                }
+                let source = source.filter(|a| visible(a)).map(|a| &a.id);
+                let id = format!("{tick}:{}:{}", h.target, h.remaining);
+                events.push(json!({"id":id,"tick":tick,"kind":h.kind,"source":source,
+                    "target":h.target,"damage":h.damage}));
+            }
+        }
+        events
+    }
+}

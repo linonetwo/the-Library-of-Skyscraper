@@ -24,7 +24,7 @@ fn eyes(mut foot: Point) -> Point {
     foot
 }
 
-fn feet(actor: &Actor, room: &[&Actor]) -> Point {
+pub(super) fn feet(actor: &Actor, room: &[&Actor]) -> Point {
     occupants(room).find(|(a, _)| a.id == actor.id).unwrap().1
 }
 
