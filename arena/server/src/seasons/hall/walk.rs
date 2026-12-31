@@ -186,11 +186,11 @@ impl Actor {
     // The first five steps converge on the first corner in the original time.
     pub fn hall_position(&self) -> Point {
         if self.owner == super::super::pve::OWNER {
-            return Point {
+            return self.pve_position.unwrap_or(Point {
                 x: 19_200,
                 y: 15_000,
                 z: 0,
-            };
+            });
         }
         self.position_at(self.hall_step.unwrap_or_default())
     }
