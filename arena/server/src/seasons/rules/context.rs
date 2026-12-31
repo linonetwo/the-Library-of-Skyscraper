@@ -77,7 +77,7 @@ impl Job<'_> {
         }
 
         // Neither the project files nor the source map are runner inputs.
-        json!({
+        let mut request = json!({
             "bundle": {"sourceHash": bundle["sourceHash"], "code": bundle["code"]},
             "context": {
                 "tick": tick,
@@ -85,7 +85,7 @@ impl Job<'_> {
                 "squad": {"actors": squad},
                 "world": {"rooms": rooms, "actors": actors, "buildings": buildings, "enemies": enemies,
                     "economy": self.team.economy_view(), "pages":world.pages_view(self.owner),
-                    "blink":world.blink_view(self.owner), "slowNet":world.net_view(self.owner)},
+                    "blink":world.blink_view(self.owner)},
                 "memory": self.program.memory,
                 "tasks": self.team.task_view(None),
                 "limits": {
@@ -96,6 +96,10 @@ impl Job<'_> {
                     "remainingBudgetTokens": 10000,
                 },
             }
-        })
+        });
+        if world.nets.is_some() {
+            request["context"]["world"]["slowNet"] = world.net_view(self.owner);
+        }
+        request
     }
 }

@@ -79,11 +79,30 @@ fn stair_corner_in_the_same_triangle_is_still_unreachable() {
 #[test]
 fn ordinary_games_keep_their_original_book() {
     let mut w = folding::learned();
+    assert!(w.state("p1").get("slowNet").is_none());
     assert!(w.net_view("p1")["anchors"].as_array().unwrap().is_empty());
     let energy = w.teams["p1"].ink.energy;
     step(&mut w, weave("net:0"), Outcome::default());
     assert_eq!(w.teams["p1"].ink.energy, energy);
     assert!(!w.teams["p1"].ink.casting());
+}
+
+#[test]
+fn both_rays_and_edges_stop_at_the_bridge_corner() {
+    use skyscraper_arena_server::atrium::{Channel, trace};
+    let mut w = folding::learned();
+    w.configure_pve(true, false);
+    assert_eq!(w.state("p2")["slowNet"]["known"], false);
+    w.actors.get_mut(GUARD).unwrap().hall_step = Some(24);
+    step(&mut w, weave("net:1"), Outcome::default());
+    wait(&mut w);
+    wait(&mut w);
+    let net = &w.visible_nets(ROOM, "p1")[0];
+    assert_eq!(net["center"], json!({"x":10144,"y":15600,"z":5000}));
+    let rim: Vec<Point> = serde_json::from_value(net["polygon"].clone()).unwrap();
+    for (&a, &b) in rim.iter().zip(rim.iter().cycle().skip(1)) {
+        assert_eq!(trace(a, b, Channel::Walk), Ok(()), "{a:?} to {b:?}");
+    }
 }
 
 #[test]

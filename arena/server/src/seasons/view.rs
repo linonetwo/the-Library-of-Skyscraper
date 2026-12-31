@@ -61,17 +61,20 @@ impl World {
         } else {
             None
         };
-        json!({
+        let mut state = json!({
             "season":self.summary(), "player":team.player, "events":team.events,
             "economy":team.economy_view(),
             "ink":team.ink.status(),
             "blink":self.blink_view(owner),
-            "slowNet":self.net_view(owner),
             "tasks":team.task_view(None),
             "pages":self.pages_view(owner),
             "objectives":team.objective_views(&self.season, self.tick),
             "rooms":sight.rooms, "actors":sight.actors, "standings":standings,
             "script":script, "report":team.report, "result":result,
-        })
+        });
+        if self.nets.is_some() {
+            state["slowNet"] = self.net_view(owner);
+        }
+        state
     }
 }
