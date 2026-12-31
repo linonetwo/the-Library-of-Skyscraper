@@ -1,4 +1,5 @@
 import { RefreshCw } from "lucide-react";
+import { ScriptHistory } from "./ScriptHistory";
 import { phases, RequestError, type Seat, type State } from "../api";
 import { useSeasonRead } from "../useSeasonRead";
 import { phaseScores, ruleName, type Report } from "./score";
@@ -41,6 +42,13 @@ export function Scorecard({ seat, live }: { seat: Seat; live?: State }) {
     );
   }
   if (!data) return <p>读取战报中…</p>;
+  if (data.season.id !== seat.seasonId || data.playerId !== seat.playerId)
+    return (
+      <>
+        <p role="alert">战报与当前席位不符，请重新读取。</p>
+        <button onClick={reload}>重试</button>
+      </>
+    );
   const { season, breakdown, score, rank, materials, rule, scoreLedger } = data;
   const snapshot =
     live && live.season.tick > season.tick && live.objectives ? live : data;
@@ -92,6 +100,7 @@ export function Scorecard({ seat, live }: { seat: Seat; live?: State }) {
       )}
       {!scoreLedger && <Stats stats={data.report} />}
       <small>{ruleName(rule)}</small>
+      <ScriptHistory health={data.scriptHealth} />
       {rows.length ? (
         rows.map((row) => (
           <details
