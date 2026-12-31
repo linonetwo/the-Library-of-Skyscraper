@@ -359,7 +359,7 @@ export default function MapCanvas(props: MapProps) {
         },
         now,
       );
-      if (p.snapshot) dynamics.update(p.snapshot, actors.simulationTime(now), now, p.tacticalPick && {...p.tacticalPick,onPick:(id)=>{if(!dragged)latest.current.tacticalPick?.onPick(id);}});
+      if (p.snapshot) dynamics.update(p.snapshot, actors.simulationTime(now), now, p.tacticalPick && {...p.tacticalPick,onPick:(id)=>{if(!dragged)latest.current.tacticalPick?.onPick(id);}}, p.hideFacilityNames);
       poses = actors.render(now);
       poseSnapshot = p.snapshot;
       poseTime = actors.simulationTime(now);

@@ -17,6 +17,7 @@ export class ActorView {
   readonly node = new Container();
   readonly motion: ActorMotion;
   mobility?: {previous?:Actor;current:Actor;snap:boolean;tick:number};
+  fitting?: { textures: readonly import("pixi.js").Texture[]; scale: number };
   samplePose?: "NE" | "SW";
   sampleWalk = false;
   assetSet?: LoadedAssetSet;
@@ -235,6 +236,7 @@ export class ActorView {
       this.dollAppearance ?? this.actor.appearance,
       cargo,
       registration,
+      this.fitting,
     );
     const anchor=(name:import("./registeredAnchors").DollAnchorName,anchorFrame=frame)=>registration&&this.dollRenderer.anchor(
       registration,selection?.direction??pose.direction,anchorFrame,name,pose,!!(this.dollAppearance??this.actor.appearance).weapon);
@@ -267,6 +269,7 @@ export class ActorView {
       clipDirections: registration?.descriptor.directions,
       motionDistanceMilli: pose.motionDistanceMilli,
       textures,
+      fittingScale: textures?.[0] === "qa/r4/lower" ? this.fitting?.scale : undefined,
     };
   }
 }
