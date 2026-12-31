@@ -7,7 +7,7 @@ import { isDeepStrictEqual as equal, parseArgs } from 'node:util';
 import { launch } from './season-child.mjs';
 import { check, metrics } from './season-http.mjs';
 import { projects, strategies } from './season-cycle-rules.mjs';
-import { auditState, summarize } from './season-cycle-audit.mjs';
+import { auditState, cyclePassed, scriptMonitor, summarize } from './season-cycle-audit.mjs';
 
 const cancel = new AbortController();
 for (const event of ['SIGINT', 'SIGTERM']) process.on(event, () => cancel.abort());
@@ -17,6 +17,7 @@ const expectedError = x => check(nonempty(x.error), 'errorShape');
 async function cycle(binary, count, report) {
   const dir = await mkdtemp(join(tmpdir(), 'arena-cycle-'));
   const stats = metrics();
+  const monitor = scriptMonitor(report);
   const signal = cancel.signal;
   const roster = new Set(), tokens = new Set();
   const seats = Array.from({ length: count }, () => ({ phases: new Set() }));
@@ -65,13 +66,14 @@ async function cycle(binary, count, report) {
     // Rotate the starting strategy by block to distribute the six spawn directions.
     seats.sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
     await batch(seats, (p, i) => {
+      p.seat = i;
       p.strategy = strategies[(i + Math.floor(i / strategies.length)) % strategies.length];
       p.project = projects[p.strategy];
       p.plan = { preset: p.project ? 'defend' : p.strategy, target: null };
       p.tick = 0;
       return send('plan', 'POST', `${base}/plan`, x => {
         p.home = x.player.home;
-        auditState(x, p, season, roster);
+        auditState(x, p, season, roster, monitor, 'plan');
       }, p.token, p.plan);
     }, true);
     const scripted = seats.filter(p => p.project);
@@ -80,13 +82,13 @@ async function cycle(binary, count, report) {
       p.hash = x.script?.sourceHash;
       p.published = x.script?.publishedAtTick;
       check(nonempty(p.hash) && Number.isInteger(p.published) && p.published <= x.season.tick, 'publish');
-      auditState(x, p, season, roster);
+      auditState(x, p, season, roster, monitor, 'publish');
     }, p.token, p.project), true);
     report.distinctScripts = new Set(scripted.map(p => p.hash)).size;
     check(report.distinctScripts === 3, 'scripts');
     report.configuredTick = Math.max(...seats.map(p => p.tick));
     const poll = (group, kind) => batch(group, p => send(kind, 'GET', `${base}/state`,
-      x => auditState(x, p, season, roster), p.token));
+      x => auditState(x, p, season, roster, monitor, kind), p.token));
     const low = () => Math.min(...seats.map(p => p.tick));
     const high = () => Math.max(...seats.map(p => p.tick));
     const away = seats.filter((_, i) => i % 4 === 0);
@@ -204,8 +206,7 @@ try {
     const report = { sha256, count, started: new Date().toISOString(), issues: {}, repeatRounds: 0 };
     await cycle(binary, count, report);
     report.finished = new Date().toISOString();
-    report.ok = report.stage === 'complete' && !Object.keys(report.issues).length &&
-      Object.values(report.requestsMs).every(v => v.failed === 0);
+    report.ok = cyclePassed(report);
     await file.writeFile(JSON.stringify(report, null, 2) + '\n');
     console.log(report.ok ? 'PASS' : 'FAIL', report.stage);
     if (!report.ok) process.exitCode = 1;
