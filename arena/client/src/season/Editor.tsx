@@ -6,6 +6,7 @@ import { readProject, useProject } from "./useProject";
 import { useSeasonRead } from "./useSeasonRead";
 import { selectStyle, Versions } from "./Versions";
 import { taskExample } from "./tasks/example";
+import { teamExample } from "./teamExample";
 
 type Props = {
   tasksEnabled: boolean;
@@ -41,8 +42,11 @@ function ProjectEditor({
   initial,
 }: Props & { initial: Project }) {
   const [history, setHistory] = useState(false);
-  const { project, draft, file, setFile, edit, replace, deployed, error } =
-    useProject(seat, initial);
+  const [inTeam, setInTeam] = useState(false);
+  const personal = useProject(seat, initial);
+  const team = useProject(seat, teamExample, "team");
+  const { project, draft, file, setFile, edit, replace, error } =
+    inTeam ? team : personal;
   const { entry, files } = project;
   const preview = usePreview(seat, project);
   if (preview.trial)
@@ -78,10 +82,13 @@ function ProjectEditor({
           disabled={disabled}
           onClick={() => {
             clearReceipt();
-            setHistory(!history);
+            if (inTeam) setInTeam(false);
+            else setHistory(!history);
           }}
         >
-          {history ? "返回编辑" : "版本历史"}
+          {inTeam && personal.draft
+            ? "返回草稿"
+            : inTeam || history ? "返回编辑" : "版本历史"}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
@@ -94,7 +101,7 @@ function ProjectEditor({
           take={take}
           rollback={async (sourceHash, next) => {
             if (await publish({ sourceHash })) {
-              deployed(next, true);
+              personal.deployed(next, true);
               setHistory(false);
             }
           }}
@@ -103,18 +110,33 @@ function ProjectEditor({
         <>
           <div className="sc-row sq-samples">
             <b>
-              {entry} {draft && "· 草稿"}
+              {inTeam ? "队伍协作" : entry} {!inTeam && draft && "· 草稿"}
             </b>
             <button disabled={disabled || !draft} onClick={() => take()}>
-              还原
+              {inTeam ? "还原示例" : "还原"}
             </button>
-            <button
-              disabled={disabled}
-              onClick={() => take(editorProject(null))}
-            >
-              采集示例
-            </button>
-            {tasksEnabled && (
+            {inTeam ? (
+              <small>单独保存，不覆盖原草稿</small>
+            ) : (
+              <>
+                <button
+                  disabled={disabled}
+                  onClick={() => take(editorProject(null))}
+                >
+                  采集示例
+                </button>
+                <button
+                  disabled={disabled}
+                  onClick={() => {
+                    clearReceipt();
+                    setInTeam(true);
+                  }}
+                >
+                  协作示例
+                </button>
+              </>
+            )}
+            {!inTeam && tasksEnabled && (
               <button
                 disabled={disabled}
                 onClick={() => {
@@ -165,6 +187,7 @@ function ProjectEditor({
             每人执行 priority 最大的一项，必填 actorId。move /
             claim（roomId）、gather、deliver、attack（targetId）、build（roomId，kind:
             "tower"）、repair（buildingId 为房间编号）。每刻移动一格。
+            {inTeam && "研读用 study 单独提交，同一人本刻不再提交其他指令。"}
           </details>
           <div className="sp-actions">
             <button
@@ -180,7 +203,7 @@ function ProjectEditor({
               className="sc-gold"
               disabled={unavailable}
               onClick={async () => {
-                if (await publish(project)) deployed(project, false);
+                if (await publish(project)) personal.deployed(project, inTeam);
               }}
             >
               发布并启用
