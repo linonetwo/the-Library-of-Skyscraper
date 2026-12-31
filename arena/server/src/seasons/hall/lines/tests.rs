@@ -44,6 +44,21 @@ fn shared_contact_does_not_make_bridge_transparent() {
 }
 
 #[test]
+fn tower_owner_receives_the_actual_hit_without_an_actor_source() {
+    let mut game = setup();
+    game.join("witness".into());
+    let site = game.sites.entry(ROOM).or_default();
+    site.owner = Some("p1".into());
+    site.tower = 100;
+    game.fight(&BTreeMap::new());
+    let owner = &game.hall(ROOM, "p1")["events"];
+    assert_eq!(*owner, game.hall(ROOM, "p2")["events"]);
+    assert_eq!(owner[0]["damage"], 20);
+    assert!(owner[0]["source"].is_null());
+    assert_eq!(game.hall(ROOM, "p3")["events"], serde_json::json!([]));
+}
+
+#[test]
 fn volley_is_stable_for_both_sides_and_expires() {
     let mut game = setup();
     game.join("witness".into());

@@ -10,7 +10,8 @@ use super::{
 use skyscraper_arena_server::{ScriptAction, ScriptIntent};
 use std::collections::BTreeMap;
 
-#[derive(Debug, Default, PartialEq)]
+#[derive(Debug, Default, PartialEq, serde::Serialize)]
+#[serde(tag = "type", content = "target", rename_all = "camelCase")]
 pub enum Order {
     #[default]
     Wait,
