@@ -1,7 +1,9 @@
 import type { Project } from "./api";
 import { example } from "./example.ts";
 
-export function editorProject(data: Project | null): Required<Project> {
+export type SavedProject = { entry?: string; files: Project["files"] };
+
+export function editorProject(data: SavedProject | null): Project {
   const entry = data?.entry ?? "main.ts";
   const files = data ? data.files : { "main.ts": example };
   if (typeof files[entry] !== "string")

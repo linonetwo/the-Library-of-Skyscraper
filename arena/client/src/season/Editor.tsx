@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { endpoint, request, type Project, type Seat, type State } from "./api";
 import { example } from "./example";
-import { editorProject } from "./project";
+import { editorProject, type SavedProject } from "./project";
 
 export function Editor({
   seat,
@@ -14,13 +14,13 @@ export function Editor({
   disabled: boolean;
   publish: (data: Project) => Promise<boolean>;
 }) {
-  const [project, setProject] = useState<Required<Project>>();
+  const [project, setProject] = useState<Project>();
   const [source, setSource] = useState("");
   const [error, setError] = useState("");
   const key = `arena.season.draft:${seat.seasonId}:${seat.playerId}`;
   useEffect(() => {
     let active = true;
-    request<Project | null>(endpoint(seat.seasonId) + "/scripts", seat)
+    request<SavedProject | null>(endpoint(seat.seasonId) + "/scripts", seat)
       .then((data) => {
         if (!active) return;
         const current = editorProject(data);
