@@ -4,9 +4,9 @@ use serde_json::{Value, json};
 
 #[derive(Clone, Serialize)]
 pub struct Standing<'a> {
-    id: &'a str,
+    pub(super) id: &'a str,
     score: u32,
-    rank: usize,
+    pub(super) rank: usize,
 }
 
 impl World {

@@ -9,7 +9,7 @@ use std::{
 /// One writer per schedule. An acknowledged admission or rule edit survives even
 /// when the process exits between two simulation ticks.
 pub struct Disk {
-    root: PathBuf,
+    pub(super) root: PathBuf,
     _lock: File,
 }
 
@@ -89,7 +89,8 @@ impl Disk {
     }
 
     pub fn save(&self, game: &Game) -> io::Result<()> {
-        self.store(&game.world.season.id, &serde_json::to_vec(game)?)
+        self.store(&game.world.season.id, &serde_json::to_vec(game)?)?;
+        self.seal(&game.world)
     }
 
     pub fn store(&self, id: &str, bytes: &[u8]) -> io::Result<()> {
