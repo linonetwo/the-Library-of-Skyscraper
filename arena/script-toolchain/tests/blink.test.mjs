@@ -5,8 +5,8 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { compileRule } from '../src/compile.mjs';
 
-const main = `import type { RuleContext, RuleDecisionResult } from '@skyscraper/arena-script-sdk';
-export function decide(ctx: RuleContext): RuleDecisionResult {
+const main = `import type { RuleContext, BlinkRuleDecisionResult } from '@skyscraper/arena-script-sdk';
+export function decide(ctx: RuleContext): BlinkRuleDecisionResult {
   const b = ctx.world.blink;
   if (!b?.known || ctx.tick + 1 < b.readyTick || !b.landings.length) return { intents: [] };
   return { intents: [
@@ -25,13 +25,17 @@ const project = skill => skill ? {
   'skills/blink.ts': skill,
 } : { 'main.ts': main };
 
-test('legacy ink cost tables and standalone blink intents share RuleDecisionResult', async () => {
+test('default cast narrowing preserves legacy ink tables; blink requires opt-in', async () => {
   const { diagnostics } = await compileRule({ files: { 'main.ts': `
-import type { CastIntentDraft, BlinkIntentDraft, RuleDecisionResult } from '@skyscraper/arena-script-sdk';
+import type { ActionIntentDraft, CastIntentDraft, BlinkIntentDraft, RuleDecisionResult, BlinkRuleDecisionResult } from '@skyscraper/arena-script-sdk';
 const costs: Record<CastIntentDraft['skillId'], number> = { 'ink-strike': 1 };
-export function decide(): RuleDecisionResult {
+function cost(i: ActionIntentDraft) { return i.type === 'cast' ? costs[i.skillId] : 0; }
+function total(d: RuleDecisionResult) { return d.intents.map(cost); }
+export function decide(): BlinkRuleDecisionResult {
   const ink: CastIntentDraft = { type: 'cast', skillId: 'ink-strike', actorId: 'a', targetId: 'enemy', priority: costs['ink-strike'] };
   const blink: BlinkIntentDraft = { type: 'cast', skillId: 'blink', actorId: 'b', targetId: 'hall-step:21', priority: 1 };
+  // @ts-expect-error New skills must not widen the default decision.
+  const legacy: RuleDecisionResult = { intents: [blink] };
   return { intents: [ink, blink] };
 }` } });
   assert.deepEqual(diagnostics, []);

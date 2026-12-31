@@ -58,8 +58,7 @@ export interface BuildIntentDraft extends BaseIntentDraft {
 /** Intent names follow the authority commands; capture and claim have distinct behavior. */
 export type ActionIntentDraft =
   | MoveIntentDraft | RunIntentDraft | JumpIntentDraft | ClimbIntentDraft | GatherIntentDraft | DeliverIntentDraft
-  | AttackIntentDraft | CaptureIntentDraft | BuildIntentDraft | RepairIntentDraft | ClaimIntentDraft
-  | CastIntentDraft | BlinkIntentDraft;
+  | AttackIntentDraft | CaptureIntentDraft | BuildIntentDraft | RepairIntentDraft | ClaimIntentDraft | CastIntentDraft;
 
 export interface RuleMemoryPatch {
   readonly set?: RuleMemory;
@@ -73,7 +72,7 @@ export type TaskPatchDraft =
 /** Shelf actions are not task labels. Keep the default union compatible with
  * archived rules that copy every intent.type into a task.kind. */
 export type ShelfIntentDraft = ScanShelfIntentDraft | IdentifyShelfIntentDraft;
-export interface RuleDecisionResult<Intent extends ActionIntentDraft | ShelfIntentDraft = ActionIntentDraft> {
+export interface RuleDecisionResult<Intent extends ActionIntentDraft | ShelfIntentDraft | BlinkIntentDraft = ActionIntentDraft> {
   /** Season production at a scanned and identified shelf, in lieu of another action. */
   readonly invokePage?: { readonly actorId: EntityId; readonly shelfId: EntityId; readonly key: string };
   readonly intents: readonly Intent[];
@@ -82,9 +81,11 @@ export interface RuleDecisionResult<Intent extends ActionIntentDraft | ShelfInte
 }
 
 export type ShelfRuleDecisionResult = RuleDecisionResult<ActionIntentDraft | ShelfIntentDraft>;
+/** Opt in to blink without widening the cast branch of archived action rules. */
+export type BlinkRuleDecisionResult = RuleDecisionResult<ActionIntentDraft | ShelfIntentDraft | BlinkIntentDraft>;
 
 export interface ActionRuleModule {
-  decide(ctx: RuleContext): ShelfRuleDecisionResult;
+  decide(ctx: RuleContext): BlinkRuleDecisionResult;
   chantInkStrike?: ChantInkStrike;
   chantBlink?: ChantBlink;
 }
