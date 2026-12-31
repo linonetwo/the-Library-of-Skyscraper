@@ -53,10 +53,13 @@ export function gateway(nodes, identity) {
     }
     try {
       let assertion;
-      if (sign && req.method === "POST" && url.pathname === `${root}/${id}/join`) {
-        assertion = await sign(req, id);
+      const settlement = url.pathname === `${root}/${id}/settlement`;
+      const joining = req.method === "POST" && url.pathname === `${root}/${id}/join`;
+      if (settlement && url.search) return answer(res, 400, { error: "结算不接受查询参数" });
+      if (settlement || (sign && joining)) {
+        assertion = await sign?.(req, id, settlement ? "settlement" : "join");
         if (!assertion) return answer(res, 401, { error: "需要已认证的战区账号" });
-        // A direct rejoin need not have visited the directory. Never send an
+        // Direct requests need not have visited the directory. Never send an
         // assertion to a legacy anonymous node, even after a node replacement.
         await listing(shard, target, joinMode);
       }
