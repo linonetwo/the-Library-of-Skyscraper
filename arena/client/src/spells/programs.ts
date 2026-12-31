@@ -19,11 +19,19 @@ void paint(vec3 c,float a){a=clamp(a,0.,1.);gl_FragColor=vec4(c*a,a);}
 
 // Ground seal: broken outer rim and four mirrored, hooked strokes.
 export const inkStamp = paper + `
+#ifdef INK_FLOOR
+uniform vec3 uRoom;
+#endif
 void main(){
   float t=uAge;
   vec3 gold=vec3(1.,.84,.44), red=vec3(1.,.14,.055);
   float r=length(v), a=atan(v.y,v.x);
   if(uPhase==3.){
+#ifdef INK_FLOOR
+    // The live stamp has a 128×64 half extent. Undo the map's 2:1
+    // projection once to cut the wet edge at the delivered floor boundary.
+    if(box(uRoom.xy+vec2(v.x+v.y,v.y-v.x))>uRoom.z)discard;
+#endif
     vec2 q=vec2(v.x+v.y,v.y-v.x)*(.98+.34*exp(-18.*t));
     float fiber=hash(floor(q*vec2(58.,160.)));
     vec2 p=abs(q)+.028*(fiber-.5);
