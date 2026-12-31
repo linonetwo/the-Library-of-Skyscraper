@@ -85,7 +85,7 @@ impl World {
         let mut logistics = self.act(orders);
         self.tick += 1;
         if let Some(point) = &mut self.resource_pve {
-            point.advance(self.tick);
+            point.advance(self.tick, &self.season);
         }
         self.recover();
         self.accrue_into(&mut logistics);
