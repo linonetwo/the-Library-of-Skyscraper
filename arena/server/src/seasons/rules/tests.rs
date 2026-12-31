@@ -144,6 +144,94 @@ async fn preset_teams_do_not_require_a_runner() {
     assert!(run(&world, &ScriptWorkers::default()).await.is_empty());
 }
 
+#[test]
+fn research_is_private_and_rejects_bad_decisions_before_memory() {
+    let mut world = world();
+    publish(&mut world, json!({}));
+    world.join("other".into());
+    world.teams.get_mut("p1").unwrap().economy.deposit(10);
+    world.teams.get_mut("p2").unwrap().economy.deposit(20);
+    let sight = world.sight("p1");
+    let job = job(&world);
+    let request = job.request(0, &sight);
+    let economy = &request["context"]["world"]["economy"];
+    assert_eq!(*economy, world.state("p1")["economy"]);
+    assert_eq!(economy["supplies"], 2);
+    assert_ne!(*economy, world.state("p2")["economy"]);
+    let valid = json!({"actorId":"p1-scout","roomId":"pcg:4:1","tech":"combat"});
+    let decode = |study, intents| {
+        job.decode(
+            &sight,
+            json!({"decision":{
+                "intents":intents,"study":study,"memoryPatch":{"set":{"attempt":1}}
+            }}),
+        )
+    };
+    let result = decode(valid.clone(), json!([])).unwrap();
+    assert_eq!(json!(result.study), valid);
+    assert_eq!(result.memory.unwrap()["attempt"], 1);
+    for (field, value) in [
+        ("actorId", "p2-scout"),
+        ("roomId", "pcg:4:0"),
+        ("roomId", "pcg:80:1"),
+        ("tech", "unknown"),
+        ("cost", "free"),
+    ] {
+        let mut bad = valid.clone();
+        bad[field] = json!(value);
+        assert!(decode(bad, json!([])).is_err());
+    }
+    let gather = json!({"type":"gather","actorId":"p1-gatherer","priority":1});
+    assert!(decode(valid.clone(), json!(vec![gather; 6])).is_err());
+    assert!(
+        decode(
+            valid,
+            json!([{"type":"gather","actorId":"p1-scout","priority":1}])
+        )
+        .is_err()
+    );
+    assert!(job.program.memory.is_empty());
+}
+
+#[tokio::test]
+#[ignore = "requires ARENA_SCRIPT_TOOLCHAIN and ARENA_SCRIPT_RUNNER"]
+async fn documented_study_pays_from_both_transport_routes_in_v8() {
+    let source = include_str!("../../../../season-economy.md")
+        .split_once("```ts\n")
+        .unwrap()
+        .1
+        .split_once("```")
+        .unwrap()
+        .0;
+    let project = SourceProject {
+        files: BTreeMap::from([("main.ts".into(), source.into())]),
+        entry: Some("main.ts".into()),
+    };
+    let compilation = crate::script_toolchain::compile_project(&project)
+        .await
+        .unwrap();
+    assert!(
+        compilation["bundle"].is_object(),
+        "{}",
+        compilation["diagnostics"]
+    );
+    let mut world = world();
+    let owner = publish(&mut world, compilation["bundle"].clone());
+    let workers = ScriptWorkers::default();
+    for _ in 0..11 {
+        let results = run(&world, &workers).await;
+        assert_eq!(results[&owner].error, None);
+        world.advance(results);
+    }
+    let state = world.state(&owner);
+    assert_eq!(state["economy"]["tech"]["logistics"], 1);
+    assert_eq!(state["economy"]["lastStudy"]["tick"], 10);
+    assert_eq!(state["economy"]["lastStudy"]["spent"]["cargo"], 5);
+    assert_eq!(world.actors["p1-scout"].cargo, 0);
+    assert_eq!(world.actors["p1-gatherer"].cargo_capacity, 15);
+    assert_eq!(state["report"]["delivered"], 10);
+}
+
 #[tokio::test]
 #[ignore = "requires ARENA_SCRIPT_TOOLCHAIN and ARENA_SCRIPT_RUNNER"]
 async fn documented_typescript_gathers_delivers_and_remembers_in_v8() {

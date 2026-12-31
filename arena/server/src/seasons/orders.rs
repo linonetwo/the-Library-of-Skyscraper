@@ -1,4 +1,5 @@
 use super::{
+    economy::Tech,
     hex::Hex,
     rules::Outcome,
     schedule::Phase,
@@ -19,6 +20,8 @@ pub enum Order {
     Claim,
     Build,
     Repair,
+    LoadForStudy(Hex, Tech),
+    Study(Hex, Tech),
 }
 
 fn script_order(
@@ -104,6 +107,11 @@ impl World {
         {
             return Order::Attack(enemy.id.clone());
         }
+        if actor.role == "scout"
+            && let Some(order) = self.research_trip(actor)
+        {
+            return order;
+        }
         if actor.role == "gatherer"
             || (player.plan.preset == Preset::Gather && actor.role == "scout")
         {
@@ -156,7 +164,12 @@ impl World {
                     continue;
                 }
                 let action = match &script {
-                    Some((result, area)) => script_order(actor, &result.intents, area),
+                    Some((result, area)) => match result.study.as_ref() {
+                        Some(study) if study.actor_id == *id => {
+                            Order::Study(study.room_id, study.tech)
+                        }
+                        _ => script_order(actor, &result.intents, area),
+                    },
                     None => self.preset(actor, &index),
                 };
                 orders.insert(id.clone(), action);
