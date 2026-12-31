@@ -38,6 +38,25 @@ export function scriptLog() {
 
 const counters = ['captures', 'defeats', 'delivered', 'controlScore'];
 
+// Read rewards from the same snapshot as the score. Legacy seasons have none.
+function objectiveScore({ objectives = [] }) {
+  const paid = new Set();
+  let score = 0;
+  for (const { state, rewardEventId, scoreValue } of objectives) {
+    if (state !== 'completed') continue;
+    check(rewardEventId && !paid.has(rewardEventId) &&
+      Number.isSafeInteger(scoreValue) && scoreValue > 0, 'objectiveReward');
+    paid.add(rewardEventId);
+    score += scoreValue;
+  }
+  return score;
+}
+
+export function reportBalances(card) {
+  const { deliveries, control, combat, objective = 0 } = card.breakdown;
+  return objective === objectiveScore(card) && card.score === deliveries + control + combat + objective;
+}
+
 export function inspect(seat, state, players) {
   const { season, player, report, standings, actors, script } = state;
   const { id, rule, previous } = seat;
@@ -45,7 +64,7 @@ export function inspect(seat, state, players) {
     season.tickSeconds === 1 && Number.isInteger(season.tick) && !season.bots, 'season');
   check(player.id === id && standings.length === players &&
     standings.find(s => s.id === id)?.score === player.score, 'identity');
-  check(player.score === report.delivered + report.controlScore + 5 * report.defeats, 'score');
+  check(player.score === report.delivered + report.controlScore + 5 * report.defeats + objectiveScore(state), 'score');
   if (projects[rule]) {
     check(script?.sourceHash && Number.isInteger(script.publishedAtTick), 'script');
     seat.version ??= { hash: script.sourceHash, tick: script.publishedAtTick };

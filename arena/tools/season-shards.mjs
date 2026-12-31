@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { gateway } from '../gateway/server.mjs';
 import { shardFor } from '../gateway/directory.mjs';
 import { check, Check, client, digest, launch, latency } from './season-shard-io.mjs';
-import { inspect, scriptLog, windowAudit } from './season-shard-audit.mjs';
+import { inspect, reportBalances, scriptLog, windowAudit } from './season-shard-audit.mjs';
 import { projects, strategy } from './season-shard-rules.mjs';
 import { auditFrames, framesFor } from './season-shard-timeline.mjs';
 
@@ -268,9 +268,9 @@ async function exercise({ players, rounds, signal, request, scripts, report, sto
   check(Math.abs(end[1].tick - end[2].tick) <= 1, 'endLag');
   await both(shard => batch(seats[shard], async seat => {
     const card = await api('end', shard, 'report', { token: seat.token });
-    const { breakdown, playerId, season, score, report: totals } = card;
+    const { playerId, season, report: totals } = card;
     check(season.id === seat.season && playerId === seat.id && season.tick >= seat.previous.tick &&
       totals.delivered >= seat.previous.report.delivered &&
-      score === breakdown.deliveries + breakdown.control + breakdown.combat, `report:${shard}`);
+      reportBalances(card), `report:${shard}`);
   }));
 }

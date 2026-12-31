@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { client, latency } from '../tools/season-shard-io.mjs';
-import { inspect, scriptLog, windowAudit } from '../tools/season-shard-audit.mjs';
+import { inspect, reportBalances, scriptLog, windowAudit } from '../tools/season-shard-audit.mjs';
 import { projects, strategy } from '../tools/season-shard-rules.mjs';
 import { auditFrames, framesFor } from '../tools/season-shard-timeline.mjs';
 
@@ -75,6 +75,25 @@ function state(tick, delivered = 0) {
     report: { delivered, controlScore: 0, defeats: 0, captures: 0 },
   };
 }
+
+test('live and final scores count completed objectives once and keep legacy reports valid', () => {
+  const card = { score: 10, breakdown: { deliveries: 10, control: 0, combat: 0 } };
+  assert.ok(reportBalances(card));
+  const live = state(6, 10);
+  const reward = { state: 'completed', rewardEventId: 'test-1-0:p1:2', scoreValue: 7 };
+  live.objectives = [reward, { state: 'active', scoreValue: 10 }];
+  live.player.score = live.standings[0].score = 17;
+  assert.equal(inspect(player(), live, 1).score, 17);
+  card.score = 17;
+  card.objectives = live.objectives;
+  assert.equal(reportBalances(card), false);
+  card.breakdown.objective = 7;
+  assert.ok(reportBalances(card));
+  live.player.score = live.standings[0].score = 24;
+  assert.throws(() => inspect(player(), live, 1), /score/);
+  live.objectives.push(reward);
+  assert.throws(() => inspect(player(), live, 1), /objectiveReward/);
+});
 
 test('catch-up is not evidence that a TS rule still acts after restart', () => {
   const seat = player(), healthy = windowAudit(1), restored = windowAudit(1);
