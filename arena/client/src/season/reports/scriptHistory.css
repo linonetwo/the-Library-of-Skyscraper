@@ -19,3 +19,14 @@
   display: block;
   user-select: all;
 }
+@media (orientation: landscape) and (max-height: 500px) {
+  .sc:has(.sc-sheet .sr-history[open]) :is(header, footer, .sc-squad, .sc-tools) {
+    display: none;
+  }
+  .sc .sc-sheet.events:has(.sr-history[open]) {
+    grid-area: 1 / 1 / -1 / -1;
+    margin: 0;
+    max-height: 100%;
+    padding-block: 6px;
+  }
+}
