@@ -1,5 +1,6 @@
 //! Long-running strategic seasons. A table owns the whole shared floor, not a
 //! collection of independent four-seat expeditions.
+mod checkpoint;
 mod combat;
 mod compiler;
 mod disk;

@@ -89,16 +89,19 @@ impl Disk {
     }
 
     pub fn save(&self, game: &Game) -> io::Result<()> {
-        let id = &game.world.season.id;
+        self.store(&game.world.season.id, &serde_json::to_vec(game)?)
+    }
+
+    pub fn store(&self, id: &str, bytes: &[u8]) -> io::Result<()> {
         let pending = self.root.join(format!("{id}.pending"));
         let mut file = File::create(&pending)?;
-        file.write_all(&serde_json::to_vec(game)?)?;
+        file.write_all(bytes)?;
         file.sync_all()?;
         fs::rename(pending, self.root.join(format!("{id}.json")))?;
         #[cfg(unix)]
         File::open(&self.root)?.sync_all()?;
         let log = self.root.join(format!("{id}.log"));
-        if log.exists() {
+        if log.exists() && fs::metadata(&log)?.len() > 0 {
             File::create(log)?.sync_all()?;
         }
         Ok(())

@@ -19,6 +19,9 @@ use std::{
 };
 use tokio::sync::{Mutex, RwLock, watch};
 
+#[cfg(test)]
+mod tests;
+
 #[derive(Clone)]
 pub struct Table {
     pub game: Arc<RwLock<Game>>,
@@ -26,6 +29,9 @@ pub struct Table {
     // Rule edits and turns share one order. Observers can read a consistent frame
     // while V8 is working or the checkpoint is being flushed.
     pub writer: Arc<Mutex<()>>,
+    // The durable tick. A single background flush holds this gate, never the
+    // simulation lock. An input waits for it before appending to the journal.
+    pub checkpoint: Arc<Mutex<u64>>,
 }
 
 #[derive(Clone)]
@@ -110,6 +116,7 @@ impl Hub {
     async fn register(&self, game: Game) {
         let id = game.world.season.id.clone();
         let table = Table {
+            checkpoint: Arc::new(Mutex::new(game.world.tick)),
             game: Arc::new(RwLock::new(game)),
             ops: Default::default(),
             writer: Default::default(),
@@ -198,19 +205,5 @@ async fn tick(
             .unwrap()
             .turn(&game.world, started.elapsed(), scripts, count, failed);
     }
-    let game = table.game.clone().read_owned().await;
-    let settled = game.world.phase() == Phase::Settled;
-    let disk = disk.clone();
-    let started = Instant::now();
-    let saved = tokio::task::spawn_blocking(move || disk.save(&game))
-        .await
-        .map_err(io::Error::other)
-        .and_then(|r| r);
-    table
-        .ops
-        .lock()
-        .unwrap()
-        .saved(started.elapsed(), saved.is_ok());
-    saved?;
-    Ok(settled)
+    table.checkpoint(disk, retry).await
 }
