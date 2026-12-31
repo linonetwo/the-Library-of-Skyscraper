@@ -143,6 +143,37 @@ export function decide(ctx: RuleContext): RuleDecisionResult {
 `action` 或 `hold` 结束该角色本拍决策；`fallback` 和未接线的 `exit` 继续尝试下一项。
 模块返回的 `memory` 按角色和实例分别保存，下一拍从 `input.memory` 读取。
 
+## 短赛步法：选择落点与托管咏唱
+
+在提供 `world.blink` 的场景中，从本人候选中选点。`x/y/z` 是毫米坐标，
+仅用于观察；意图只传原始 `id`。用 `BlinkRuleDecisionResult` 显式启用 `BlinkIntentDraft`，
+同时支持常规动作、墨印和书架操作。默认 `RuleDecisionResult` 的施法仍仅含墨印。
+本拍决策在下一拍执行，因此用 `ctx.tick + 1` 判断
+是否到达 `readyTick`。以下示例选第一个候选，实际可否施法及落点由权威端复核。
+
+```ts
+import type { RuleContext, BlinkRuleDecisionResult, ChantInput, BlinkChantApi } from '@skyscraper/arena-script-sdk';
+
+export function decide(ctx: RuleContext): BlinkRuleDecisionResult {
+  const b = ctx.world.blink;
+  const point = b?.landings[0];
+  if (!b?.known || !point || ctx.tick + 1 < b.readyTick) return { intents: [] };
+  return { intents: [
+    { type: 'cast', actorId: b.actorId, skillId: 'blink', targetId: point.id, priority: 1 },
+  ] };
+}
+
+export function chantBlink(input: ChantInput, api: BlinkChantApi): void {
+  const point = api.observe();
+  if (point.id === input.targetId) api.decorator(api.pipeline(point));
+}
+```
+
+入口不导出 `chantBlink` 时使用[官方稿](skills/blink.js)。也可以从入口
+`export { chantBlink } from './skills/blink'`。观测和管线产物只能在本次调用中
+按顺序原样传递。少写 `decorator` 能编译，但配方不匹配；异常或返回 Promise
+也不会改用官方稿。训练墨印仍独立使用 `chantInkStrike` 和 `observe → channel → seal`。
+
 ## 后续接口
 
 - `ArenaScriptApi` 的实体/建筑/资源/任务查询、路径估算与目标评分工具。
