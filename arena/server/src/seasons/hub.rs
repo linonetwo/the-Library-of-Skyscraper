@@ -1,5 +1,6 @@
 use super::{
     disk::{Disk, Game},
+    ops::Operations,
     rules,
     schedule::{Phase, Schedule},
     world::World,
@@ -14,13 +15,14 @@ use std::{
     io,
     path::PathBuf,
     sync::Arc,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tokio::sync::{Mutex, RwLock, watch};
 
 #[derive(Clone)]
 pub struct Table {
     pub game: Arc<RwLock<Game>>,
+    pub ops: Arc<std::sync::Mutex<Operations>>,
     // Rule edits and turns share one order. Observers can read a consistent frame
     // while V8 is working or the checkpoint is being flushed.
     pub writer: Arc<Mutex<()>>,
@@ -102,6 +104,7 @@ impl Hub {
         let id = game.world.season.id.clone();
         let table = Table {
             game: Arc::new(RwLock::new(game)),
+            ops: Default::default(),
             writer: Default::default(),
         };
         self.tables.write().await.insert(id.clone(), table.clone());
@@ -146,7 +149,8 @@ async fn tick(
     let game = table.game.read().await;
     let world = &game.world;
     let target = world.season.tick_at(time);
-    if target <= world.tick {
+    let retry = table.ops.lock().unwrap().unsaved;
+    if target <= world.tick && !retry {
         return Ok(world.phase() == Phase::Settled);
     }
     if world.teams.is_empty() {
@@ -155,17 +159,39 @@ async fn tick(
         table.game.write().await.world.tick = target;
         return Ok(done);
     }
-    let turns = (target - world.tick).min(8);
+    let turns = if retry {
+        0
+    } else {
+        target.saturating_sub(world.tick).min(8)
+    };
     drop(game);
     for _ in 0..turns {
+        let started = Instant::now();
         let decisions = rules::run(&table.game.read().await.world, workers).await;
-        table.game.write().await.world.advance(decisions);
+        let scripts = started.elapsed();
+        let count = decisions.len();
+        let failed = decisions.values().filter(|d| d.error.is_some()).count();
+        let mut game = table.game.write().await;
+        game.world.advance(decisions);
+        table
+            .ops
+            .lock()
+            .unwrap()
+            .turn(&game.world, started.elapsed(), scripts, count, failed);
     }
     let game = table.game.clone().read_owned().await;
     let settled = game.world.phase() == Phase::Settled;
     let disk = disk.clone();
-    tokio::task::spawn_blocking(move || disk.save(&game))
+    let started = Instant::now();
+    let saved = tokio::task::spawn_blocking(move || disk.save(&game))
         .await
-        .map_err(io::Error::other)??;
+        .map_err(io::Error::other)
+        .and_then(|r| r);
+    table
+        .ops
+        .lock()
+        .unwrap()
+        .saved(started.elapsed(), saved.is_ok());
+    saved?;
     Ok(settled)
 }

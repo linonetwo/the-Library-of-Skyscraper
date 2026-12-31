@@ -58,6 +58,15 @@ impl Schedule {
 }
 
 impl Season {
+    pub fn locks_at(&self) -> u64 {
+        let window = if self.id.starts_with("official-") {
+            8 * 3600
+        } else {
+            (self.ends_at - self.opens_at) * 2 / 3
+        };
+        self.opens_at + window
+    }
+
     pub fn tick_at(&self, now: u64) -> u64 {
         now.min(self.ends_at).saturating_sub(self.opens_at) / self.tick_seconds
     }
