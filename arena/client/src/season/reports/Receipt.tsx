@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { request, type Directory, type Seat } from "../api";
-import { settlement, type Settlement } from "./settlement";
+import { claimSettlement, readSettlement, type Settlement } from "./settlement";
 
 const labels = { pending: "待领取", claimed: "已领取", blocked: "待复核" };
 
@@ -57,18 +57,16 @@ function Lookup({ seat, initial }: { seat?: Seat; initial?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function run(method: "GET" | "POST") {
-    if (busy || (method === "POST" && data?.state !== "pending")) return;
+  async function run(shown?: Settlement) {
+    if (busy) return;
     setBusy(true);
     setError("");
     setData(undefined);
     try {
       setData(
-        await settlement(
-          id.trim(),
-          method,
-          seat?.playerId ?? (method === "POST" ? data?.playerId : undefined),
-        ),
+        shown
+          ? await claimSettlement(shown)
+          : await readSettlement(id.trim(), seat?.playerId),
       );
     } catch (e) {
       setError((e as Error).message);
@@ -81,7 +79,7 @@ function Lookup({ seat, initial }: { seat?: Seat; initial?: string }) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void run("GET");
+          void run();
         }}
       >
         {seat ? (
@@ -109,8 +107,10 @@ function Lookup({ seat, initial }: { seat?: Seat; initial?: string }) {
       {data && <Proof data={data} />}
       {data?.state === "pending" && (
         <>
-          <small>领取仅确认本场成绩，不改变积分，不发放资产。</small>
-          <button className="sc-gold" onClick={() => run("POST")}>
+          <small>
+            确认席位 {data.playerId} 的成绩，不改变积分，不发放资产。
+          </small>
+          <button className="sc-gold" onClick={() => run(data)}>
             领取成绩凭据
           </button>
         </>
