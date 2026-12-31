@@ -1,0 +1,183 @@
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+  type WheelEvent,
+} from "react";
+import {
+  center,
+  clamp,
+  firstFocus,
+  pan,
+  project,
+  rise,
+  type Actor,
+  type HallView,
+  type Point,
+} from "./model";
+import { paint } from "./paint";
+import type { Art } from "./art";
+
+type XY = Omit<Point, "z">;
+type Target = { id: string } | Point;
+type Lens = { target: Target; scale: number };
+
+function gesture(points: Map<number, XY>) {
+  const [a, b = a] = points.values();
+  return {
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
+    span: Math.hypot(a.x - b.x, a.y - b.y),
+  };
+}
+
+export function useLens(v: HallView, player: string, art?: Art) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const pointers = useRef(new Map<number, XY>()).current;
+  const moved = useRef(false);
+  const [size, setSize] = useState({ w: innerWidth, h: innerHeight });
+  const [lens, setLens] = useState<Lens>(() => {
+    const first = firstFocus(v, player);
+    return { target: first ? { id: first.id } : center(v, 0), scale: 1 };
+  });
+  const target = lens.target;
+  const following =
+    "id" in target
+      ? (v.actors.find((a) => a.id === target.id) ?? firstFocus(v, player))
+      : undefined;
+  const focus = "id" in target ? (following ?? center(v, 0)) : target;
+  const floor = Math.floor(focus.z / v.storey);
+  const near = clamp(Math.min(size.w / 970, size.h / 630), 0.85, 1.68);
+  const fit = Math.min(
+    (size.w - 36) / ((v.width + v.depth) * 0.064),
+    (size.h - 166) /
+      ((v.width + v.depth) * 0.032 + v.storey * rise * (floor + 1)),
+  );
+  const minZoom = Math.max(0.05, fit);
+  const zoom = near * lens.scale;
+  useLayoutEffect(() => {
+    const el = canvas.current!;
+    const resize = new ResizeObserver(() => {
+      const { clientWidth: w, clientHeight: h } = el;
+      const ratio = Math.min(devicePixelRatio, 2);
+      el.width = Math.round(w * ratio);
+      el.height = Math.round(h * ratio);
+      setSize({ w, h });
+    });
+    resize.observe(el);
+    return () => resize.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    if (!art) return;
+    const frame = requestAnimationFrame(() => {
+      const c = canvas.current?.getContext("2d");
+      if (c && c.canvas.width && c.canvas.height)
+        paint(c, art, v, {
+          focus,
+          player,
+          scale: zoom,
+          following: following?.id,
+        });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [art, v, lens, size, player]);
+
+  const follow = (a?: Actor) =>
+    setLens({ target: a ? { id: a.id } : center(v, 0), scale: 1 });
+  const changeFloor = (n: number) =>
+    setLens((l) => ({
+      ...l,
+      target: { x: focus.x, y: focus.y, z: n * v.storey },
+    }));
+  const fitAll = () =>
+    setLens({
+      target: pan(v, center(v, floor), 0, ((floor - 1) * v.storey * rise) / 2),
+      scale: minZoom / near,
+    });
+  function adjust(factor: number, from?: XY, to = from) {
+    setLens((prev) => {
+      const old = prev.scale * near;
+      const next = clamp(old * factor, minZoom, near * 2.2);
+      const target =
+        from && to
+          ? pan(
+              v,
+              "id" in prev.target ? focus : prev.target,
+              from.x / old - to.x / next,
+              from.y / old - to.y / next,
+            )
+          : prev.target;
+      return { target, scale: next / near };
+    });
+  }
+  function local(e: { clientX: number; clientY: number }) {
+    const r = canvas.current!.getBoundingClientRect();
+    return {
+      x: e.clientX - r.left - r.width / 2,
+      y: e.clientY - r.top - r.height / 2,
+    };
+  }
+  function pick(p: XY) {
+    const eye = project(focus);
+    const hit = v.actors
+      .filter((a) => Math.floor(a.z / v.storey) === floor)
+      .map((a) => {
+        const foot = project(a);
+        const dx = (foot.x - eye.x) * zoom - p.x;
+        const dy = (foot.y - eye.y - 68) * zoom - p.y;
+        return {
+          a,
+          distance: Math.hypot(
+            dx / Math.max(22, 40 * zoom),
+            dy / Math.max(22, 83 * zoom),
+          ),
+        };
+      })
+      .sort((a, b) => a.distance - b.distance)[0];
+    if (hit && hit.distance <= 1) follow(hit.a);
+  }
+  const release = (e: PointerEvent) => pointers.delete(e.pointerId);
+  const events = {
+    onPointerDown(e: PointerEvent) {
+      if (e.button !== 0 || pointers.size >= 2) return;
+      moved.current = pointers.size > 0;
+      pointers.set(e.pointerId, local(e));
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    onPointerMove(e: PointerEvent) {
+      if (!pointers.has(e.pointerId)) return;
+      const before = gesture(pointers);
+      const p = local(e);
+      if (!moved.current && Math.hypot(p.x - before.x, p.y - before.y) < 5)
+        return;
+      moved.current = true;
+      pointers.set(e.pointerId, p);
+      const after = gesture(pointers);
+      adjust(
+        before.span > 4 && after.span > 4 ? after.span / before.span : 1,
+        before,
+        after,
+      );
+    },
+    onPointerUp(e: PointerEvent) {
+      if (pointers.has(e.pointerId) && !moved.current) pick(local(e));
+      release(e);
+    },
+    onLostPointerCapture: release,
+    onPointerCancel: release,
+    onWheel(e: WheelEvent) {
+      adjust(Math.exp(-clamp(e.deltaY, -140, 140) * 0.002), local(e));
+    },
+  };
+  return {
+    canvas,
+    events,
+    following,
+    floor,
+    follow,
+    changeFloor,
+    adjust,
+    fitAll,
+  };
+}
