@@ -1,6 +1,7 @@
 use super::*;
 use tokio::time::timeout;
 mod cadence;
+mod rotation;
 
 #[tokio::test]
 async fn shutdown_reports_failure_but_finishes_other_seasons() {
