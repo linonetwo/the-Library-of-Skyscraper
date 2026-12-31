@@ -77,9 +77,6 @@ export type Room = {
 export function coordinates(text: string) {
   return text.replace(/pcg:(-?\d+):(-?\d+)/g, "($1, $2)");
 }
-export function seats(s: Season) {
-  return s.bots == null ? "" : `真人 ${s.players - s.bots} · AI ${s.bots}`;
-}
 export const techNames = {
   logistics: "物流",
   construction: "建设",

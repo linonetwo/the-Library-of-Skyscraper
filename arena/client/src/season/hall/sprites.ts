@@ -3,6 +3,7 @@ import { bodyHeight, project, type Furniture } from "./model";
 import type { Pose } from "./motion";
 import type { Reaction } from "./effects";
 import type { footing } from "./footing";
+import type { silhouettes } from "./bolt/depth";
 
 // Atlas furniture shares a 64,172 foot pivot. Keep detail inside each
 // furnishing rather than filling the server's empty slots or walkways.
@@ -127,6 +128,7 @@ export function actor(
   contested: boolean,
   stair?: ReturnType<typeof footing>,
   reaction?: Reaction,
+  record?: ReturnType<typeof silhouettes>["record"],
 ) {
   const { x, y } = project(a);
   c.save();
@@ -172,6 +174,12 @@ export function actor(
         ? art.gatherer
         : art.scout;
   const w = (h * figure.width) / figure.height;
+  function piece(
+    ...rect: [number, number, number, number, number, number, number, number]
+  ) {
+    record?.(a, figure, c.getTransform(), rect);
+    c.drawImage(figure, ...rect);
+  }
   c.scale(turn, 1);
   const lean =
     reaction?.lean ?? (walking ? (slope ? 6 : 3) : a.role === "scout" ? 2 : 0);
@@ -216,8 +224,7 @@ export function actor(
     c.save();
     c.translate(0, -joint - bob);
     c.transform(1, 0, swing / joint, (joint + sole + bob) / joint, 0, 0);
-    c.drawImage(
-      figure,
+    piece(
       x * figure.width,
       figure.height * cut,
       figure.width * fraction,
@@ -253,8 +260,7 @@ export function actor(
     }
     c.restore();
   }
-  c.drawImage(
-    figure,
+  piece(
     0,
     0,
     figure.width,

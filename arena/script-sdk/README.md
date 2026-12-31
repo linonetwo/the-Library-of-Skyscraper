@@ -204,6 +204,17 @@ export function chantSlowNet(input: ChantInput, api: SlowNetChantApi): void {
 不导出 `chantSlowNet` 时使用[慢网官方稿](skills/slow-net.js)。与步法同为三步，
 但不能跨技能复用观测或管线结果。网的范围、持续时间和减速由权威端结算。
 
+## 穿井书箭：选择授权的 PvE 实例
+
+[完整规则](examples/folio-bolt.ts) 用 `FolioBoltRuleDecisionResult` 显式启用书箭。
+若为整个模块标注类型，用 `ActionRuleModule<FolioBoltRuleDecisionResult>`。
+旧的默认联合、书架、步法、慢网和 `ActionRuleModule` 默认返回值均不加书箭。
+
+仅从 `ctx.world.folioBolt?.targets` 选择 `targetId`，保留完整实例 ID。
+`x/y/z` 是观测时的瞄点（毫米，已包含眼高），不是预报的命中点。
+可见不代表弹道无阻。宿主只记录本次观测与调用链，释放、飞行、首碰及伤害由权威端决定。
+不导出 `chantFolioBolt` 时使用[官方稿](skills/folio-bolt.js)。
+
 ## 后续接口
 
 - `ArenaScriptApi` 的实体/建筑/资源/任务查询、路径估算与目标评分工具。

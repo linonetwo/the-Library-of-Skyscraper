@@ -1,7 +1,7 @@
 use super::*;
 use crate::seasons::pages::Operation;
 
-fn learned() -> World {
+pub(super) fn learned() -> World {
     let mut w = world();
     let shelf = Hex(4, 0)
         .near(2)
@@ -27,7 +27,7 @@ fn learned() -> World {
     w
 }
 
-fn fold(tick: u64, target: &str) -> Outcome {
+pub(super) fn fold(tick: u64, target: &str) -> Outcome {
     let mut out = aim(tick, GUARD, target);
     out.intents[0].action = serde_json::from_value(json!({
         "type":"cast","skillId":"blink","targetId":target

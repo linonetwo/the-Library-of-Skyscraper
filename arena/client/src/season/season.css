@@ -192,6 +192,33 @@
 .sc:has(.sc-sheet.plan) .sc-map {
   margin-right: 360px;
 }
+/* The camera measures .sc-map. Keep the sheet and its reserved space identical
+   while leaving at least half the stage for the map, except on portrait phones. */
+@media (width > 650px), (orientation: landscape) {
+  .sc:has(.sc-sheet.events) {
+    --sc-side-width: min(420px, 50%);
+  }
+  .sc:has(.sc-sheet.rank) {
+    --sc-side-width: min(360px, 50%);
+  }
+  .sc .sc-sheet:is(.events, .rank) {
+    width: var(--sc-side-width);
+  }
+  .sc:has(.sc-sheet:is(.events, .rank)) .sc-map {
+    margin-right: var(--sc-side-width);
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .sc .sc-sheet:is(.events, .rank) {
+    margin-top: 0;
+    padding-block: 6px;
+  }
+}
+@media (max-width: 910px) and (max-height: 500px) and (orientation: landscape) {
+  .sc:has(.sc-sheet:is(.events, .rank)) :is(.sc-squad, .sc-tools) {
+    display: none;
+  }
+}
 .sc-sheet h2 {
   font-size: 19px;
   letter-spacing: 0.04em;
@@ -535,5 +562,20 @@
   }
   .sc-gate > a {
     margin: -12px;
+  }
+}
+/* On short phones, put zoom controls beside the squad instead of above it. */
+@media (min-width: 480px) and (max-width: 650px) and (orientation: landscape) {
+  .sc:has(.sc-map):not(:has(.sc-sheet)) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .sc > :is(header, .sc-map, footer) {
+    grid-column: 1 / -1;
+  }
+  .sc .sc-tools {
+    grid-area: 4 / 2;
+  }
+  .sc > :is(.sc-squad, footer) {
+    padding-block: 0;
   }
 }

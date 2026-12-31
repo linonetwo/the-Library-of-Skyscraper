@@ -52,6 +52,7 @@ impl Job<'_> {
                     "maxHp":actor.max_hp,"worldPosition":{"x":p.x,"y":p.y},"state":actor.state});
                 if actor.owner == super::super::pve::OWNER {
                     enemy["pve"] = json!(true);
+                    enemy["speedMilli"] = json!(world.pve_speed(actor));
                 }
                 enemies.push(enemy);
             }
@@ -76,7 +77,7 @@ impl Job<'_> {
         }
 
         // Neither the project files nor the source map are runner inputs.
-        json!({
+        let mut request = json!({
             "bundle": {"sourceHash": bundle["sourceHash"], "code": bundle["code"]},
             "context": {
                 "tick": tick,
@@ -95,6 +96,10 @@ impl Job<'_> {
                     "remainingBudgetTokens": 10000,
                 },
             }
-        })
+        });
+        if world.nets.is_some() {
+            request["context"]["world"]["slowNet"] = world.net_view(self.owner);
+        }
+        request
     }
 }

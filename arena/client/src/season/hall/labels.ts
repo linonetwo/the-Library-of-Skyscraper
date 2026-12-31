@@ -1,8 +1,9 @@
+import { isEnglish, seasonLanguage } from "../language.ts";
 import { clamp, type Actor } from "./model.ts";
 import { bindings, type Net } from "./net/field.ts";
 
-export function combatText(language = globalThis.navigator?.language ?? "zh") {
-  const en = /^en(-|$)/i.test(language);
+export function combatText(language = seasonLanguage) {
+  const en = isEnglish(language);
   return {
     own: en ? "Ally" : "我方",
     rival: en ? "Rival" : "对方",
