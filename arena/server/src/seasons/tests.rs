@@ -59,6 +59,31 @@ fn unattended_delivery_builds_a_tower_then_settles() {
 }
 
 #[test]
+fn reassignment_finishes_delivery_before_contesting_an_open_objective() {
+    let mut w = arena(1);
+    for _ in 0..3 {
+        w.advance(BTreeMap::new());
+    }
+    let cargo = w.actors["p1-scout"].cargo;
+    assert!(cargo > 0);
+    w.apply(Change::Strategy(
+        "p1".into(),
+        Plan {
+            preset: Preset::Expand,
+            target: None,
+        },
+    ));
+    for _ in 0..6 {
+        w.advance(BTreeMap::new());
+    }
+    let scout = &w.actors["p1-scout"];
+    assert_eq!(scout.cargo, 0);
+    assert!(w.teams["p1"].report.delivered >= cargo);
+    assert_eq!(w.room(scout.room_id).owner, Some("p1"));
+    assert_ne!(scout.room_id, Hex::default());
+}
+
+#[test]
 fn opposing_fatal_hits_resolve_together() {
     let mut w = arena(2);
     for id in ["p1-guard", "p2-guard"] {

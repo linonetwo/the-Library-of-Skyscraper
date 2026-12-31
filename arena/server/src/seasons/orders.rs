@@ -70,7 +70,9 @@ impl World {
         let destination = player
             .plan
             .target
-            .filter(|&h| self.room(h).resources > 0)
+            .filter(|&h| {
+                self.kind(h) == Kind::Resource && (h != here || self.room(h).resources > 0)
+            })
             .or_else(|| {
                 player
                     .home
@@ -107,13 +109,25 @@ impl World {
         {
             return self.supply(actor);
         }
+        // A new assignment must not strand the previous job's cargo.
+        if actor.cargo > 0 {
+            return if here == player.home {
+                Order::Deliver
+            } else {
+                Order::Move(player.home)
+            };
+        }
         let target = player
             .plan
             .target
             .unwrap_or_else(|| match player.plan.preset {
                 Preset::Defend => player.home,
                 Preset::Gather => player.home.step(Hex::default()),
-                Preset::Expand => Hex::default(),
+                Preset::Expand => match self.phase() {
+                    Phase::Opening => Hex(player.home.0, player.home.1 + 1),
+                    Phase::Expansion => player.home.step(Hex::default()).step(Hex::default()),
+                    _ => Hex::default(),
+                },
             });
         if here != target {
             return Order::Move(target);
