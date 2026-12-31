@@ -18,15 +18,28 @@ pub(super) struct Book {
     pub ready: u64,
 }
 
+#[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub(super) enum Ground {
+    #[default]
+    Step,
+    Net,
+}
+
 #[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq)]
 pub(super) struct Landing {
+    #[serde(default)]
+    pub kind: Ground,
     pub step: usize,
     pub point: Point,
 }
 
 impl Landing {
     pub fn id(&self) -> String {
-        format!("hall-step:{}", self.step)
+        let route = match self.kind {
+            Ground::Step => "hall-step",
+            Ground::Net => "net",
+        };
+        format!("{route}:{}", self.step)
     }
 }
 
@@ -59,7 +72,11 @@ impl World {
             {
                 return None;
             }
-            Some(Landing { step, point })
+            Some(Landing {
+                kind: Ground::Step,
+                step,
+                point,
+            })
         })
     }
 

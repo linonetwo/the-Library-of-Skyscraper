@@ -29,14 +29,14 @@ impl World {
         to: Point,
         channel: Channel,
     ) -> bool {
-        atrium::trace(from, to, channel).is_ok()
-            && (from.z.max(to.z) < atrium::STOREY
-                || from.z.min(to.z) >= 2 * atrium::STOREY
-                || !self
-                    .hall_plan(id)
-                    .screens
-                    .iter()
-                    .any(|s| s.blocks(from, to)))
+        if channel == Channel::Projectile {
+            // Unlike a flying projectile, the boolean API rejects either
+            // endpoint outside the hall before doing any arithmetic.
+            return atrium::inside(from)
+                && atrium::inside(to)
+                && self.first_contact(id, from, to, &[]).is_none();
+        }
+        atrium::trace(from, to, channel).is_ok() && self.cover_entry(id, from, to).is_none()
     }
 
     pub(in crate::seasons) fn clear_shot(&self, a: &Actor, b: &Actor) -> bool {

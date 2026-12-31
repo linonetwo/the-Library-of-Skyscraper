@@ -80,17 +80,12 @@ impl World {
             };
             points.advance(self.tick, &self.season);
             self.resource_pve = Some(points);
+            self.nets = Some(Default::default());
         }
     }
 
     pub(super) fn pve_mobile(&self) -> bool {
         self.resource_pve.as_ref().is_some_and(|p| p.mobile)
-    }
-
-    // Per mille at the guard's current foot, after this turn's releases.
-    pub(super) fn pve_speed(&self, a: &Actor) -> u32 {
-        debug_assert_eq!(a.owner, OWNER);
-        1000
     }
 
     pub(super) fn guard_attack(

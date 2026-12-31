@@ -31,9 +31,9 @@ export function createProject(files, entry) {
   for (const [name, text] of sdkSources) sources.set(name, text);
   sources.set('/shared/tactical.ts', readFileSync(new URL('../../shared/tactical.ts', import.meta.url), 'utf8'));
   sources.set('/contract.ts', `
-import type { ActionRuleModule } from '/sdk/index.ts';
+import type { ActionRuleModule, FolioBoltRuleDecisionResult } from '/sdk/index.ts';
 import * as rule from ${JSON.stringify(entryPath)};
-const contract: ActionRuleModule = rule;
+const contract: ActionRuleModule<FolioBoltRuleDecisionResult> = rule;
 `);
   function resolve(specifier, importer) {
     if (specifier === '@skyscraper/arena-script-sdk') return '/sdk/index.ts';

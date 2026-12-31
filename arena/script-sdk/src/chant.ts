@@ -1,4 +1,4 @@
-import type { BlinkLanding, SlowNetAnchor } from './views.ts';
+import type { BlinkLanding, BoltTarget, SlowNetAnchor } from './views.ts';
 
 declare const observationHandle: unique symbol;
 declare const channelHandle: unique symbol;
@@ -32,3 +32,8 @@ export type SlowNetObservation = SlowNetAnchor & { readonly [observationHandle]:
 export interface SlowNetRoute { readonly [pipelineHandle]: 'slow-net' }
 export type SlowNetChantApi = PointChantApi<SlowNetObservation, SlowNetRoute>;
 export type ChantSlowNet = (input: ChantInput, api: SlowNetChantApi) => void;
+
+export type FolioBoltObservation = BoltTarget & { readonly [observationHandle]: 'folio-bolt' };
+export interface FolioBoltRoute { readonly [pipelineHandle]: 'folio-bolt' }
+export type FolioBoltChantApi = PointChantApi<FolioBoltObservation, FolioBoltRoute>;
+export type ChantFolioBolt = (input: ChantInput, api: FolioBoltChantApi) => void;
