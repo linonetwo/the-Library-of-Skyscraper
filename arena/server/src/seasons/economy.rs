@@ -193,7 +193,13 @@ impl World {
     }
 
     /// Called after simultaneous combat, before recovery and periodic income.
-    pub fn study(&mut self, id: &str, room: Hex, tech: Tech, contested: bool) {
+    pub fn study(
+        &mut self,
+        id: &str,
+        room: Hex,
+        tech: Tech,
+        contested: bool,
+    ) -> Option<&'static str> {
         let shelf = matches!(self.kind(room), Kind::Shelf | Kind::Core);
         let actor = self.actors.get_mut(id).unwrap();
         let team = self.teams.get_mut(&actor.owner).unwrap();
@@ -216,7 +222,7 @@ impl World {
         let (blocked_reason, spent) = match result {
             Err(reason) => {
                 actor.state = "blocked".into();
-                (Some(reason.to_owned()), Cost::default())
+                (Some(reason), Cost::default())
             }
             Ok(cost) => {
                 actor.cargo -= cost.cargo;
@@ -237,22 +243,22 @@ impl World {
             }
         };
         let level = economy.level(tech);
-        let completed = blocked_reason.is_none();
         economy.last_study = Some(Receipt {
             tick: self.tick,
             actor_id: id.into(),
             room_id: room,
             tech,
             level,
-            blocked_reason,
+            blocked_reason: blocked_reason.map(str::to_owned),
             spent,
         });
-        if completed {
+        if blocked_reason.is_none() {
             team.record(
                 self.tick,
                 "study",
                 format!("{id} 完成研读，{tech:?} 达到 {level} 级"),
             );
         }
+        blocked_reason
     }
 }

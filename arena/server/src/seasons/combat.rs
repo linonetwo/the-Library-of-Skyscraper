@@ -3,8 +3,9 @@ use std::collections::BTreeMap;
 
 impl World {
     /// Resolve hits from a single pre-movement frame. A unit that falls can still land its blow.
-    pub fn fight(&mut self, orders: &BTreeMap<String, Order>) {
+    pub fn fight(&mut self, orders: &BTreeMap<String, Order>) -> BTreeMap<String, &'static str> {
         let index = Index::new(self);
+        let mut blocked = BTreeMap::new();
         let mut hits: BTreeMap<String, BTreeMap<String, u32>> = BTreeMap::new();
         for (id, order) in orders {
             let Order::Attack(target) = order else {
@@ -12,13 +13,16 @@ impl World {
             };
             let a = &self.actors[id];
             let Some(b) = self.actors.get(target) else {
+                blocked.insert(id.clone(), "invalidTarget");
                 continue;
             };
-            if a.room_id == b.room_id
-                && a.owner != b.owner
-                && b.hp > 0
-                && b.room_id != self.teams[&b.owner].player.home
-            {
+            if a.owner == b.owner || b.hp == 0 {
+                blocked.insert(id.clone(), "invalidTarget");
+            } else if a.room_id != b.room_id {
+                blocked.insert(id.clone(), "outOfRange");
+            } else if b.room_id == self.teams[&b.owner].player.home {
+                blocked.insert(id.clone(), "baseProtected");
+            } else {
                 let power = if a.role == "guard" { 25 } else { 15 };
                 let power = power + 2 * self.teams[&a.owner].economy.level(Tech::Combat);
                 *hits
@@ -67,6 +71,7 @@ impl World {
                 team.record(self.tick, "downed", format!("{id} 倒地，8 拍后从据点返回"));
             }
         }
+        blocked
     }
 
     pub fn recover(&mut self) {

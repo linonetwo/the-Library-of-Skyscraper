@@ -24,16 +24,19 @@ pub enum Order {
     Study(Hex, Tech),
 }
 
+pub(super) fn selected<'a>(actor: &Actor, intents: &'a [ScriptIntent]) -> Option<&'a ScriptIntent> {
+    intents
+        .iter()
+        .filter(|i| i.actor_id == actor.id)
+        .max_by(|a, b| a.priority.total_cmp(&b.priority))
+}
+
 fn script_order(
     actor: &Actor,
     intents: &[ScriptIntent],
     area: &std::collections::BTreeSet<Hex>,
 ) -> Order {
-    let Some(choice) = intents
-        .iter()
-        .filter(|i| i.actor_id == actor.id)
-        .max_by(|a, b| a.priority.total_cmp(&b.priority))
-    else {
+    let Some(choice) = selected(actor, intents) else {
         return Order::Wait;
     };
     let here = String::from(actor.room_id);
