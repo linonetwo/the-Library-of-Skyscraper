@@ -48,6 +48,7 @@ type Scene = {
   pieces: Piece[];
   railings: number[];
   cut?: Cut;
+  window?: Cut;
 };
 
 function program(gl: WebGL2RenderingContext) {
@@ -76,7 +77,8 @@ function program(gl: WebGL2RenderingContext) {
   const uniform = (name: string) => gl.getUniformLocation(p, name);
   const projection = uniform("uProject"),
     roof = uniform("uRoof"),
-    slice = uniform("uSlice");
+    slice = uniform("uSlice"),
+    opening = uniform("uWindow");
   const phase = uniform("uPhase"),
     age = uniform("uAge"),
     seed = uniform("uSeed"),
@@ -164,6 +166,9 @@ function program(gl: WebGL2RenderingContext) {
     gl.uniform1f(roof, (active + (cut ? 2 : 1)) * v.storey);
     gl.uniform1f(phase, -2);
     gl.uniform4f(slice, 0, 0, 0, 0);
+    const w = scene.window;
+    if (w) gl.uniform4f(opening, w.x, w.y, w.z, rise / 0.064);
+    else gl.uniform4f(opening, 0, 0, 0, 0);
     for (let level = 0; level <= active; level++) mesh(solids(v, level), false);
     if (scene.railings.length) mesh(new Float32Array(scene.railings), false);
     if (cut) {
