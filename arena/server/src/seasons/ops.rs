@@ -19,6 +19,7 @@ pub struct Operations {
 #[serde(rename_all = "camelCase")]
 pub enum Admission {
     Open,
+    Paused,
     Full,
     Locked,
     Recovering,
@@ -30,6 +31,7 @@ impl Admission {
     pub fn reason(self) -> Option<&'static str> {
         match self {
             Self::Open => None,
+            Self::Paused => Some("本分片暂停招收新队，原席位可重连"),
             Self::Full => Some("本场已满，请选择新场次"),
             Self::Locked => Some("报名已结束，原席位可重连"),
             Self::Recovering => Some("服务器正在恢复赛局"),
@@ -71,7 +73,7 @@ impl Operations {
         self.save_errors += u64::from(!ok);
     }
 
-    pub fn admission(&self, world: &World, now: u64) -> Admission {
+    pub fn admission(&self, world: &World, now: u64, paused: bool) -> Admission {
         let season = &world.season;
         if world.phase() == Phase::Settled {
             return Admission::Settled;
@@ -88,10 +90,13 @@ impl Operations {
         if self.slow >= 3 {
             return Admission::Busy;
         }
+        if paused {
+            return Admission::Paused;
+        }
         Admission::Open
     }
 
-    pub fn metrics(&self, world: &World, now: u64, out: &mut String) {
+    pub fn metrics(&self, world: &World, now: u64, paused: bool, out: &mut String) {
         let season = &world.season;
         let lag = season.tick_at(now).saturating_sub(world.tick);
         for (name, value) in [
@@ -109,7 +114,7 @@ impl Operations {
             ("ready", u64::from(!self.unsaved && lag <= 1)),
             (
                 "admitting",
-                u64::from(self.admission(world, now) == Admission::Open),
+                u64::from(self.admission(world, now, paused) == Admission::Open),
             ),
         ] {
             writeln!(
@@ -133,7 +138,7 @@ mod tests {
         let mut world = World::new(season, 8 * 3600);
         let owner = world.join("ticket".into());
         let ops = Operations::default();
-        assert_eq!(ops.admission(&world, 8 * 3600), Admission::Locked);
+        assert_eq!(ops.admission(&world, 8 * 3600, true), Admission::Locked);
         assert_eq!(world.state(&owner)["player"]["id"], owner);
         assert_eq!(world.phase(), Phase::Opening);
     }
@@ -143,18 +148,21 @@ mod tests {
         let world = World::new(Schedule::new("short", 2).unwrap().current(0), 0);
         let mut ops = Operations::default();
         let d = Duration::from_secs(2);
-        assert_eq!(ops.admission(&world, 4), Admission::Recovering);
+        assert_eq!(ops.admission(&world, 4, true), Admission::Recovering);
         ops.saved(d, false);
-        assert_eq!(ops.admission(&world, 0), Admission::Recovering);
+        assert_eq!(ops.admission(&world, 0, true), Admission::Recovering);
         ops.saved(Duration::ZERO, true);
         for _ in 0..3 {
             ops.turn(&world, d, d, 3, 1)
         }
-        assert_eq!(ops.admission(&world, 0), Admission::Busy);
+        assert_eq!(ops.admission(&world, 0, true), Admission::Busy);
         ops.turn(&world, Duration::ZERO, Duration::ZERO, 3, 0);
-        assert_eq!(ops.admission(&world, 0), Admission::Open);
+        assert_eq!(ops.admission(&world, 0, false), Admission::Open);
+        assert_eq!(ops.admission(&world, 0, true), Admission::Paused);
         let mut metrics = String::new();
-        ops.metrics(&world, 0, &mut metrics);
+        ops.metrics(&world, 0, true, &mut metrics);
+        assert!(metrics.contains("arena_season_admitting{season=\"short-0\"} 0\n"));
+        assert!(metrics.contains("arena_season_ready{season=\"short-0\"} 1\n"));
         assert!(metrics.contains("arena_season_script_calls_total{season=\"short-0\"} 12\n"));
         assert!(metrics.contains("arena_season_checkpoint_errors_total{season=\"short-0\"} 1\n"));
     }
