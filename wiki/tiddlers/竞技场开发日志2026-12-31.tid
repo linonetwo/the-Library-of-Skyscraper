@@ -1,5 +1,5 @@
 created: 20261231084900000
-modified: 20261231105200000
+modified: 20261231113400000
 tags: 竞技场开发日志 竞技场目录：日报
 title: 竞技场开发日志2026-12-31
 type: text/vnd.tiddlywiki
@@ -58,6 +58,32 @@ type: text/vnd.tiddlywiki
 [[阶段归档 #307|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/307]] 与 [[轨迹 #306|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/306]]：个人测试场开局发布两版、换预制、重启取回原席位再回滚；第 147 拍物流二级、交付 88。第 200、400、600 拍冻结分项，最后 239 分、第 4 名。赛后 120 秒移出活跃列表，再启动仍凭原席位取回相同战报。[[慢盘保存 #314|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/314]] 将周期写合并到后台；实测一份存档写入耗时 7.88 秒时，两场仍跟上时钟。进程停机故障演练客户端和最终磁盘同为 1037 拍。
 
 [[战区网关 #315|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/315]]：同机两个独立权威进程，每个 64 支 TS 队与 192 支预制队。两轮 94,390 次请求，512 个原席位恢复。停掉一台时另一台推进 30 拍并可改策。首轮节点一第 34 拍出现一次脚本超时，下一拍恢复；同配置复跑通过。[[签名席位 #312|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/312]] 与 [[身份网关 #318|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/318]] 用本机模拟身份端点演练满员后换设备恢复。跨主机与真实身份接入单独验收。
+
+!! 进入战区书厅
+
+[img[竞技场1231实战书厅.jpg]]
+
+[[可见书厅 #326|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/326]] · [[跨层行动 #328|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/328]] · [[双端镜头 #329|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/329]] · [[视线与挡射 #331|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/331]]
+
+从网页版选一个带「己方」的房间 → 进入书厅。图左是 1440×900 的桌面队进入二层，右边是 390×844 手机队停在中桥。同局不同处，分别由脚本前往三层和桥上，手动切层、整厅和返回战略图均跑通。服务器随开局固定生成配方，提供同一间三层大厅内的楼板、梯段、灯具和驻留队员。镜头根据队员高度选择主层。站姿、栏杆质感、家具遮挡继续打磨。
+
+在「规则」的 `main.ts` 里用下面的指令即可复现上楼。`hall:bridge` 停在桥中，`hall:ground` 走回底层。该示例只控制侦察员。
+
+```ts
+import type { RuleContext, RuleDecisionResult } from '@skyscraper/arena-script-sdk';
+export function decide(ctx: RuleContext): RuleDecisionResult {
+  const scout = ctx.squad.actors.find(a => a.role === "scout")!;
+  return { intents: [{ type: "climb", actorId: scout.id, edgeId: "hall:upper", priority: 50 }] };
+}
+```
+
+实测塔梯：程序发布时，侦察员已从 (4,0) 走到 (3,0)。西梯第 13 拍进入，重启后第 14 拍继续，第 26 拍进入中桥，第 47 拍到三层；改规则后第 77 拍再过桥，第 98 拍返回底层。另在集成版 3b31406 重跑两席，往返同样成功。桥下射手、桥上目标的模拟结算：同伴到达桥上时目标可观察，下面射手仍被桥板挡住，射手上桥后敌人生命 100→75。
+
+!! 线上与排位准备
+
+* 第一场开发短赛在第 5400 拍自然结算，后续重启仍保持 5400，另一场继续 4396→4399。[[同拍试跑 MCP #323|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/323]] 实测线上三人采集、草稿三人待命；[[书厅 MCP #327|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/327]] 读取两席不同房间。
+* [[采运改进 #324|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/324]] 按本拍剩余材料预留额度。同起点、库存与队伍，两个 45 拍采样：旧例采集受阻 22/76，新例 0/75；每轮交付 92→133。其他队仍可争抢。
+* [[双节点工具 #322|https://github.com/linonetwo/the-Library-of-Skyscraper/pull/322]] 和模拟身份联调：512 席强杀恢复 512/512，20,642 次请求，0 脚本超时。另做约 3 秒慢盘重连，读锁恢复已存在的签名席位耗时从 3029 ms 降到 7 ms，战区仍前进 3 拍。正式运营仍需跨主机与长期观测。
 
 !! 书厅里的视线
 
