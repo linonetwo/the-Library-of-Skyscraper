@@ -1,4 +1,4 @@
-import type { Locomotion, MobilityEdge, TravelSegment } from './mobility.ts';
+import type { Locomotion, MobilityEdge, Point3Milli, TravelSegment } from './mobility.ts';
 import type { TacticalSnapshot, ScenarioId } from './tactics.ts';
 type ReadonlyView<T> = { readonly [K in keyof T]: ReadonlyView<T[K]> };
 
@@ -30,6 +30,10 @@ export interface ActorScriptView {
   readonly state: string;
   readonly cargo: number;
   readonly cargoCapacity: number;
+  /** Season hall: climb edges hall:ground, hall:bridge, hall:upper. */
+  readonly hallStep?: number;
+  readonly hallPosition?: ReadonlyView<Point3Milli>;
+  readonly hallSurface?: 'floor' | 'stair' | 'bridge';
   /** Authoritative ground tiles; arrival commits roomId only after travel finishes. */
   readonly worldPosition?: { readonly x: number; readonly y: number };
   readonly worldHeightMilli?: number;

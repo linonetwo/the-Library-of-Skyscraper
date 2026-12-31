@@ -95,6 +95,8 @@ pub struct Actor {
     pub owner: String,
     pub role: String,
     pub room_id: Hex,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hall_step: Option<usize>,
     pub hp: u32,
     pub max_hp: u32,
     pub cargo: u32,
@@ -154,6 +156,7 @@ impl World {
                     owner: id.clone(),
                     role: role.into(),
                     room_id: home,
+                    hall_step: None,
                     hp: 100,
                     max_hp: 100,
                     cargo: 0,
