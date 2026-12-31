@@ -158,6 +158,8 @@ export interface SeasonPages {
 type SpellPoint = Readonly<Point3Milli> & { readonly id: EntityId };
 export type BlinkLanding = SpellPoint;
 export type SlowNetAnchor = SpellPoint;
+/** Visible PvE instance and observed aim point in mm, not a predicted impact. */
+export type BoltTarget = SpellPoint;
 interface PointSpellView {
   readonly known: boolean;
   readonly readyTick: number;
@@ -169,10 +171,14 @@ export interface BlinkView extends PointSpellView {
 export interface SlowNetView extends PointSpellView {
   readonly anchors: readonly SlowNetAnchor[];
 }
+export interface FolioBoltView extends PointSpellView {
+  readonly targets: readonly BoltTarget[];
+}
 
 export interface AuthorizedWorldView {
   readonly blink?: BlinkView;
   readonly slowNet?: SlowNetView;
+  readonly folioBolt?: FolioBoltView;
   readonly pages?: SeasonPages;
   readonly shelf?: ShelfView;
   readonly tactics?: TacticalSnapshot;
