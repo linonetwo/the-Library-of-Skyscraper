@@ -1,9 +1,11 @@
-import { Crosshair, Maximize, Minus, Plus } from "lucide-react";
+import { Crosshair, Maximize, Minus, Plus, ShieldAlert, Shield } from "lucide-react";
 import { kinds, type Room, type State } from "./api";
+import { encounter, isPveGuard } from "./pve";
 import { position, useCamera } from "./camera";
 import { openingRoom } from "./openingRoom";
 import { HallEntry } from "./hall/HallEntry";
 import "./rooms.css";
+import "./pve.css";
 
 const halls = [
   ["desk", "chair"],
@@ -106,9 +108,11 @@ export function Board({
         >
           {rooms.map((room) => {
             const p = position(room);
-            const units = actors.filter(
+            const present = actors.filter(
               (a) => a.roomId === room.id && a.hp > 0,
             );
+            const notice = encounter(room, present, navigator.language);
+            const units = present.filter((a) => !isPveGuard(a));
             const team = units.filter((a) => a.owner === player.id);
             const allies = team.length;
             const portrait = allies === 1 ? team[0].role : "";
@@ -120,7 +124,7 @@ export function Board({
             return (
               <button
                 key={room.id}
-                aria-label={`${label} (${room.q}, ${room.r})${allies ? ` 己方 ${allies} 人` : ""}${others ? ` 敌方 ${others} 人` : ""}`}
+                aria-label={`${label} (${room.q}, ${room.r})${allies ? ` 己方 ${allies} 人` : ""}${others ? ` 敌方 ${others} 人` : ""}${notice ? " " + notice.label : ""}`}
                 aria-pressed={room.id === selected?.id}
                 className={`sc-room ${room.kind} ${faction} ${target ? "marked" : ""}`}
                 style={{ left: p.x, top: p.y }}
@@ -151,11 +155,21 @@ export function Board({
                     )}
                   </span>
                 )}
-                <span className="sc-caption">
-                  {target ? "◎ " : ""}
-                  {label}
-                  {room.kind === "resource" && <b>{room.resources}</b>}
-                </span>
+                {notice?.badge ? (
+                  <span className="sc-caption sc-pve-badge" data-pve={notice.kind}>
+                    {notice.kind === "guard" ? <Shield /> : <ShieldAlert />}
+                    {notice.badge}
+                  </span>
+                ) : (
+                  <span className="sc-caption">
+                    {room.pve?.trigger === "resource_pressure" && (
+                      <ShieldAlert className="sc-pve-hint" />
+                    )}
+                    {target ? "◎ " : ""}
+                    {label}
+                    {room.kind === "resource" && <b>{room.resources}</b>}
+                  </span>
+                )}
               </button>
             );
           })}

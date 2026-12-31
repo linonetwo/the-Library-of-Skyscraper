@@ -1,0 +1,87 @@
+.sc-room .sc-pve-hint {
+  color: #ffcb72;
+  margin-right: 3px;
+}
+.sc .sc-room .sc-pve-badge {
+  display: flex;
+  gap: 4px;
+  border-color: #ffcc80;
+  color: #fff1c6;
+  background: #8c3019;
+  font-variant-numeric: tabular-nums;
+}
+.sc .sc-pve-badge[data-pve="guard"] {
+  background: #641e37;
+  border-color: #ff9876;
+}
+.sc .overview .sc-pve-badge {
+  font-size: 19px;
+  height: 28px;
+  padding-inline: 9px;
+}
+.sc-sheet .sc-pve {
+  gap: 6px;
+  border-left: 2px solid var(--gold);
+  padding-left: 8px;
+  line-height: 1.5;
+}
+.sc-sheet .sc-pve:not([data-pve="risk"]) {
+  border-color: #ff9974;
+  background: #b6462b26;
+}
+.sc-sheet .sc-pve .sc-row button {
+  max-width: none;
+  padding-inline: 3px;
+}
+.sc-sheet.plan {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sc-sheet.plan > :not(.sc-plan-details) {
+  flex: none;
+}
+.sc-plan-details {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sc-sheet .sc-plan-summary button {
+  flex: none;
+}
+.sc-plan-summary strong {
+  color: #ffcb72;
+}
+.sc-sheet .sc-plan-order button {
+  padding-inline: 2px;
+  max-width: none;
+}
+.sc-sheet .sc-plan-order .sc-gold {
+  flex: 1.5;
+}
+@media (max-width: 650px) {
+  .sc .sc-sheet.plan {
+    height: min(48dvh, 430px);
+    max-height: min(48dvh, 430px);
+  }
+  .sc-plan-details {
+    flex: 1;
+  }
+}
+@media (max-height: 630px) {
+  .sc .sc-sheet.plan {
+    max-height: 75dvh;
+    height: auto;
+    overflow-y: auto;
+  }
+  .sc-plan-details {
+    flex: none;
+  }
+  .sc-plan-order {
+    position: sticky;
+    bottom: 0;
+    background: #142e30;
+  }
+}

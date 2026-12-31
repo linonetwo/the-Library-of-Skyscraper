@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { pveText } from "./pve";
 import { Preview, usePreview } from "./Preview";
 import type { Project, Rollback, Seat, State } from "./api";
 import { editorProject, type SavedProject } from "./project";
@@ -7,8 +8,15 @@ import { useSeasonRead } from "./useSeasonRead";
 import { selectStyle, Versions } from "./Versions";
 import { taskExample } from "./tasks/example";
 import { teamExample } from "./teamExample";
+import escortSource from "../../../script-sdk/examples/season-resource.ts?raw";
+
+const escortExample: Project = {
+  entry: "main.ts",
+  files: { "main.ts": escortSource },
+};
 
 type Props = {
+  startEscort: boolean;
   tasksEnabled: boolean;
   seat: Seat;
   actors: State["actors"];
@@ -31,6 +39,7 @@ export function Editor(props: Props) {
 }
 
 function ProjectEditor({
+  startEscort,
   tasksEnabled,
   seat,
   actors,
@@ -42,13 +51,41 @@ function ProjectEditor({
   initial,
 }: Props & { initial: Project }) {
   const [history, setHistory] = useState(false);
-  const [inTeam, setInTeam] = useState(false);
+  const text = pveText();
+  const [confirmEscort, setConfirmEscort] = useState(startEscort);
+  const [sample, setSample] = useState<"team" | "escort" | null>(null);
   const personal = useProject(seat, initial);
   const team = useProject(seat, teamExample, "team");
-  const { project, draft, file, setFile, edit, replace, error } =
-    inTeam ? team : personal;
+  const escort = useProject(seat, escortExample, "escort");
+  const examples = { team, escort };
+  const { project, draft, file, setFile, edit, replace, error } = sample
+    ? examples[sample]
+    : personal;
   const { entry, files } = project;
   const preview = usePreview(seat, project);
+  if (confirmEscort)
+    return (
+      <>
+        <strong>{text.escort}</strong>
+        <p>{text.purpose}</p>
+        <p>{text.separate}</p>
+        {personal.error && <p role="alert">{personal.error}</p>}
+        <button disabled={disabled} onClick={() => setConfirmEscort(false)}>
+          {text.cancel}
+        </button>
+        <button
+          className="sc-gold"
+          disabled={disabled}
+          onClick={() => {
+            if (!personal.preserve()) return;
+            setSample("escort");
+            setConfirmEscort(false);
+          }}
+        >
+          {text.open}
+        </button>
+      </>
+    );
   if (preview.trial)
     return (
       <Preview
@@ -60,12 +97,7 @@ function ProjectEditor({
     );
   const unavailable = disabled || settled || !files[entry]?.trim();
   function take(next?: Project) {
-    if (
-      history &&
-      draft &&
-      !window.confirm("取回此版本将替换未发布的本地草稿，是否继续？")
-    )
-      return;
+    if (draft && !window.confirm(text.replace)) return;
     replace(next);
     clearReceipt();
     setHistory(false);
@@ -82,13 +114,15 @@ function ProjectEditor({
           disabled={disabled}
           onClick={() => {
             clearReceipt();
-            if (inTeam) setInTeam(false);
+            if (sample) setSample(null);
             else setHistory(!history);
           }}
         >
-          {inTeam && personal.draft
+          {sample && personal.draft
             ? "返回草稿"
-            : inTeam || history ? "返回编辑" : "版本历史"}
+            : sample || history
+              ? "返回编辑"
+              : "版本历史"}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
@@ -100,7 +134,7 @@ function ProjectEditor({
           settled={settled}
           take={take}
           rollback={async (sourceHash, next) => {
-            if (await publish({ sourceHash })) {
+            if (personal.preserve() && (await publish({ sourceHash }))) {
               personal.deployed(next, true);
               setHistory(false);
             }
@@ -110,13 +144,14 @@ function ProjectEditor({
         <>
           <div className="sc-row sq-samples">
             <b>
-              {inTeam ? "队伍协作" : entry} {!inTeam && draft && "· 草稿"}
+              {sample === "escort" ? text.escort : sample ? "队伍协作" : entry}
+              {!sample && draft && " · 草稿"}
             </b>
             <button disabled={disabled || !draft} onClick={() => take()}>
-              {inTeam ? "还原示例" : "还原"}
+              {sample ? "还原示例" : "还原"}
             </button>
-            {inTeam ? (
-              <small>单独保存，不覆盖原草稿</small>
+            {sample ? (
+              <small>{text.separate}</small>
             ) : (
               <>
                 <button
@@ -128,31 +163,26 @@ function ProjectEditor({
                 <button
                   disabled={disabled}
                   onClick={() => {
+                    if (
+                      !window.confirm(text.switchTeam) ||
+                      !personal.preserve()
+                    )
+                      return;
                     clearReceipt();
-                    setInTeam(true);
+                    setSample("team");
                   }}
                 >
                   协作示例
                 </button>
               </>
             )}
-            {!inTeam && tasksEnabled && (
-              <button
-                disabled={disabled}
-                onClick={() => {
-                  if (
-                    !draft ||
-                    window.confirm(
-                      "载入任务示例将替换未发布的本地草稿，是否继续？",
-                    )
-                  )
-                    take(taskExample());
-                }}
-              >
+            {!sample && tasksEnabled && (
+              <button disabled={disabled} onClick={() => take(taskExample())}>
                 任务示例
               </button>
             )}
           </div>
+          {sample === "escort" && <small>{text.purpose}</small>}
           {Object.keys(files).length > 1 && (
             <select
               className="room-select"
@@ -187,7 +217,8 @@ function ProjectEditor({
             每人执行 priority 最大的一项，必填 actorId。move /
             claim（roomId）、gather、deliver、attack（targetId）、build（roomId，kind:
             "tower"）、repair（buildingId 为房间编号）。每刻移动一格。
-            {inTeam && "研读用 study 单独提交，同一人本刻不再提交其他指令。"}
+            {sample === "team" &&
+              "研读用 study 单独提交，同一人本刻不再提交其他指令。"}
           </details>
           <div className="sp-actions">
             <button
@@ -203,7 +234,8 @@ function ProjectEditor({
               className="sc-gold"
               disabled={unavailable}
               onClick={async () => {
-                if (await publish(project)) personal.deployed(project, inTeam);
+                if (await publish(project))
+                  personal.deployed(project, !!sample);
               }}
             >
               发布并启用

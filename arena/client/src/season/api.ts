@@ -1,6 +1,7 @@
 import { roleNames } from "../roleTerms";
 import type { Objective } from "./reports/objectives";
 import type { TaskQueueView } from "./tasks/queue";
+import type { RoomPve } from "./pve";
 
 export const phases = {
   opening: "开局期",
@@ -72,6 +73,7 @@ export type Room = {
   resources: number;
   owner: string | null;
   tower: number;
+  pve?: RoomPve;
 };
 // Keep wire IDs intact for orders, including targets outside the current view.
 export function coordinates(text: string) {
