@@ -15,8 +15,8 @@ async fn next_free_slot_goes_to_oldest_waiter_even_after_cancellation() {
     let held = workers.acquire().await;
     let other = workers.acquire().await;
     let mut cancelled = Box::pin(workers.acquire());
-    let mut first = Box::pin(workers.acquire());
-    let mut second = Box::pin(workers.acquire());
+    let mut first = std::pin::pin!(workers.acquire());
+    let mut second = std::pin::pin!(workers.acquire());
     let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
     assert!(cancelled.as_mut().poll(&mut cx).is_pending());
     assert!(first.as_mut().poll(&mut cx).is_pending());
