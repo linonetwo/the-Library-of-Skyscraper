@@ -56,7 +56,7 @@ pub struct Hub {
     pub disk: Arc<Disk>,
     pub schedule: Schedule,
     pub compiler: Arc<super::compiler::Compiler>,
-    workers: ScriptWorkers,
+    pub(super) workers: ScriptWorkers,
     pub previews: ScriptWorkers,
     shutdown: watch::Receiver<bool>,
 }

@@ -1,5 +1,6 @@
 import type { HitEvent } from "./combat";
 import type { Cue } from "./ink/cues";
+import type { BlinkCue } from "./blink/cues";
 export type Rect = { x: [number, number]; y: [number, number] };
 export type Point = { x: number; y: number; z: number };
 export type Actor = Point & {
@@ -37,7 +38,7 @@ export type HallView = {
   furniture: Furniture[];
   actors: Actor[];
   events?: HitEvent[];
-  casts?: Cue[];
+  casts?: (Cue | BlinkCue)[];
 };
 
 // Wire and camera coordinates stay in mm. The library atlas uses a 128 × 64

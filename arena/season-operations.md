@@ -11,6 +11,7 @@
 | 同时开场 | `arena_season_teams`、`arena_season_actors` 为当前数量；`arena_season_admitting` 区分是否还能接收新队 |
 | 推进放缓 | `arena_season_behind_ticks` 衡量与赛场时钟的差距，`turn_milliseconds` 已包含 `script_milliseconds`。连续三拍模拟时间达到预算的 90% 即暂缓新队；后台存档另计 |
 | 规则报错 | `script_calls_total` 与 `script_errors_total` 为进程内累计值；同时看玩家私有回执，区分超时和规则错误 |
+| 进程通信停顿 | 整个执行池的 `arena_season_worker_timeouts_total` 统计首轮通信超过 350 ms 的次数。仅当另有空闲热进程时，同一份观察快照可转交一次，额外最多 150 ms；`arena_season_worker_handoffs_total` 统计转交后收到完整回复的次数（含脚本报错）。玩家脚本自身的预算超时直接结算为错误。 |
 | 存储拥塞 | `checkpoint_milliseconds` 是最近一次存档耗时，`checkpoint_errors_total` 每次失败递增。先处理持久卷和延迟；程序重试当前帧，恢复后追拍 |
 
 `season-alerts.yml` 可交给 Prometheus 规则加载器。每个数据目录的进程应使用不同 `instance` 标签。未结算的赛局须保留相同版本的规则执行器、工具链和模拟核心，冷迁移时先停止原进程再复制整个存档并启动新进程。验证 `arena_season_ready` 和现有席位重连后才把流量切回。模拟进程中途退出的恢复测试为 `cargo test --locked --test season_recovery`。
