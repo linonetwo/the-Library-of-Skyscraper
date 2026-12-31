@@ -23,6 +23,7 @@ mod script_routes;
 mod script_toolchain;
 mod script_version_routes;
 mod script_worker;
+mod seasons;
 mod store;
 use store::{Error, Store, error};
 
@@ -202,20 +203,20 @@ async fn main() {
     let directory = std::env::var_os("ARENA_DATA_DIR")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| "data".into());
-    let store = Store::open(directory).expect("restore arena sessions");
+    let store = Store::open(directory.clone()).expect("restore arena sessions");
+    let seasons = seasons::router(directory, &store).await;
     let port: u16 = std::env::var("ARENA_PORT")
         .unwrap_or_else(|_| "8787".into())
         .parse()
         .expect("ARENA_PORT must be a port number");
-    let listener = tokio::net::TcpListener::bind((
-        std::env::var("ARENA_BIND_ADDR").unwrap_or_else(|_| "0.0.0.0".into()),
-        port,
-    ))
-    .await
-    .expect("bind arena port");
+    let host = std::env::var("ARENA_BIND_ADDR").unwrap_or_else(|_| "0.0.0.0".into());
+    let listener = lifecycle::listen(&host, port)
+        .await
+        .expect("bind arena port");
     let address = listener.local_addr().unwrap();
     let clock = lifecycle::start_clock(store.clone());
     let app = Router::new()
+        .merge(seasons)
         .route(
             "/health",
             get(|| async {

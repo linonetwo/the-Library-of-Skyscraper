@@ -1,0 +1,69 @@
+# 通天书苑 · 持续战区脚本
+
+把下面的代码保存为 `main.ts`。按 [赛季 API](season-api.md) 向
+`POST /api/seasons/{id}/scripts` 提交 `{files: {"main.ts": 源码字符串}, entry: "main.ts"}`，
+使用入场时的 Bearer token。发布成功后下一拍开始执行。查看 `State.script.lastError`
+可排查运行错误；提交 `/plan` 切回预制策略。
+
+示例：优先去计划指定的可见资源房，否则选离据点最近的资源房。满载或资源耗尽就返程，
+到家交付。`ticks` 记录脚本成功提交的次数。
+
+```ts
+import type {
+  ActionIntentDraft, RuleContext, RuleDecisionResult,
+} from '@skyscraper/arena-script-sdk';
+
+type SeasonPlayer = RuleContext['player'] & {
+  readonly home: string;
+  readonly plan: {
+    readonly preset: 'gather' | 'expand' | 'defend';
+    readonly target: string | null;
+  };
+};
+
+export function decide(ctx: RuleContext): RuleDecisionResult {
+  const { home, plan } = ctx.player as SeasonPlayer;
+  const base = ctx.world.rooms.find(room => room.id === home)!;
+  function distance(room: { q: number; r: number }) {
+    const q = room.q - base.q, r = room.r - base.r;
+    return Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+  }
+  const stocks = ctx.world.rooms.filter(room => room.resources > 0);
+  const target = stocks.find(room => room.id === plan.target)
+    ?? stocks.sort((a, b) => distance(a) - distance(b))[0];
+
+  const intents: ActionIntentDraft[] = [];
+  for (const actor of ctx.squad.actors) {
+    if (actor.hp === 0) continue;
+    const actorId = actor.id;
+    const here = stocks.find(room => room.id === actor.roomId);
+    if (actor.cargo > 0 && actor.roomId === home) {
+      intents.push({ type: 'deliver', actorId, priority: 90 });
+    } else if (actor.cargo >= actor.cargoCapacity || (actor.cargo > 0 && !here)) {
+      intents.push({ type: 'move', actorId, roomId: home, priority: 80 });
+    } else if (here) {
+      intents.push({ type: 'gather', actorId, priority: 60 });
+    } else if (target) {
+      intents.push({ type: 'move', actorId, roomId: target.id, priority: 40 });
+    }
+  }
+  const n = ctx.memory.ticks;
+  return { intents, memoryPatch: { set: { ticks: typeof n === 'number' ? n + 1 : 1 } } };
+}
+```
+
+`decide` 是同步函数。V8 不提供文件、网络或 Node.js API；不要依赖全局变量跨拍保存数据。
+`ctx.squad.actors` 只含己方；`ctx.world.rooms/actors` 与己方 State 使用相同视野。
+`player.home` 是房间 ID，`player.plan` 保留原计划。旧 SDK 的 `player.rule.preset`
+把 `expand` 表示为 `explore`。房间的实际 `kind` 是赛季类型
+`base | resource | shelf | hall | core`，另有数值 `tower`；判断资源直接用 `resources`。
+
+每拍最多 `ctx.limits.maxIntents` 条（当前为 6），每人执行 `priority` 最高的一条。
+`move` 指定可见 `roomId`，每拍走一格；`gather`、`deliver` 无额外参数；
+`attack` 指定可见敌人的 `targetId`，同房间才能命中。`claim`、`build` 指定当前
+`roomId`，建塔需 `kind: 'tower'`；`repair` 的 `buildingId` 是塔所在房间 ID。
+赛季不支持训练局的 `taskPatches`。
+
+`memoryPatch` 可省略。先按 `remove: ['key']` 删除，再用 `set: {key: value}`
+覆盖顶层键；合并后的 JSON 最多 65,536 字节。再次发布相同源码哈希保留记忆，换版本或
+切回预制策略会清空。执行超时、越权或补丁无效时，本队该拍不执行动作，也不写入记忆。
