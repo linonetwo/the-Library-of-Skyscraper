@@ -44,3 +44,31 @@ function joinHeaders(seasonId, subject, edgeKey, seconds = Math.floor(Date.now()
 账户标识区分大小写，须稳定、不可重新分配、在该部署内唯一（多身份源请带发行方命名空间）。时间为正整数 Unix 秒，双方时钟偏差最多 30 秒。签名绑定方法和规范路径，无查询串、无结尾换行。互通测试：`seasonId=test-120`、`subject=issuer:user-7`、`seconds=150`、测试密钥为 32 个值为 `1` 的字节，签名为 `FM0B_IY2y6nnYwqUrRMcyQf-hXbFSlzcgOamQocizJY`。
 
 恢复使用独立的 HMAC-SHA256 密钥和域，现有 `tickets` 只保存 Bearer 摘要 → 玩家 ID；不新增账户表或存档格式。验签后在读锁内查摘要，命中直接返回；未命中时在写锁内再次查重，再走原准入与 `Join` 日志。每个赛制分片目录只允许一个权威写进程，幂等范围不跨独立副本。
+
+## 终局凭据：查询与领取
+
+`GET /api/seasons/{id}/settlement` 查询本人凭据，`POST` 同一路径幂等领取。两者均无业务参数；领取只确认成绩，不发资产、不修改积分。匿名玩家仍走原战报接口。已归档场次无需重新加入；换设备后经同一受信账户认证即可，单独的 Bearer 不能领。
+
+网关需为该路径单独启用身份校验、去除外部身份头、校验来源并防 CSRF，按上文三个头和算法签下列内容。`method` 为 `GET` 或 `POST`，`seasonId` 须包含原场次的分片。只签 `/join` 的网关尚不能使用这个接口，三种签名不可互换。
+
+```js
+const path = `/api/seasons/${seasonId}/settlement`;
+const payload = ['arena-season-settlement-v1', method, path, String(seconds), subject].join('\n');
+```
+
+成功返回 `200`、`Cache-Control: no-store`，示例省略摘要中段：
+
+```json
+{
+  "seasonId": "test-0", "playerId": "p1", "throughTick": 600,
+  "settlementVersion": 1, "rank": 1, "score": 15,
+  "breakdown": { "deliveries": 15, "control": 0, "combat": 0, "objective": 0 },
+  "state": "pending", "receiptId": "13…74", "evidenceId": "92…fc", "claimedAt": null
+}
+```
+
+- `pending`：成绩已封存，尚未领取。查询不创建领取记录。`claimed`：已领取，`claimedAt` 为首次领取的 Unix 秒。并发和重试返回同一份记录。
+- `blocked`：已领后封存成绩发生变化。仍返回原凭据、原 `evidenceId`，另附 `currentEvidenceId` 供复核。不得按新版本重新发放；后续更正应另记关联原凭据的差额和原因，不能覆盖旧账。
+- `400` 自报参数，`401` 缺少有效受信身份，`404` 场次不存在或无本人卡片，`409` 未到终局或尚未封存，`503` 证据不一致或存储故障。先恢复存储再重试，不要删除已有记录。
+
+将 `seasons/<namespace>/<id>.receipts/` 与终局快照、`.results` 和席位密钥一同备份。每个账户每场一个文件，以稳定的场次与席位摘要定位，和可能重建的战报分离。文件系统需支持同目录硬链接；崩溃遗留的 `.pending` 不是凭据。仅在隔离临时目录使用模拟身份验证：在 `arena/server` 运行 `cargo test --locked --test season_identity`。

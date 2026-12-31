@@ -18,6 +18,7 @@ import {
 } from "./model";
 import { paint } from "./paint";
 import { advance, sample, type Motion, type Pose } from "./motion";
+import { duration } from "./combat";
 import type { Art } from "./art";
 
 type XY = Omit<Point, "z">;
@@ -79,8 +80,14 @@ export function useLens(
     return () => resize.disconnect();
   }, []);
   useLayoutEffect(() => {
-    motion.current = advance(v, motion.current, performance.now(), tickMs);
-  }, [v, tickMs]);
+    motion.current = advance(
+      v,
+      motion.current,
+      performance.now(),
+      tickMs,
+      player,
+    );
+  }, [v, tickMs, player]);
   useLayoutEffect(() => {
     if (!art) return;
     const track = motion.current!;
@@ -97,9 +104,19 @@ export function useLens(
         c,
         art,
         { ...v, actors },
-        { focus: eye, player, scale: zoom, following: following?.id },
+        {
+          focus: eye,
+          player,
+          scale: zoom,
+          following: following?.id,
+          hits: track.hits,
+          now,
+        },
       );
-      if (now < track.start + track.duration)
+      if (
+        now <
+        track.start + Math.max(track.duration, track.hits.length ? duration : 0)
+      )
         frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);

@@ -1,5 +1,5 @@
-//! An optional edge assertion authorizes /join only. Downstream endpoints still
-//! require a seat bearer; the existing ticket digest doubles as the seat index.
+//! Edge assertions are scoped to one operation. Play still uses a seat bearer;
+//! settlement looks up its digest directly, even after the live table retires.
 use crate::store::{Error, error};
 use axum::http::{HeaderMap, StatusCode};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as B64};
@@ -106,7 +106,7 @@ impl Identity {
     }
 
     pub fn issue(&self, season: &str, headers: &HeaderMap, now: u64) -> Result<String, Error> {
-        let Self::Edge { edge, seat } = self else {
+        if matches!(self, Self::Anonymous) {
             // A misrouted proxy request must not silently consume an anonymous seat.
             if [ACCOUNT, TIMESTAMP, SIGNATURE]
                 .iter()
@@ -115,6 +115,36 @@ impl Identity {
                 return Err(unauthorized());
             }
             return Ok(Uuid::new_v4().to_string());
+        }
+        self.verified_seat(season, headers, now, "join", "POST")
+    }
+
+    pub fn settlement_seat(
+        &self,
+        season: &str,
+        headers: &HeaderMap,
+        now: u64,
+        claim: bool,
+    ) -> Result<String, Error> {
+        self.verified_seat(
+            season,
+            headers,
+            now,
+            "settlement",
+            if claim { "POST" } else { "GET" },
+        )
+    }
+
+    fn verified_seat(
+        &self,
+        season: &str,
+        headers: &HeaderMap,
+        now: u64,
+        operation: &str,
+        method: &str,
+    ) -> Result<String, Error> {
+        let Self::Edge { edge, seat } = self else {
+            return Err(unauthorized());
         };
         let account = one(headers, ACCOUNT)?;
         let timestamp = one(headers, TIMESTAMP)?;
@@ -135,7 +165,7 @@ impl Identity {
         let mut mac = Hmac::<Sha256>::new_from_slice(edge).unwrap();
         mac.update(
             format!(
-                "arena-season-join-v1\nPOST\n/api/seasons/{season}/join\n{timestamp}\n{account}"
+                "arena-season-{operation}-v1\n{method}\n/api/seasons/{season}/{operation}\n{timestamp}\n{account}"
             )
             .as_bytes(),
         );
