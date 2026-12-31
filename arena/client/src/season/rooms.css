@@ -303,8 +303,8 @@
   padding: 0 9px;
 }
 .sc-portrait {
-  --figure: url("../../../native/assets/hd2d/hero.png");
-  --cape: url("../../../native/assets/hd2d/overlay.png");
+  --figure: url("../../../native/assets/hd2d/hero.png?inline");
+  --cape: url("../../../native/assets/hd2d/overlay.png?inline");
   display: inline-block;
   flex: none;
   width: 36px;
@@ -319,7 +319,7 @@
 }
 .sc-portrait.guard,
 .sc-portrait.peer {
-  --figure: url("../../../native/assets/hd2d/peer.png");
+  --figure: url("../../../native/assets/hd2d/peer.png?inline");
   --cape: none;
 }
 .sc-portrait.scout {
