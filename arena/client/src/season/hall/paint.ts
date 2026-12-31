@@ -3,6 +3,7 @@ import { line, plane, type Art, type Brush } from "./art";
 import { floor } from "./floor";
 import { clamp, project, type Actor, type HallView, type Point } from "./model";
 import { held, seals, type Ink } from "./ink/marks";
+import { departure, turning } from "./blink/leaves";
 import { actor, furnishing } from "./sprites";
 import { cover } from "./bookcase";
 import { actorDepth, isCover, type Cover } from "./cover";
@@ -62,7 +63,8 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
     const foot = project(a);
     c.save();
     c.transform(size, 0, 0, size, foot.x * (1 - size), foot.y * (1 - size));
-    const cast = ink && held(ink, art, a, v, size);
+    const blink = ink && turning(ink, art, a);
+    const cast = blink ?? (ink && held(ink, art, a, v, size));
     const flight =
       a.surface === "stair" && v.stairs[Math.floor(a.z / v.storey)];
     cast?.underneath(c);
@@ -75,7 +77,9 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
       flight
         ? footing(a.z, v.storey, flight.y[1] - flight.y[0], size)
         : undefined,
-      cast?.reaction ?? reactions.get(a.id),
+      blink
+        ? (reactions.get(a.id) ?? blink.reaction)
+        : (cast?.reaction ?? reactions.get(a.id)),
     );
     cast?.above(c);
     c.restore();
@@ -116,6 +120,16 @@ export function paint(c: Brush, art: Art, v: HallView, camera: Camera) {
           height: 215,
         });
     }
+    if (ink?.folds)
+      for (const fold of ink.folds) {
+        if (!fold.landing || fold.origin.z !== z) continue;
+        queue.push({
+          p: fold.origin,
+          depth: actorDepth(fold.origin, covers),
+          height: 0,
+          run: () => departure(c, art, ink, fold, sizes.get(fold.caster) ?? 1),
+        });
+      }
     const silhouettes: Silhouette[] = [];
     for (const a of v.actors) {
       if (Math.floor(a.z / v.storey) !== level) continue;
