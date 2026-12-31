@@ -109,6 +109,18 @@ impl Economy {
         self.meme_flow = CAP.min(self.meme_flow + flow);
     }
 
+    pub(super) fn produce_supplies(&mut self, amount: u32) -> Result<(), &'static str> {
+        if self.compute == 0 {
+            return Err("compute");
+        }
+        if self.supplies + amount > CAP {
+            return Err("suppliesFull");
+        }
+        self.compute -= 1;
+        self.supplies += amount;
+        Ok(())
+    }
+
     /// A supply restores five HP at a held outpost. Chant training can spend
     /// one compute to help the same patient; never charge for overhealing.
     pub fn support(&mut self, missing: u32) -> u32 {

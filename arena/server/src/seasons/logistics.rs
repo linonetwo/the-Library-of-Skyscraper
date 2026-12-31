@@ -33,6 +33,12 @@ impl World {
                 continue;
             }
             let pos = a.room_id;
+            if let Order::Page(shelf, action) = order {
+                if let Some(reason) = self.read_page(&id, shelf, action) {
+                    blocked.insert(id, reason);
+                }
+                continue;
+            }
             if let Order::Study(room, tech) = order {
                 if let Some(reason) = self.study(&id, room, tech, contested.contains(&pos)) {
                     blocked.insert(id, reason);
@@ -166,7 +172,7 @@ impl World {
                 } else {
                     "cargoFull"
                 }),
-                Order::Study(..) => unreachable!(),
+                Order::Study(..) | Order::Page(..) => unreachable!(),
             }
             .into();
         }

@@ -66,6 +66,7 @@ impl World {
             "economy":team.economy_view(),
             "ink":team.ink.status(),
             "tasks":team.task_view(None),
+            "pages":self.pages_view(owner),
             "objectives":team.objective_views(&self.season, self.tick),
             "rooms":sight.rooms, "actors":sight.actors, "standings":standings,
             "script":script, "report":team.report, "result":result,

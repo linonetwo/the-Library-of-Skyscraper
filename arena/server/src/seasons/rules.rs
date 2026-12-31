@@ -21,6 +21,7 @@ pub struct Outcome {
     pub intents: Vec<ScriptIntent>,
     pub chants: Vec<skyscraper_arena_server::ChantRecord>,
     pub study: Option<Study>,
+    pub invoke: Option<super::pages::Invocation>,
     /// Full replacement after a valid patch; `None` leaves previous memory intact.
     pub memory: Option<Map<String, Value>>,
     pub tasks: Option<skyscraper_arena_server::script_state::TaskQueue>,

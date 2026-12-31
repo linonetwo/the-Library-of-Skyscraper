@@ -42,6 +42,8 @@ pub(super) struct Frame {
     spell: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     task_changes: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    page_receipts: Vec<serde_json::Value>,
     actors: [Member; 3],
 }
 
@@ -102,11 +104,20 @@ enum Intent {
     Repair { building_id: Hex },
     LoadForStudy { room_id: Hex, tech: Tech },
     Study { room_id: Hex, tech: Tech },
+    ScanShelf { shelf_id: Hex },
+    IdentifyShelf { shelf_id: Hex },
+    InvokePage { shelf_id: Hex },
 }
 
 impl Intent {
     fn adopted(order: &Order, here: Hex) -> Self {
+        use crate::seasons::pages::Operation;
         match order {
+            Order::Page(id, op) => match op {
+                Operation::ScanShelf => Self::ScanShelf { shelf_id: *id },
+                Operation::IdentifyShelf => Self::IdentifyShelf { shelf_id: *id },
+                Operation::InvokePage { .. } => Self::InvokePage { shelf_id: *id },
+            },
             Order::Wait => Self::Wait,
             Order::Move(to) => Self::Move { room_id: *to },
             Order::Climb(target) => Self::Climb { target: *target },
@@ -215,6 +226,7 @@ impl Turn {
                     score_after: 0,
                     score_delta: 0,
                     spell: None,
+                    page_receipts: Vec::new(),
                     task_changes: script
                         .and_then(|s| s.tasks.as_ref())
                         .and_then(|next| team.task_changes(next)),
@@ -254,6 +266,14 @@ impl Turn {
             let team = world.teams.get_mut(&owner).unwrap();
             frame.settled = settled;
             frame.spell = team.ink.receipt(world.tick);
+            if team
+                .pages
+                .receipts
+                .first()
+                .is_some_and(|r| r["tick"] == frame.tick)
+            {
+                frame.page_receipts.clone_from(&team.pages.receipts);
+            }
             frame.score_after = team.player.score;
             frame.score_delta = i64::from(frame.score_after) - i64::from(frame.score_before);
             team.timeline.push(frame);

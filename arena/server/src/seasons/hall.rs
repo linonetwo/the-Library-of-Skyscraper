@@ -121,6 +121,15 @@ impl World {
         self.halls.get(id, || self.build_plan(id))
     }
 
+    pub(super) fn archive_at(&self, id: Hex) -> Option<Value> {
+        let plan = self.hall_plan(id);
+        let shelf = plan
+            .furniture
+            .iter()
+            .find(|item| item["cover"] == "hall:west" && item["kind"] == "Archive")?;
+        Some(json!({"x":shelf["x"], "y":shelf["y"], "z":shelf["z"]}))
+    }
+
     pub(super) fn hall(&self, id: Hex, owner: &str) -> Value {
         let plan = self.hall_plan(id);
         let rect = |r: a::Rect| json!({"x":r.x,"y":r.y});

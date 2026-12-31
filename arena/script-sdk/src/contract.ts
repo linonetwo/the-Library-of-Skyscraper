@@ -71,6 +71,8 @@ export type TaskPatchDraft =
  * archived rules that copy every intent.type into a task.kind. */
 export type ShelfIntentDraft = ScanShelfIntentDraft | IdentifyShelfIntentDraft;
 export interface RuleDecisionResult<Intent extends ActionIntentDraft | ShelfIntentDraft = ActionIntentDraft> {
+  /** Season production at a scanned and identified shelf, in lieu of another action. */
+  readonly invokePage?: { readonly actorId: EntityId; readonly shelfId: EntityId; readonly key: string };
   readonly intents: readonly Intent[];
   readonly memoryPatch?: RuleMemoryPatch;
   readonly taskPatches?: readonly TaskPatchDraft[];

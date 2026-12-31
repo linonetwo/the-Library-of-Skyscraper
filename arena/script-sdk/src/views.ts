@@ -118,7 +118,37 @@ export interface ShelfView {
   readonly remainingTicks: number | null;
 }
 
+/** Short-season discoveries. The original key and expiry belong to the page. */
+export interface SeasonPages {
+  readonly shelves: readonly {
+    readonly shelfId: EntityId;
+    readonly roomId: EntityId;
+    readonly edgeId: 'hall:west';
+    readonly position: Point3Milli;
+    readonly experimentCost: number;
+    readonly candidate: {
+      readonly key: string;
+      readonly effectId: string;
+      readonly expiresAtTick: number;
+      readonly identifiedAtTick: number | null;
+      readonly recipe: { readonly cargo: number; readonly compute: number; readonly supplies: number } | null;
+    } | null;
+  }[];
+  readonly receipts: readonly {
+    readonly tick: number;
+    readonly actorId: EntityId;
+    readonly shelfId: EntityId;
+    readonly action: 'scanShelf' | 'identifyShelf' | 'invokePage';
+    readonly key: string | null;
+    readonly expiresAtTick: number | null;
+    readonly blockedReason: string | null;
+    readonly spent: { readonly cargo: number; readonly compute: number };
+    readonly supplies: number;
+  }[];
+}
+
 export interface AuthorizedWorldView {
+  readonly pages?: SeasonPages;
   readonly shelf?: ShelfView;
   readonly tactics?: TacticalSnapshot;
   readonly scenarioId?: ScenarioId;

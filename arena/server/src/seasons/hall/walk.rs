@@ -192,6 +192,10 @@ impl Actor {
         p
     }
 
+    pub fn at_archive(&self) -> bool {
+        self.hall_step == Some(self.route().west)
+    }
+
     pub fn walk_to(&mut self, goal: Landing) -> &'static str {
         let route = self.route();
         let end = match goal {

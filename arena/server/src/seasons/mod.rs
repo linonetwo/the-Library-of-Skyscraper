@@ -16,6 +16,7 @@ mod objectives;
 mod opponents;
 mod ops;
 mod orders;
+mod pages;
 mod routes;
 mod rules;
 mod schedule;
